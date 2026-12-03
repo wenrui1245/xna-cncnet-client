@@ -54,6 +54,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private XNAClientButton btnConfirm;
         private XNAClientButton btnBack;
 
+        private XNAClientCheckBox chkAgree;
+        private XNALinkLabel lblViewAgreement;
+        private UserAgreementWindow agreementWindow;
+
         private string captchaId;
         private bool busy;
         private bool awaitingMailCode;
@@ -202,6 +206,26 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnBack.LeftClick += (s, e) => Cancelled?.Invoke(this, EventArgs.Empty);
             AddChild(btnBack);
 
+            // User agreement: registration requires explicit consent.
+            chkAgree = new XNAClientCheckBox(WindowManager);
+            chkAgree.Name = "chkAgree";
+            chkAgree.ClientRectangle = new Rectangle(12, tbCaptcha.Bottom + 8, 0, 0);
+            chkAgree.TextPadding = 7;
+            chkAgree.Text = "I have read and agree to the".L10N("Client:Main:WoDAgreePrefix");
+            AddChild(chkAgree);
+
+            lblViewAgreement = new XNALinkLabel(WindowManager);
+            lblViewAgreement.Name = "lblViewAgreement";
+            lblViewAgreement.Text = "User Agreement".L10N("Client:Main:WoDTermsLink");
+            lblViewAgreement.ClientRectangle = new Rectangle(chkAgree.Right + 4,
+                chkAgree.Y, lblViewAgreement.Width, lblViewAgreement.Height);
+            lblViewAgreement.LeftClick += (s, e) => agreementWindow.Enable();
+            AddChild(lblViewAgreement);
+
+            agreementWindow = new UserAgreementWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, agreementWindow);
+            agreementWindow.Disable();
+
             base.Initialize();
             CenterOnParent();
         }
@@ -237,6 +261,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbMailCode.Visible = false;
             btnSendCode.Visible = true;
             btnConfirm.Visible = false;
+            chkAgree.Visible = true;
+            lblViewAgreement.Visible = true;
+            chkAgree.Checked = false;
             SetStatus(string.Empty, false);
             RefreshCaptcha();
         }
@@ -309,6 +336,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
+            if (!chkAgree.Checked)
+            {
+                SetStatus("You must read and agree to the User Agreement before registering.".L10N("Client:Main:WoDAgreeRequired"), true);
+                return;
+            }
+
             if (pass != pass2)
             {
                 SetStatus("The passwords do not match.".L10N("Client:Main:WoDRegPassMismatch"), true);
@@ -352,6 +385,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbMailCode.Visible = true;
             btnSendCode.Visible = false;
             btnConfirm.Visible = true;
+            chkAgree.Visible = false;   // consent was given in step 1
+            lblViewAgreement.Visible = false;
             SetStatus("A verification code has been sent to your e-mail. It is valid for 10 minutes.".L10N("Client:Main:WoDRegCodeSent"), false);
         }
 
