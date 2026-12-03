@@ -158,6 +158,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnRefreshCaptcha.LeftClick += (s, e) => RefreshCaptcha();
             AddChild(btnRefreshCaptcha);
 
+            tbCaptcha = new XNATextBox(WindowManager);
+            tbCaptcha.Name = "tbCaptcha";
+            tbCaptcha.ClientRectangle = new Rectangle(12, captchaBox.Bottom + 6, Width - 24, 19);
+            tbCaptcha.MaximumTextLength = 8;
+            tbCaptcha.IMEDisabled = true;
+            AddChild(tbCaptcha);
+
             y = tbCaptcha.Bottom + 8;
 
             // User agreement: registration requires explicit consent.
