@@ -116,6 +116,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private CnCNetLoginWindow loginWindow;
         private AccountRegisterWindow registerWindow;
+        private GuestTrialEndedWindow guestTrialEndedWindow;
 
         private TopBar topBar;
 
@@ -637,6 +638,18 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             registerWindow.AccountCreated += RegisterWindow_AccountCreated;
             registerWindow.Cancelled += RegisterWindow_Cancelled;
 
+            guestTrialEndedWindow = new GuestTrialEndedWindow(WindowManager);
+            guestTrialEndedWindow.LoginRequested += (s, e) =>
+            {
+                loginWindow.Enable();
+                loginWindow.LoadSettings();
+            };
+            guestTrialEndedWindow.RegisterRequested += (s, e) =>
+            {
+                registerWindow.Open();
+                registerWindow.Enable();
+            };
+
             // NOTE: the login / registration windows are attached to the top-level
             // window manager in AttachTopLevelAccountWindows(), which is called
             // from MainMenu.PostInit() AFTER all lobbies have been initialized.
@@ -657,6 +670,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             gameLoadingLobby.GameLeft += GameLoadingLobby_GameLeft;
 
             UserINISettings.Instance.SettingsSaved += Instance_SettingsSaved;
+
+            // When the session is cleared (the user logs out), re-show the
+            // account login window on top of everything.
+            AccountSession.SessionChanged += AccountSession_SessionChanged;
 
             GameProcessLogic.GameProcessStarted += SharedUILogic_GameProcessStarted;
             GameProcessLogic.GameProcessExited += SharedUILogic_GameProcessExited;
@@ -805,7 +822,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             registerWindow.Disable();
 
-            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin);
+            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin, e.MaskedEmail);
             ProgramConstants.PLAYERNAME = e.Nickname;
             UserINISettings.Instance.PlayerName.Value = e.Nickname;
 
@@ -863,8 +880,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         }
 
         /// <summary>
-        /// Ends the guest trial: disconnects from CnCNet, clears the session
-        /// and shows the login window again.
+        /// Ends the guest trial: kills the game process, disconnects from CnCNet,
+        /// clears the session and shows the mandatory trial-ended window
+        /// (Exit / Log In / Register) on top of every client page.
         /// </summary>
         private void EndGuestSession()
         {
@@ -872,13 +890,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             AccountSession.ClearSession();
             AccountSession.GuestRemainingSeconds = 0;
 
+            GuestTrialEndedWindow.KillGameProcess();
+
             if (connectionManager.IsConnected)
                 connectionManager.Disconnect();
 
-            XNAMessageBox.Show(WindowManager, "Guest Trial Ended".L10N("Client:Main:WoDGuestEndedTitle"),
-                "Your 2-hour guest trial is over. Please create an account to continue playing online.".L10N("Client:Main:WoDGuestEndedText"));
-
-            loginWindow.Enable();
+            ShowGuestTrialEndedWindow();
         }
 
         /// <summary>
@@ -1917,6 +1934,25 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             topBar.SwitchToPrimary();
         }
 
+        /// <summary>
+        /// Called whenever the account session changes. When the session has
+        /// been cleared (the user logged out), stops the guest heartbeat,
+        /// disconnects from CnCNet and shows the account login window again.
+        /// </summary>
+        private void AccountSession_SessionChanged(object sender, EventArgs e)
+        {
+            if (AccountSession.HasSession)
+                return;
+
+            StopGuestHeartbeat();
+
+            if (connectionManager.IsConnected || connectionManager.IsAttemptingConnection)
+                connectionManager.Disconnect();
+
+            topBar.SwitchToPrimary();
+            ShowLoginWindow();
+        }
+
         public void SwitchOn()
         {
             Enable();
@@ -1933,9 +1969,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private bool accountWindowsAttached = false;
 
         /// <summary>
-        /// Attaches the account login / registration windows to the top-level
-        /// window manager so they display above the main menu as well.
-        /// Must be called after all lobbies have been initialized (MainMenu.PostInit).
+        /// Attaches the account login / registration / guest-trial-ended windows
+        /// to the top-level window manager so they display above the main menu
+        /// as well. Must be called after all lobbies have been initialized
+        /// (MainMenu.PostInit).
         /// </summary>
         public void AttachTopLevelAccountWindows()
         {
@@ -1949,17 +1986,61 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, registerWindow);
             registerWindow.Disable();
+
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, guestTrialEndedWindow);
+            guestTrialEndedWindow.Disable();
         }
 
         /// <summary>
-        /// Shows the account login window (used at client startup when there is
-        /// no persisted session).
+        /// Shows the account window (used at client startup and on lobby entry
+        /// without a session). If the server reports that this machine's / this
+        /// network's guest trial is exhausted, the mandatory trial-ended window
+        /// is shown instead - it cannot be bypassed locally.
         /// </summary>
         public void ShowLoginWindow()
         {
             AttachTopLevelAccountWindows();
+
+            // A remembered session takes priority; it just reconnects.
+            if (AccountSession.HasSession)
+            {
+                loginWindow.Enable();
+                loginWindow.LoadSettings();
+                return;
+            }
+
+            // No session: ask the server whether the guest trial is exhausted
+            // for this machine / network (the trial state is stored server-side,
+            // so deleting local files cannot bypass it).
+            string hwid = HwidUtil.GetHwid();
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.GuestStatus(hwid);
+                WindowManager.AddCallback(new Action<ApiResult>(OnGuestStatusChecked), result);
+            })
+            { IsBackground = true, Name = "WoDGuestStatus" }.Start();
+        }
+
+        private void OnGuestStatusChecked(ApiResult result)
+        {
+            if (result.Ok && result.GetBool("ever_used") && result.GetInt("remaining") <= 0)
+            {
+                ShowGuestTrialEndedWindow();
+                return;
+            }
+
             loginWindow.Enable();
             loginWindow.LoadSettings();
+        }
+
+        /// <summary>
+        /// Shows the mandatory guest trial ended window on top of everything.
+        /// </summary>
+        private void ShowGuestTrialEndedWindow()
+        {
+            AttachTopLevelAccountWindows();
+            guestTrialEndedWindow.Enable();
         }
 
         public void SwitchOff() => Disable();

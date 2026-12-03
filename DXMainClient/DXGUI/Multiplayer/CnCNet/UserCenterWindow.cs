@@ -11,8 +11,10 @@ using System.Threading;
 namespace DTAClient.DXGUI.Multiplayer.CnCNet
 {
     /// <summary>
-    /// War of Dawn user center: displays account status, allows renaming
-    /// (max 2 renames per month), machine unbinding and logging out.
+    /// War of Dawn user center: displays account status (nickname, type,
+    /// masked e-mail), allows renaming (max 2 per month) and machine
+    /// unbinding (requires the account password AND an e-mail verification
+    /// code), and logging out.
     /// </summary>
     class UserCenterWindow : XNAWindow
     {
@@ -27,22 +29,33 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private XNALabel lblStatus;
         private XNALabel lblNickInfo;
         private XNALabel lblKindInfo;
+        private XNALabel lblEmailInfo;
 
         private XNALabel lblRenameSection;
         private XNATextBox tbNewName;
         private XNAClientButton btnRename;
 
         private XNALabel lblUnbindSection;
-        private XNATextBox tbUnbindAccount;
         private XNAPasswordBox tbUnbindPass;
         private XNAClientButton btnSendUnbindCode;
         private XNATextBox tbUnbindCode;
-        private XNAClientButton btnUnbindConfirm;
+        private XNAClientButton btnUnbindVerify;
+        private XNALabel lblUnbindResult;
 
         private XNAClientButton btnLogout;
         private XNAClientButton btnClose;
 
+        private XNAClientButton btnHelp;
+        private AccountHelpWindow helpWindow;
+
+        // 60-second cooldown for requesting a new verification code.
+        private XNATimerControl cooldownTimer;
+        private int sendCodeCooldownSecondsLeft;
+
         private bool busy;
+
+        private readonly string SEND_CODE_TEXT = "SEND VERIFICATION CODE".L10N("Client:Main:WoDSendUnbindCode");
+        private readonly string SEND_CODE_COOLDOWN = "Resend in {0}s".L10N("Client:Main:WoDResendIn");
 
         public override void Initialize()
         {
@@ -76,7 +89,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblKindInfo.ClientRectangle = new Rectangle(12, lblNickInfo.Bottom + 4, Width - 24, 16);
             AddChild(lblKindInfo);
 
-            y = lblKindInfo.Bottom + 14;
+            lblEmailInfo = new XNALabel(WindowManager);
+            lblEmailInfo.Name = "lblEmailInfo";
+            lblEmailInfo.ClientRectangle = new Rectangle(12, lblKindInfo.Bottom + 4, Width - 24, 16);
+            AddChild(lblEmailInfo);
+
+            y = lblEmailInfo.Bottom + 14;
 
             lblRenameSection = new XNALabel(WindowManager);
             lblRenameSection.Name = "lblRenameSection";
@@ -91,6 +109,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbNewName.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
             AddChild(tbNewName);
 
+            // Button width 92 matches the existing 92pxbtn.png theme asset.
             btnRename = new XNAClientButton(WindowManager);
             btnRename.Name = "btnRename";
             btnRename.ClientRectangle = new Rectangle(tbNewName.Right + 8, tbNewName.Y - 2, 92, 23);
@@ -107,38 +126,42 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblUnbindSection.ClientRectangle = new Rectangle(12, y, Width - 24, 16);
             AddChild(lblUnbindSection);
 
-            tbUnbindAccount = new XNATextBox(WindowManager);
-            tbUnbindAccount.Name = "tbUnbindAccount";
-            tbUnbindAccount.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, Width - 24, 19);
-            tbUnbindAccount.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
-            AddChild(tbUnbindAccount);
-
             tbUnbindPass = new XNAPasswordBox(WindowManager);
             tbUnbindPass.Name = "tbUnbindPass";
-            tbUnbindPass.ClientRectangle = new Rectangle(12, tbUnbindAccount.Bottom + 6, Width - 24, 19);
+            tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, Width - 24, 19);
             tbUnbindPass.MaximumTextLength = 64;
             AddChild(tbUnbindPass);
 
+            y = tbUnbindPass.Bottom + 8;
+
             btnSendUnbindCode = new XNAClientButton(WindowManager);
             btnSendUnbindCode.Name = "btnSendUnbindCode";
-            btnSendUnbindCode.ClientRectangle = new Rectangle((Width - 160) / 2, tbUnbindPass.Bottom + 8, 160, 23);
-            btnSendUnbindCode.Text = "SEND UNBIND CODE TO MY E-MAIL".L10N("Client:Main:WoDSendUnbindCode");
+            btnSendUnbindCode.ClientRectangle = new Rectangle((Width - 160) / 2, y, 160, 23);
+            btnSendUnbindCode.Text = SEND_CODE_TEXT;
             btnSendUnbindCode.LeftClick += BtnSendUnbindCode_LeftClick;
             AddChild(btnSendUnbindCode);
 
+            y = btnSendUnbindCode.Bottom + 8;
+
             tbUnbindCode = new XNATextBox(WindowManager);
             tbUnbindCode.Name = "tbUnbindCode";
-            tbUnbindCode.ClientRectangle = new Rectangle(12, btnSendUnbindCode.Bottom + 6, 180, 19);
+            tbUnbindCode.ClientRectangle = new Rectangle(12, y, 180, 19);
             tbUnbindCode.MaximumTextLength = 6;
             tbUnbindCode.IMEDisabled = true;
             AddChild(tbUnbindCode);
 
-            btnUnbindConfirm = new XNAClientButton(WindowManager);
-            btnUnbindConfirm.Name = "btnUnbindConfirm";
-            btnUnbindConfirm.ClientRectangle = new Rectangle(tbUnbindCode.Right + 8, tbUnbindCode.Y - 2, 92, 23);
-            btnUnbindConfirm.Text = "Unbind".L10N("Client:Main:WoDUnbindConfirm");
-            btnUnbindConfirm.LeftClick += BtnUnbindConfirm_LeftClick;
-            AddChild(btnUnbindConfirm);
+            btnUnbindVerify = new XNAClientButton(WindowManager);
+            btnUnbindVerify.Name = "btnUnbindVerify";
+            btnUnbindVerify.ClientRectangle = new Rectangle(tbUnbindCode.Right + 8, tbUnbindCode.Y - 2, 92, 23);
+            btnUnbindVerify.Text = "Verify".L10N("Client:Main:WoDUnbindVerify");
+            btnUnbindVerify.LeftClick += BtnUnbindConfirm_LeftClick;
+            AddChild(btnUnbindVerify);
+
+            lblUnbindResult = new XNALabel(WindowManager);
+            lblUnbindResult.Name = "lblUnbindResult";
+            lblUnbindResult.ClientRectangle = new Rectangle(12, btnUnbindVerify.Bottom + 8, Width - 24, 16);
+            lblUnbindResult.Visible = false;
+            AddChild(lblUnbindResult);
 
             btnLogout = new XNAClientButton(WindowManager);
             btnLogout.Name = "btnLogout";
@@ -154,6 +177,27 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnClose.LeftClick += (s, e) => Disable();
             AddChild(btnClose);
 
+            // Small "Help" button in the top-right corner; opens the account
+            // system explanation page (player-oriented).
+            btnHelp = new XNAClientButton(WindowManager);
+            btnHelp.Name = "btnHelp";
+            btnHelp.ClientRectangle = new Rectangle(Width - 104, 12, 92, 23);
+            btnHelp.Text = "Help".L10N("Client:Main:WoDHelpButton");
+            btnHelp.LeftClick += (s, e) => helpWindow.Enable();
+            AddChild(btnHelp);
+
+            helpWindow = new AccountHelpWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, helpWindow);
+            helpWindow.Disable();
+
+            // 1-second timer that drives the send-code cooldown countdown.
+            cooldownTimer = new XNATimerControl(WindowManager);
+            cooldownTimer.Name = "cooldownTimer";
+            cooldownTimer.Interval = TimeSpan.FromSeconds(1);
+            cooldownTimer.AutoReset = true;
+            cooldownTimer.TimeElapsed += CooldownTimer_Tick;
+            AddChild(cooldownTimer);
+
             base.Initialize();
             CenterOnParent();
         }
@@ -168,14 +212,14 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             busy = value;
             btnRename.Enabled = !value;
-            btnSendUnbindCode.Enabled = !value;
-            btnUnbindConfirm.Enabled = !value;
+            btnUnbindVerify.Enabled = !value;
+            btnSendUnbindCode.Enabled = !value && sendCodeCooldownSecondsLeft <= 0;
         }
 
         /// <summary>Refreshes the account info labels from the current session.</summary>
         public void RefreshInfo()
         {
-            lblNickInfo.Text = "Nickname: " + AccountSession.Nickname;
+            lblNickInfo.Text = "Nickname: ".L10N("Client:Main:WoDLabelNickname") + AccountSession.Nickname;
 
             if (AccountSession.Kind == AccountKind.Guest)
             {
@@ -189,8 +233,137 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                     + (AccountSession.IsAdmin ? " (Administrator)".L10N("Client:Main:WoDAdministrator") : string.Empty);
             }
 
-            tbUnbindAccount.Text = AccountSession.Nickname;
+            lblEmailInfo.Text = "Bound e-mail: ".L10N("Client:Main:WoDLabelBoundEmail")
+                + (string.IsNullOrEmpty(AccountSession.MaskedEmail) ? "-" : AccountSession.MaskedEmail);
         }
+
+        // ---------------- Send unbind code (60s cooldown) ----------------
+
+        private void StartSendCodeCooldown()
+        {
+            sendCodeCooldownSecondsLeft = 60;
+            btnSendUnbindCode.Enabled = false;
+            cooldownTimer.Start();
+        }
+
+        private void CooldownTimer_Tick(object sender, EventArgs e)
+        {
+            sendCodeCooldownSecondsLeft--;
+
+            if (sendCodeCooldownSecondsLeft > 0)
+            {
+                btnSendUnbindCode.Text = string.Format(SEND_CODE_COOLDOWN, sendCodeCooldownSecondsLeft);
+            }
+            else
+            {
+                cooldownTimer.Pause();
+                btnSendUnbindCode.Text = SEND_CODE_TEXT;
+                btnSendUnbindCode.Enabled = !busy;
+            }
+        }
+
+        private void BtnSendUnbindCode_LeftClick(object sender, EventArgs e)
+        {
+            if (busy)
+                return;
+
+            if (AccountSession.Kind != AccountKind.User)
+            {
+                SetStatus("Guest sessions do not have an account to unbind.".L10N("Client:Main:WoDGuestNoRename"), true);
+                return;
+            }
+
+            StartSendCodeCooldown();
+            SetStatus("Sending unbind code...".L10N("Client:Main:WoDSendingUnbindCode"), false);
+
+            string account = AccountSession.Nickname;
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.UnbindInit(account);
+                WindowManager.AddCallback(new Action<ApiResult>(OnUnbindCodeSent), result);
+            })
+            { IsBackground = true, Name = "WoDUnbindInit" }.Start();
+        }
+
+        private void OnUnbindCodeSent(ApiResult result)
+        {
+            SetStatus(result.Ok ? result.GetString("message") : (result.Error ?? "Request failed."),
+                !result.Ok);
+        }
+
+        // ---------------- Unbind (password + verification code) ----------------
+
+        private void BtnUnbindConfirm_LeftClick(object sender, EventArgs e)
+        {
+            if (busy)
+                return;
+
+            if (AccountSession.Kind != AccountKind.User)
+            {
+                SetUnbindResult("解绑失败！游客会话没有账号。".L10N("Client:Main:WoDUnbindFailGeneric"), false);
+                return;
+            }
+
+            string password = tbUnbindPass.Password;
+            string code = tbUnbindCode.Text.Trim();
+
+            if (password.Length == 0)
+            {
+                SetUnbindResult("解绑失败！请填写正确的密码。".L10N("Client:Main:WoDUnbindFailPassword"), false);
+                return;
+            }
+
+            if (code.Length == 0)
+            {
+                SetUnbindResult("解绑失败！请填写正确的验证码。".L10N("Client:Main:WoDUnbindFailCode"), false);
+                return;
+            }
+
+            SetBusy(true);
+            lblUnbindResult.Visible = false;
+            SetStatus("Unbinding...".L10N("Client:Main:WoDUnbinding"), false);
+
+            string account = AccountSession.Nickname;
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.UnbindConfirm(account, password, code);
+                WindowManager.AddCallback(new Action<ApiResult>(OnUnbindDone), result);
+            })
+            { IsBackground = true, Name = "WoDUnbindConfirm" }.Start();
+        }
+
+        private void OnUnbindDone(ApiResult result)
+        {
+            SetBusy(false);
+
+            if (result.Ok)
+            {
+                tbUnbindPass.Password = string.Empty;
+                tbUnbindCode.Text = string.Empty;
+                SetStatus(string.Empty, false);
+                SetUnbindResult("解绑成功！下次登录将绑定当前电脑。".L10N("Client:Main:WoDUnbindSuccess"), true);
+                return;
+            }
+
+            string errorType = result.GetString("errorType");
+            if (errorType == "password")
+                SetUnbindResult("解绑失败！请填写正确的密码。".L10N("Client:Main:WoDUnbindFailPassword"), false);
+            else if (errorType == "code")
+                SetUnbindResult("解绑失败！请填写正确的验证码。".L10N("Client:Main:WoDUnbindFailCode"), false);
+            else
+                SetUnbindResult("解绑失败！请填写正确的验证码。".L10N("Client:Main:WoDUnbindFailCode"), false);
+        }
+
+        private void SetUnbindResult(string text, bool success)
+        {
+            lblUnbindResult.Text = text;
+            lblUnbindResult.TextColor = success ? Color.Lime : Color.Red;
+            lblUnbindResult.Visible = true;
+        }
+
+        // ---------------- Rename ----------------
 
         private void BtnRename_LeftClick(object sender, EventArgs e)
         {
@@ -240,77 +413,6 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbNewName.Text = string.Empty;
             RefreshInfo();
             SetStatus("Nickname changed successfully. The new nickname takes effect after reconnecting to CnCNet.".L10N("Client:Main:WoDRenameDone"), false);
-        }
-
-        private void BtnSendUnbindCode_LeftClick(object sender, EventArgs e)
-        {
-            if (busy)
-                return;
-
-            string account = tbUnbindAccount.Text.Trim();
-            if (account.Length == 0)
-            {
-                SetStatus("Please enter your account name.".L10N("Client:Main:WoDEnterAccount"), true);
-                return;
-            }
-
-            SetBusy(true);
-            SetStatus("Sending unbind code...".L10N("Client:Main:WoDSendingUnbindCode"), false);
-
-            new Thread(() =>
-            {
-                var result = AccountsApi.UnbindInit(account);
-                WindowManager.AddCallback(new Action<ApiResult>(OnUnbindCodeSent), result);
-            })
-            { IsBackground = true, Name = "WoDUnbindInit" }.Start();
-        }
-
-        private void OnUnbindCodeSent(ApiResult result)
-        {
-            SetBusy(false);
-            SetStatus(result.Ok ? result.GetString("message") : (result.Error ?? "Request failed."),
-                !result.Ok);
-        }
-
-        private void BtnUnbindConfirm_LeftClick(object sender, EventArgs e)
-        {
-            if (busy)
-                return;
-
-            string account = tbUnbindAccount.Text.Trim();
-            string password = tbUnbindPass.Password;
-            string code = tbUnbindCode.Text.Trim();
-
-            if (account.Length == 0 || password.Length == 0 || code.Length == 0)
-            {
-                SetStatus("Account name, password and verification code are required.".L10N("Client:Main:WoDUnbindFields"), true);
-                return;
-            }
-
-            SetBusy(true);
-            SetStatus("Unbinding...".L10N("Client:Main:WoDUnbinding"), false);
-
-            new Thread(() =>
-            {
-                var result = AccountsApi.UnbindConfirm(account, password, code);
-                WindowManager.AddCallback(new Action<ApiResult>(OnUnbindDone), result);
-            })
-            { IsBackground = true, Name = "WoDUnbindConfirm" }.Start();
-        }
-
-        private void OnUnbindDone(ApiResult result)
-        {
-            SetBusy(false);
-
-            if (!result.Ok)
-            {
-                SetStatus(result.Error ?? "Unbind failed.", true);
-                return;
-            }
-
-            tbUnbindPass.Password = string.Empty;
-            tbUnbindCode.Text = string.Empty;
-            SetStatus("Unbound successfully. The next login from any machine will re-bind it.".L10N("Client:Main:WoDUnbindDone"), false);
         }
     }
 }

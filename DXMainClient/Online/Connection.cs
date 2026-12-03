@@ -715,7 +715,9 @@ namespace DTAClient.Online
                             }
                             else if (capSubCommand == "ACK")
                             {
-                                SendSaslPlain();
+                                // Select the SASL mechanism; the server will respond
+                                // with AUTHENTICATE + to request the payload.
+                                SendMessage("AUTHENTICATE PLAIN");
                             }
                             else if (capSubCommand == "NAK")
                             {

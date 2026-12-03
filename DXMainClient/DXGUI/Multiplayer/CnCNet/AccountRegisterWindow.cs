@@ -62,6 +62,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private bool busy;
         private bool awaitingMailCode;
 
+        // 60-second cooldown for requesting a new verification e-mail.
+        private XNATimerControl cooldownTimer;
+        private int sendCodeCooldownSecondsLeft;
+
+        private readonly string SEND_CODE_TEXT = "SEND VERIFICATION E-MAIL".L10N("Client:Main:WoDRegSendCode");
+        private readonly string SEND_CODE_COOLDOWN = "Resend in {0}s".L10N("Client:Main:WoDResendIn");
+
         public override void Initialize()
         {
             Name = "AccountRegisterWindow";
@@ -206,7 +213,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnSendCode = new XNAClientButton(WindowManager);
             btnSendCode.Name = "btnSendCode";
             btnSendCode.ClientRectangle = new Rectangle(buttonX, y + 8, 160, 23);
-            btnSendCode.Text = "SEND VERIFICATION E-MAIL".L10N("Client:Main:WoDRegSendCode");
+            btnSendCode.Text = SEND_CODE_TEXT;
             btnSendCode.LeftClick += BtnSendCode_LeftClick;
             AddChild(btnSendCode);
 
@@ -229,6 +236,14 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, agreementWindow);
             agreementWindow.Disable();
 
+            // 1-second timer that drives the send-code cooldown countdown.
+            cooldownTimer = new XNATimerControl(WindowManager);
+            cooldownTimer.Name = "cooldownTimer";
+            cooldownTimer.Interval = TimeSpan.FromSeconds(1);
+            cooldownTimer.AutoReset = true;
+            cooldownTimer.TimeElapsed += CooldownTimer_Tick;
+            AddChild(cooldownTimer);
+
             base.Initialize();
             CenterOnParent();
         }
@@ -242,7 +257,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private void SetBusy(bool value)
         {
             busy = value;
-            btnSendCode.Enabled = !value;
+            btnSendCode.Enabled = !value && sendCodeCooldownSecondsLeft <= 0;
             btnConfirm.Enabled = !value;
             btnRefreshCaptcha.Enabled = !value;
             btnBack.Enabled = !value;
@@ -268,7 +283,38 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblViewAgreement.Visible = true;
             chkAgree.Checked = false;
             SetStatus(string.Empty, false);
+
+            // Reset the send-code cooldown.
+            sendCodeCooldownSecondsLeft = 0;
+            cooldownTimer.Pause();
+            btnSendCode.Text = SEND_CODE_TEXT;
+
             RefreshCaptcha();
+        }
+
+        // ---------------- Send verification e-mail (60s cooldown) ----------------
+
+        private void StartSendCodeCooldown()
+        {
+            sendCodeCooldownSecondsLeft = 60;
+            btnSendCode.Enabled = false;
+            cooldownTimer.Start();
+        }
+
+        private void CooldownTimer_Tick(object sender, EventArgs e)
+        {
+            sendCodeCooldownSecondsLeft--;
+
+            if (sendCodeCooldownSecondsLeft > 0)
+            {
+                btnSendCode.Text = string.Format(SEND_CODE_COOLDOWN, sendCodeCooldownSecondsLeft);
+            }
+            else
+            {
+                cooldownTimer.Pause();
+                btnSendCode.Text = SEND_CODE_TEXT;
+                btnSendCode.Enabled = !busy;
+            }
         }
 
         private void RefreshCaptcha()
@@ -324,7 +370,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void BtnSendCode_LeftClick(object sender, EventArgs e)
         {
-            if (busy || awaitingMailCode)
+            if (busy || awaitingMailCode || sendCodeCooldownSecondsLeft > 0)
                 return;
 
             string nick = tbNick.Text.Trim();
@@ -353,6 +399,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             SetBusy(true);
             SetStatus("Sending verification e-mail...".L10N("Client:Main:WoDRegSending"), false);
+
+            // Only one verification e-mail request per 60 seconds.
+            StartSendCodeCooldown();
 
             string hwid = HwidUtil.GetHwid();
 
@@ -432,24 +481,27 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             string token = result.GetString("token");
             string nickname = result.GetString("nickname");
+            string maskedEmail = result.GetString("email_masked");
             SetStatus(string.Empty, false);
-            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false));
+            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false, maskedEmail));
         }
     }
 
     /// <summary>Event arguments for a successfully created account.</summary>
     class AccountCreatedEventArgs : EventArgs
     {
-        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin)
+        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin, string maskedEmail)
         {
             Token = token;
             Nickname = nickname;
             IsAdmin = isAdmin;
+            MaskedEmail = maskedEmail;
         }
 
         public string Token { get; }
         public string Nickname { get; }
         public bool IsAdmin { get; }
+        public string MaskedEmail { get; }
     }
 
     /// <summary>

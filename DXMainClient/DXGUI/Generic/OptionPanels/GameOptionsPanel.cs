@@ -2,6 +2,7 @@
 using DTAClient.Domain;
 using DTAClient.Domain.Multiplayer.CnCNet;
 using DTAClient.DXGUI.Multiplayer.CnCNet;
+using DTAClient.Online;
 using ClientGUI;
 using ClientCore.Extensions;
 using ClientGUI.Settings;
@@ -176,6 +177,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             userCenterWindow = new UserCenterWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, userCenterWindow);
             userCenterWindow.Disable();
+            userCenterWindow.LogoutRequested += UserCenterWindow_LogoutRequested;
 
             hotkeyConfigWindow = new HotkeyConfigurationWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, hotkeyConfigWindow);
@@ -214,6 +216,15 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         {
             userCenterWindow.EnabledChanged -= UserCenterWindow_EnabledChanged;
             topBar.Enable();
+        }
+
+        private void UserCenterWindow_LogoutRequested(object sender, EventArgs e)
+        {
+            // Close the user center, then clear the session. The CnCNet lobby
+            // listens to AccountSession.SessionChanged and re-shows the account
+            // login window on top of everything.
+            userCenterWindow.Disable();
+            AccountSession.ClearSession();
         }
 
         private void BtnConfigureHotkeys_LeftClick(object sender, EventArgs e)

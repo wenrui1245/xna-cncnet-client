@@ -35,6 +35,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         XNAClientButton btnRegister;
         XNAClientButton btnCancel;
 
+        private XNAClientButton btnHelp;
+        private AccountHelpWindow helpWindow;
+
         /// <summary>Raised when a session is ready and the IRC connection should start.</summary>
         public event EventHandler Cancelled;
         public event EventHandler Connect;
@@ -130,6 +133,19 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnCancel.LeftClick += BtnCancel_LeftClick;
             AddChild(btnCancel);
 
+            // Small "Help" button in the top-right corner; opens the account
+            // system explanation page (player-oriented).
+            btnHelp = new XNAClientButton(WindowManager);
+            btnHelp.Name = "btnHelp";
+            btnHelp.ClientRectangle = new Rectangle(Width - 104, 10, 92, 23);
+            btnHelp.Text = "Help".L10N("Client:Main:WoDHelpButton");
+            btnHelp.LeftClick += (s, e) => helpWindow.Enable();
+            AddChild(btnHelp);
+
+            helpWindow = new AccountHelpWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, helpWindow);
+            helpWindow.Disable();
+
             base.Initialize();
 
             CenterOnParent();
@@ -200,8 +216,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string token = result.GetString("token");
             string nickname = result.GetString("nickname");
             bool isAdmin = result.GetBool("is_admin");
+            string maskedEmail = result.GetString("email_masked");
 
-            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember);
+            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember, maskedEmail);
         }
 
         private void BtnGuest_LeftClick(object sender, EventArgs e)
@@ -236,10 +253,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string nickname = result.GetString("nickname");
             AccountSession.GuestRemainingSeconds = result.GetInt("remaining");
 
-            CompleteLogin(token, nickname, AccountKind.Guest, false, false);
+            CompleteLogin(token, nickname, AccountKind.Guest, false, false, null);
         }
 
-        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember)
+        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember, string maskedEmail)
         {
             if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(nickname))
             {
@@ -247,7 +264,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
-            AccountSession.SetSession(token, nickname, kind, isAdmin);
+            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail);
 
             if (!remember)
             {

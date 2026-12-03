@@ -39,6 +39,9 @@ namespace DTAClient.Online
         /// <summary>Whether the current session belongs to an administrator.</summary>
         public static bool IsAdmin { get; private set; }
 
+        /// <summary>The masked e-mail address of the current account (e.g. 3***6@qq.com).</summary>
+        public static string MaskedEmail { get; private set; } = string.Empty;
+
         /// <summary>Remaining guest trial seconds. Negative when unknown.</summary>
         public static int GuestRemainingSeconds { get; set; } = -1;
 
@@ -66,12 +69,13 @@ namespace DTAClient.Online
         /// <summary>
         /// Stores a session and persists it into UserINISettings.
         /// </summary>
-        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin)
+        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null)
         {
             Token = token ?? string.Empty;
             Nickname = nickname ?? string.Empty;
             Kind = kind;
             IsAdmin = isAdmin;
+            MaskedEmail = maskedEmail ?? string.Empty;
 
             UserINISettings.Instance.AccountToken.Value = Token;
             UserINISettings.Instance.AccountNickname.Value = Nickname;
@@ -95,6 +99,7 @@ namespace DTAClient.Online
         public static void ClearSession()
         {
             SetSession(string.Empty, string.Empty, AccountKind.None, false);
+            MaskedEmail = string.Empty;
         }
 
         private static AccountKind ParseKind(string value)

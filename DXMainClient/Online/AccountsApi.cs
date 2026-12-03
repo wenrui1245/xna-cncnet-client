@@ -94,6 +94,16 @@ namespace DTAClient.Online
                 ["hwid"] = hwid,
             });
 
+        /// <summary>
+        /// Queries the guest trial status for this machine / network.
+        /// Returns used / remaining / ever_used.
+        /// </summary>
+        public static ApiResult GuestStatus(string hwid)
+            => Post("/guest/status", new Dictionary<string, string>
+            {
+                ["hwid"] = hwid,
+            });
+
         public static ApiResult GuestHeartbeat(string token, string hwid)
             => Post("/guest/heartbeat", new Dictionary<string, string>
             {
