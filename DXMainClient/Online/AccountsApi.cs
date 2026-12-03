@@ -111,6 +111,24 @@ namespace DTAClient.Online
                 ["hwid"] = hwid,
             });
 
+        /// <summary>
+        /// Reports to the server that a guest has launched the game. The server
+        /// keeps billing the guest's trial time (within a grace window) even if
+        /// the client is closed while the game is still running.
+        /// </summary>
+        public static ApiResult GuestGameStart(string token)
+            => Post("/guest/game/start", new Dictionary<string, string>
+            {
+                ["token"] = token,
+            });
+
+        /// <summary>Reports that the guest's game process has exited.</summary>
+        public static ApiResult GuestGameEnd(string token)
+            => Post("/guest/game/end", new Dictionary<string, string>
+            {
+                ["token"] = token,
+            });
+
         public static ApiResult GetCaptcha()
             => Post("/captcha/new", new Dictionary<string, string>());
 

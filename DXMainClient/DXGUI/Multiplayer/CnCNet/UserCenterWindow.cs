@@ -221,9 +221,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         /// <summary>Refreshes the account info labels from the current session.</summary>
         public void RefreshInfo()
         {
+            bool isGuest = AccountSession.Kind == AccountKind.Guest;
+
             lblNickInfo.Text = "Nickname: ".L10N("Client:Main:WoDLabelNickname") + AccountSession.Nickname;
 
-            if (AccountSession.Kind == AccountKind.Guest)
+            if (isGuest)
             {
                 int remaining = Math.Max(0, AccountSession.GuestRemainingSeconds);
                 lblKindInfo.Text = string.Format(("Account type: Guest trial ({0:00}:{1:00}:{2:00} remaining)").L10N("Client:Main:WoDGuestTimeRemaining"),
@@ -237,6 +239,28 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblEmailInfo.Text = "Bound e-mail: ".L10N("Client:Main:WoDLabelBoundEmail")
                 + (string.IsNullOrEmpty(AccountSession.MaskedEmail) ? "-" : AccountSession.MaskedEmail);
+
+            // Guests only see their nickname and account type - renaming and
+            // machine unbinding do not apply to guest sessions.
+            bool showAccountExtras = !isGuest;
+            lblEmailInfo.Visible = showAccountExtras;
+            lblRenameSection.Visible = showAccountExtras;
+            tbNewName.Visible = showAccountExtras;
+            btnRename.Visible = showAccountExtras;
+            lblUnbindSection.Visible = showAccountExtras;
+            tbUnbindPass.Visible = showAccountExtras;
+            btnSendUnbindCode.Visible = showAccountExtras;
+            tbUnbindCode.Visible = showAccountExtras;
+            btnUnbindVerify.Visible = showAccountExtras;
+            lblUnbindResult.Visible = false;
+            lblStatus.Text = string.Empty;
+
+            // Collapse the window for guests and move the bottom buttons up.
+            int height = isGuest ? 195 : 500;
+            ClientRectangle = new Rectangle(X, Y, Width, height);
+            btnLogout.ClientRectangle = new Rectangle(12, height - 34, 133, 23);
+            btnClose.ClientRectangle = new Rectangle(Width - 145, height - 34, 133, 23);
+            CenterOnParent();
         }
 
         // ---------------- Send unbind code (60s cooldown) ----------------

@@ -624,6 +624,13 @@ namespace DTAClient.Online
                 isAdmin = true;
                 name = userName.Remove(0, 1);
             }
+            else if (userName.StartsWith("~") || userName.StartsWith("&"))
+            {
+                // Ergo channel founder / admin modes - these are not CnCNet
+                // administrators, so strip the prefix without marking the
+                // user as admin.
+                name = userName.Remove(0, 1);
+            }
 
             IRCUser ircUser = null;
 
@@ -819,6 +826,12 @@ namespace DTAClient.Online
                 else if (userName.StartsWith("+"))
                 {
                     hasVoice = true;
+                    name = userName.Substring(1);
+                }
+                else if (userName.StartsWith("~") || userName.StartsWith("&"))
+                {
+                    // Ergo channel founder / admin modes - not CnCNet admins,
+                    // so just strip the prefix.
                     name = userName.Substring(1);
                 }
 

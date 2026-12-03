@@ -712,12 +712,38 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             connectionManager.SendCustomMessage(new QueuedMessage("AWAY " + (char)58 + "In-game",
                 QueuedMessageType.SYSTEM_MESSAGE, 0));
+
+            NotifyGuestGameEvent(start: true);
         }
 
         private void SharedUILogic_GameProcessExited()
         {
             connectionManager.SendCustomMessage(new QueuedMessage("AWAY",
                 QueuedMessageType.SYSTEM_MESSAGE, 0));
+
+            NotifyGuestGameEvent(start: false);
+        }
+
+        /// <summary>
+        /// War of Dawn: tells the accounts server that a guest's game process
+        /// started / exited. While a game is running, the server keeps billing
+        /// the guest's trial time (within a grace window) even if the client is
+        /// closed, so closing the client mid-game cannot escape the timer.
+        /// </summary>
+        private void NotifyGuestGameEvent(bool start)
+        {
+            if (AccountSession.Kind != AccountKind.Guest || !AccountSession.HasSession)
+                return;
+
+            string token = AccountSession.Token;
+
+            new Thread(() =>
+            {
+                var result = start ? AccountsApi.GuestGameStart(token) : AccountsApi.GuestGameEnd(token);
+                if (!result.Ok)
+                    Logger.Log("WoD: guest game " + (start ? "start" : "end") + " failed: " + result.Error);
+            })
+            { IsBackground = true, Name = "WoDGuestGame" + (start ? "Start" : "End") }.Start();
         }
 
         private void Instance_SettingsSaved(object sender, EventArgs e)
