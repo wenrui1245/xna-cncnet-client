@@ -1,0 +1,450 @@
+using ClientCore;
+using ClientCore.Extensions;
+using ClientGUI;
+using DTAClient.Online;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Rampastring.XNAUI;
+using Rampastring.XNAUI.XNAControls;
+using System;
+using System.IO;
+using System.Threading;
+
+namespace DTAClient.DXGUI.Multiplayer.CnCNet
+{
+    /// <summary>
+    /// Account registration window. Two steps:
+    /// 1. Fill in nickname, password, e-mail and a captcha, then request a
+    ///    verification e-mail.
+    /// 2. Enter the 6-digit code from the e-mail to confirm registration.
+    /// On success, raises the AccountCreated event.
+    /// </summary>
+    class AccountRegisterWindow : XNAWindow
+    {
+        public AccountRegisterWindow(WindowManager windowManager) : base(windowManager)
+        {
+        }
+
+        /// <summary>Raised after the account has been created; carries the session token and nickname.</summary>
+        public event EventHandler<AccountCreatedEventArgs> AccountCreated;
+        /// <summary>Raised when the user closes the window (back to login).</summary>
+        public event EventHandler Cancelled;
+
+        private XNALabel lblTitle;
+        private XNALabel lblStatus;
+
+        private XNALabel lblNick;
+        private XNATextBox tbNick;
+        private XNALabel lblPass;
+        private XNAPasswordBox tbPass;
+        private XNALabel lblPass2;
+        private XNAPasswordBox tbPass2;
+        private XNALabel lblEmail;
+        private XNATextBox tbEmail;
+
+        private XNALabel lblCaptcha;
+        private CaptchaBox captchaBox;
+        private XNATextBox tbCaptcha;
+        private XNAClientButton btnRefreshCaptcha;
+
+        private XNALabel lblMailCode;
+        private XNATextBox tbMailCode;
+
+        private XNAClientButton btnSendCode;
+        private XNAClientButton btnConfirm;
+        private XNAClientButton btnBack;
+
+        private string captchaId;
+        private bool busy;
+        private bool awaitingMailCode;
+
+        public override void Initialize()
+        {
+            Name = "AccountRegisterWindow";
+            ClientRectangle = new Rectangle(0, 0, 380, 480);
+            BackgroundTexture = AssetLoader.LoadTextureUncached("logindialogbg.png");
+
+            lblTitle = new XNALabel(WindowManager);
+            lblTitle.Name = "lblTitle";
+            lblTitle.FontIndex = 1;
+            lblTitle.Text = "CREATE ACCOUNT".L10N("Client:Main:WoDRegisterTitle");
+            AddChild(lblTitle);
+            lblTitle.CenterOnParent();
+            lblTitle.ClientRectangle = new Rectangle(lblTitle.X, 12, lblTitle.Width, lblTitle.Height);
+
+            lblStatus = new XNALabel(WindowManager);
+            lblStatus.Name = "lblStatus";
+            lblStatus.ClientRectangle = new Rectangle(12, lblTitle.Bottom + 8, Width - 24, 36);
+            lblStatus.Text = string.Empty;
+            AddChild(lblStatus);
+
+            int y = lblStatus.Bottom + 4;
+
+            lblNick = new XNALabel(WindowManager);
+            lblNick.Name = "lblNick";
+            lblNick.Text = "Nickname (letters/digits/underscores):".L10N("Client:Main:WoDRegNick");
+            lblNick.ClientRectangle = new Rectangle(12, y, 0, 0);
+            AddChild(lblNick);
+
+            tbNick = new XNATextBox(WindowManager);
+            tbNick.Name = "tbNick";
+            tbNick.ClientRectangle = new Rectangle(12, lblNick.Bottom + 2, Width - 24, 19);
+            tbNick.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
+            AddChild(tbNick);
+
+            y = tbNick.Bottom + 8;
+
+            lblPass = new XNALabel(WindowManager);
+            lblPass.Name = "lblPass";
+            lblPass.Text = "Password (min. 6 characters):".L10N("Client:Main:WoDRegPass");
+            lblPass.ClientRectangle = new Rectangle(12, y, 0, 0);
+            AddChild(lblPass);
+
+            tbPass = new XNAPasswordBox(WindowManager);
+            tbPass.Name = "tbPass";
+            tbPass.ClientRectangle = new Rectangle(12, lblPass.Bottom + 2, Width - 24, 19);
+            tbPass.MaximumTextLength = 64;
+            AddChild(tbPass);
+
+            y = tbPass.Bottom + 8;
+
+            lblPass2 = new XNALabel(WindowManager);
+            lblPass2.Name = "lblPass2";
+            lblPass2.Text = "Confirm password:".L10N("Client:Main:WoDRegPass2");
+            lblPass2.ClientRectangle = new Rectangle(12, y, 0, 0);
+            AddChild(lblPass2);
+
+            tbPass2 = new XNAPasswordBox(WindowManager);
+            tbPass2.Name = "tbPass2";
+            tbPass2.ClientRectangle = new Rectangle(12, lblPass2.Bottom + 2, Width - 24, 19);
+            tbPass2.MaximumTextLength = 64;
+            AddChild(tbPass2);
+
+            y = tbPass2.Bottom + 8;
+
+            lblEmail = new XNALabel(WindowManager);
+            lblEmail.Name = "lblEmail";
+            lblEmail.Text = "E-mail (used for verification & unbinding):".L10N("Client:Main:WoDRegEmail");
+            lblEmail.ClientRectangle = new Rectangle(12, y, 0, 0);
+            AddChild(lblEmail);
+
+            tbEmail = new XNATextBox(WindowManager);
+            tbEmail.Name = "tbEmail";
+            tbEmail.ClientRectangle = new Rectangle(12, lblEmail.Bottom + 2, Width - 24, 19);
+            tbEmail.MaximumTextLength = 128;
+            AddChild(tbEmail);
+
+            y = tbEmail.Bottom + 10;
+
+            lblCaptcha = new XNALabel(WindowManager);
+            lblCaptcha.Name = "lblCaptcha";
+            lblCaptcha.Text = "Enter the characters shown below:".L10N("Client:Main:WoDRegCaptcha");
+            lblCaptcha.ClientRectangle = new Rectangle(12, y, 0, 0);
+            AddChild(lblCaptcha);
+
+            captchaBox = new CaptchaBox(WindowManager);
+            captchaBox.Name = "captchaBox";
+            captchaBox.ClientRectangle = new Rectangle(12, lblCaptcha.Bottom + 4, 200, 56);
+            AddChild(captchaBox);
+
+            btnRefreshCaptcha = new XNAClientButton(WindowManager);
+            btnRefreshCaptcha.Name = "btnRefreshCaptcha";
+            btnRefreshCaptcha.ClientRectangle = new Rectangle(captchaBox.Right + 8, captchaBox.Y, 92, 23);
+            btnRefreshCaptcha.Text = "Refresh".L10N("Client:Main:WoDRegRefreshCaptcha");
+            btnRefreshCaptcha.LeftClick += (s, e) => RefreshCaptcha();
+            AddChild(btnRefreshCaptcha);
+
+            y = captchaBox.Bottom + 6;
+
+            tbCaptcha = new XNATextBox(WindowManager);
+            tbCaptcha.Name = "tbCaptcha";
+            tbCaptcha.ClientRectangle = new Rectangle(12, y, Width - 24, 19);
+            tbCaptcha.MaximumTextLength = 8;
+            tbCaptcha.IMEDisabled = true;
+            AddChild(tbCaptcha);
+
+            y = tbCaptcha.Bottom + 12;
+
+            lblMailCode = new XNALabel(WindowManager);
+            lblMailCode.Name = "lblMailCode";
+            lblMailCode.Text = "Verification code from your e-mail:".L10N("Client:Main:WoDRegMailCode");
+            lblMailCode.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblMailCode.Visible = false;
+            AddChild(lblMailCode);
+
+            tbMailCode = new XNATextBox(WindowManager);
+            tbMailCode.Name = "tbMailCode";
+            tbMailCode.ClientRectangle = new Rectangle(12, lblMailCode.Bottom + 2, Width - 24, 19);
+            tbMailCode.MaximumTextLength = 6;
+            tbMailCode.IMEDisabled = true;
+            tbMailCode.Visible = false;
+            AddChild(tbMailCode);
+
+            btnSendCode = new XNAClientButton(WindowManager);
+            btnSendCode.Name = "btnSendCode";
+            btnSendCode.ClientRectangle = new Rectangle(12, y + tbMailCode.Height + 24, Width - 24, 23);
+            btnSendCode.Text = "SEND VERIFICATION E-MAIL".L10N("Client:Main:WoDRegSendCode");
+            btnSendCode.LeftClick += BtnSendCode_LeftClick;
+            AddChild(btnSendCode);
+
+            btnConfirm = new XNAClientButton(WindowManager);
+            btnConfirm.Name = "btnConfirm";
+            btnConfirm.ClientRectangle = btnSendCode.ClientRectangle;
+            btnConfirm.Text = "CONFIRM REGISTRATION".L10N("Client:Main:WoDRegConfirm");
+            btnConfirm.LeftClick += BtnConfirm_LeftClick;
+            btnConfirm.Visible = false;
+            AddChild(btnConfirm);
+
+            btnBack = new XNAClientButton(WindowManager);
+            btnBack.Name = "btnBack";
+            btnBack.ClientRectangle = new Rectangle(12, Height - 30, Width - 24, 23);
+            btnBack.Text = "Back".L10N("Client:Main:ButtonBack");
+            btnBack.LeftClick += (s, e) => Cancelled?.Invoke(this, EventArgs.Empty);
+            AddChild(btnBack);
+
+            base.Initialize();
+            CenterOnParent();
+        }
+
+        private void SetStatus(string text, bool isError)
+        {
+            lblStatus.Text = text;
+            lblStatus.TextColor = isError ? Color.Red : Color.White;
+        }
+
+        private void SetBusy(bool value)
+        {
+            busy = value;
+            btnSendCode.Enabled = !value;
+            btnConfirm.Enabled = !value;
+            btnRefreshCaptcha.Enabled = !value;
+            btnBack.Enabled = !value;
+        }
+
+        /// <summary>
+        /// Resets the window to step 1 and refreshes the captcha image.
+        /// </summary>
+        public void Open()
+        {
+            tbNick.Text = string.Empty;
+            tbPass.Password = string.Empty;
+            tbPass2.Password = string.Empty;
+            tbEmail.Text = string.Empty;
+            tbCaptcha.Text = string.Empty;
+            tbMailCode.Text = string.Empty;
+            awaitingMailCode = false;
+            lblMailCode.Visible = false;
+            tbMailCode.Visible = false;
+            btnSendCode.Visible = true;
+            btnConfirm.Visible = false;
+            SetStatus(string.Empty, false);
+            RefreshCaptcha();
+        }
+
+        private void RefreshCaptcha()
+        {
+            if (busy)
+                return;
+
+            SetBusy(true);
+            SetStatus("Loading captcha...".L10N("Client:Main:WoDRegLoadingCaptcha"), false);
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.GetCaptcha();
+                WindowManager.AddCallback(new Action<ApiResult>(OnCaptchaLoaded), result);
+            })
+            { IsBackground = true, Name = "WoDCaptcha" }.Start();
+        }
+
+        private void OnCaptchaLoaded(ApiResult result)
+        {
+            SetBusy(false);
+
+            if (!result.Ok)
+            {
+                SetStatus(result.Error ?? "Failed to load captcha.", true);
+                return;
+            }
+
+            captchaId = result.GetString("captchaId");
+            string image = result.GetString("image");
+
+            if (string.IsNullOrEmpty(captchaId) || string.IsNullOrEmpty(image))
+            {
+                SetStatus("Server returned an invalid captcha.", true);
+                return;
+            }
+
+            try
+            {
+                string base64 = image.Substring(image.IndexOf(',') + 1);
+                byte[] pngBytes = Convert.FromBase64String(base64);
+                using var stream = new MemoryStream(pngBytes);
+                var imageSharp = SixLabors.ImageSharp.Image.Load(stream);
+                var texture = AssetLoader.TextureFromImage(imageSharp);
+                captchaBox.SetTexture(texture ?? AssetLoader.CreateTexture(Color.White, 240, 80));
+                SetStatus(string.Empty, false);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Failed to display captcha: " + ex.Message, true);
+            }
+        }
+
+        private void BtnSendCode_LeftClick(object sender, EventArgs e)
+        {
+            if (busy || awaitingMailCode)
+                return;
+
+            string nick = tbNick.Text.Trim();
+            string pass = tbPass.Password;
+            string pass2 = tbPass2.Password;
+            string email = tbEmail.Text.Trim();
+            string captcha = tbCaptcha.Text.Trim();
+
+            if (nick.Length == 0 || pass.Length == 0 || email.Length == 0 || captcha.Length == 0)
+            {
+                SetStatus("All fields are required.".L10N("Client:Main:WoDRegAllFields"), true);
+                return;
+            }
+
+            if (pass != pass2)
+            {
+                SetStatus("The passwords do not match.".L10N("Client:Main:WoDRegPassMismatch"), true);
+                return;
+            }
+
+            SetBusy(true);
+            SetStatus("Sending verification e-mail...".L10N("Client:Main:WoDRegSending"), false);
+
+            string hwid = HwidUtil.GetHwid();
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.RegisterInit(nick, pass, email, hwid, captchaId, captcha);
+                WindowManager.AddCallback(new Action<ApiResult>(OnInitDone), result);
+            })
+            { IsBackground = true, Name = "WoDRegInit" }.Start();
+        }
+
+        private void OnInitDone(ApiResult result)
+        {
+            SetBusy(false);
+
+            if (!result.Ok)
+            {
+                if (result.GetBool("captcha"))
+                {
+                    SetStatus(result.Error, true);
+                    RefreshCaptcha();
+                }
+                else
+                {
+                    SetStatus(result.Error ?? "Registration failed.", true);
+                }
+
+                return;
+            }
+
+            awaitingMailCode = true;
+            lblMailCode.Visible = true;
+            tbMailCode.Visible = true;
+            btnSendCode.Visible = false;
+            btnConfirm.Visible = true;
+            SetStatus("A verification code has been sent to your e-mail. It is valid for 10 minutes.".L10N("Client:Main:WoDRegCodeSent"), false);
+        }
+
+        private void BtnConfirm_LeftClick(object sender, EventArgs e)
+        {
+            if (busy || !awaitingMailCode)
+                return;
+
+            string nick = tbNick.Text.Trim();
+            string code = tbMailCode.Text.Trim();
+
+            if (code.Length == 0)
+            {
+                SetStatus("Please enter the verification code from your e-mail.".L10N("Client:Main:WoDRegEnterCode"), true);
+                return;
+            }
+
+            SetBusy(true);
+            SetStatus("Confirming registration...".L10N("Client:Main:WoDRegConfirming"), false);
+
+            string hwid = HwidUtil.GetHwid();
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.RegisterConfirm(nick, code, hwid);
+                WindowManager.AddCallback(new Action<ApiResult>(OnConfirmDone), result);
+            })
+            { IsBackground = true, Name = "WoDRegConfirm" }.Start();
+        }
+
+        private void OnConfirmDone(ApiResult result)
+        {
+            SetBusy(false);
+
+            if (!result.Ok)
+            {
+                SetStatus(result.Error ?? "Registration failed.", true);
+                return;
+            }
+
+            string token = result.GetString("token");
+            string nickname = result.GetString("nickname");
+            SetStatus(string.Empty, false);
+            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false));
+        }
+    }
+
+    /// <summary>Event arguments for a successfully created account.</summary>
+    class AccountCreatedEventArgs : EventArgs
+    {
+        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin)
+        {
+            Token = token;
+            Nickname = nickname;
+            IsAdmin = isAdmin;
+        }
+
+        public string Token { get; }
+        public string Nickname { get; }
+        public bool IsAdmin { get; }
+    }
+
+    /// <summary>
+    /// A simple control that displays the captcha texture.
+    /// </summary>
+    class CaptchaBox : XNAControl
+    {
+        private Texture2D texture;
+
+        public CaptchaBox(WindowManager windowManager) : base(windowManager)
+        {
+        }
+
+        public void SetTexture(Texture2D texture)
+        {
+            this.texture = texture;
+        }
+
+        public override void Draw(GameTime gameTime)
+        {
+            FillControlArea(Color.Black);
+            if (texture != null)
+            {
+                float scale = Math.Min((float)Width / texture.Width, (float)Height / texture.Height);
+                var destinationRectangle = new Rectangle(
+                    (Width - (int)(texture.Width * scale)) / 2,
+                    (Height - (int)(texture.Height * scale)) / 2,
+                    (int)(texture.Width * scale),
+                    (int)(texture.Height * scale));
+                DrawTexture(texture, destinationRectangle, Color.White);
+            }
+
+            base.Draw(gameTime);
+        }
+    }
+}

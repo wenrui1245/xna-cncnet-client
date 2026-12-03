@@ -71,6 +71,12 @@ namespace ClientCore
         public static string GAME_VERSION = "Undefined";
         private static string PlayerName = "No name";
 
+        /// <summary>
+        /// Whether the current War of Dawn account session belongs to an administrator.
+        /// Refreshed on every successful login.
+        /// </summary>
+        public static bool IsAdmin = false;
+
         public static string PLAYERNAME
         {
             get { return PlayerName; }

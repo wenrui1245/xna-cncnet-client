@@ -191,11 +191,10 @@ namespace DTAClient
 
                     Logger.Log($"Translation stub generation feature is now enabled. Notification level: {Translation.Instance.MissingKeyNotificationLevel}. The stub file will be written when the client exits.");
 
-                    // Lookup all compile-time available strings
-                    ClientCore.Generated.TranslationNotifier.Register();
-                    ClientGUI.Generated.TranslationNotifier.Register();
-                    ClientUpdater.Generated.TranslationNotifier.Register();
-                    DTAClient.Generated.TranslationNotifier.Register();
+                    // Note: The compile-time translation notifier generation
+                    // (X.Generated.TranslationNotifier.Register()) is not wired up
+                    // in this repository; translation keys are maintained manually
+                    // in the Translation.ini files.
                 }
             }
             catch (Exception ex)

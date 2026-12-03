@@ -267,6 +267,11 @@ namespace DTAClient.DXGUI
             ProgramConstants.PLAYERNAME = playerName;
             UserINISettings.Instance.PlayerName.Value = playerName;
 
+            // War of Dawn: load the persisted account session (token etc.) and
+            // start fetching the banned-word list for chat censoring.
+            DTAClient.Online.AccountSession.LoadFromSettings();
+            DTAClient.Online.AccountSession.LoadBannedWordsAsync();
+
             buildServiceProviderTask.GetAwaiter().GetResult();
 
             Logger.Log("Initializing loading screen.");

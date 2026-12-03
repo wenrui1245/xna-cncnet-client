@@ -681,6 +681,23 @@ namespace DTAClient.Online
                         case 475: // Returned when attempting to join a key-locked channel either without a key or with the wrong key
                             connectionManager.OnIncorrectChannelPassword(parameters[1]);
                             break;
+                        case 900: // SASL: logged in as ...
+                            Logger.Log("SASL: logged in as " + (parameters.Count > 2 ? parameters[2] : "?"));
+                            break;
+                        case 901: // SASL: not logged in
+                        case 902: // SASL: account creation failed / nickname mismatch
+                        case 904: // SASL: authentication failed
+                        case 905: // SASL: message too long
+                        case 906: // SASL: aborted
+                        case 907: // SASL: already authenticated
+                            Logger.Log("SASL authentication problem: " + message);
+                            connectionManager.OnGenericServerMessageReceived(serverMessagePart + "SASL authentication failed. Please log in again.");
+                            break;
+                        case 903: // SASL: authentication completed successfully
+                            Logger.Log("SASL: authentication completed.");
+                            SendMessage("CAP END");
+                            Register();
+                            break;
                     }
 
                     return;
@@ -688,6 +705,36 @@ namespace DTAClient.Online
 
                 switch (command)
                 {
+                    case "CAP":
+                        {
+                            // CAP * LS :... / CAP * ACK :sasl / CAP * NAK :sasl
+                            string capSubCommand = parameters.Count > 1 ? parameters[1] : string.Empty;
+                            if (capSubCommand == "LS")
+                            {
+                                SendMessage("CAP REQ :sasl");
+                            }
+                            else if (capSubCommand == "ACK")
+                            {
+                                SendSaslPlain();
+                            }
+                            else if (capSubCommand == "NAK")
+                            {
+                                // Server refused SASL; fall back to plain registration.
+                                Logger.Log("CAP REQ sasl was NAK'd; falling back to plain registration.");
+                                Register();
+                            }
+                        }
+                        break;
+                    case "AUTHENTICATE":
+                        // Server requests the SASL payload with an empty "+" parameter.
+                        if (parameters.Count > 0 && parameters[0] == "+")
+                            SendSaslPlain();
+                        break;
+                    case "FAIL":
+                        // e.g. FAIL * ACCOUNT_REQUIRED :You must log in with SASL to join this server
+                        Logger.Log("FAIL received: " + message);
+                        connectionManager.OnGenericServerMessageReceived(message);
+                        break;
                     case "NOTICE":
                         int noticeExclamIndex = prefix.IndexOf('!');
                         if (noticeExclamIndex > -1)
@@ -971,7 +1018,7 @@ namespace DTAClient.Online
         /// </summary>
         private void Register()
         {
-            if (welcomeMessageReceived)
+            if (welcomeMessageReceived || registrationSent)
                 return;
 
             Logger.Log("Registering.");
@@ -980,10 +1027,33 @@ namespace DTAClient.Online
 
             string realname = ProgramConstants.GAME_VERSION + " " + defaultGame + " CnCNet";
 
+            // War of Dawn: when a session token is available, authenticate with
+            // SASL PLAIN first. USER/NICK are only sent once SASL completes (903).
+            if (!string.IsNullOrEmpty(AccountSession.Token) && !saslStarted)
+            {
+                saslStarted = true;
+                SendMessage("CAP LS 302");
+                return;
+            }
+
+            registrationSent = true;
+
             SendMessage(string.Format("USER {0} 0 * :{1}", defaultGame + "." +
                 systemId, realname));
 
             SendMessage("NICK " + ProgramConstants.PLAYERNAME);
+        }
+
+        private bool registrationSent = false;
+        private bool saslStarted = false;
+
+        /// <summary>
+        /// Performs the SASL PLAIN exchange with the War of Dawn IRC server.
+        /// </summary>
+        private void SendSaslPlain()
+        {
+            string payload = "\0" + ProgramConstants.PLAYERNAME + "\0" + AccountSession.Token;
+            SendMessage("AUTHENTICATE " + Convert.ToBase64String(Encoding.UTF8.GetBytes(payload)));
         }
 
         public void ChangeNickname()

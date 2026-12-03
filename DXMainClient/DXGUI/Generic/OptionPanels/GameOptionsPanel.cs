@@ -1,6 +1,7 @@
 ﻿using ClientCore;
 using DTAClient.Domain;
 using DTAClient.Domain.Multiplayer.CnCNet;
+using DTAClient.DXGUI.Multiplayer.CnCNet;
 using ClientGUI;
 using ClientCore.Extensions;
 using ClientGUI.Settings;
@@ -37,7 +38,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
         private XNAControl topBar;
 
-        private XNATextBox tbPlayerName;
+        private UserCenterWindow userCenterWindow;
 
         private HotkeyConfigurationWindow hotkeyConfigWindow;
 
@@ -92,7 +93,12 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
             var lblPlayerName = new XNALabel(WindowManager);
             lblPlayerName.Name = nameof(lblPlayerName);
-            lblPlayerName.Text = "Player Name*:".L10N("Client:DTAConfig:PlayerName");
+            lblPlayerName.Text = "User account:".L10N("Client:DTAConfig:WoDUserAccount");
+
+            var btnUserCenter = new XNAClientButton(WindowManager);
+            btnUserCenter.Name = nameof(btnUserCenter);
+            btnUserCenter.Text = "Open User Center".L10N("Client:DTAConfig:WoDOpenUserCenter");
+            btnUserCenter.LeftClick += BtnUserCenter_LeftClick;
 
             if (ClientConfiguration.Instance.ClientGameType == ClientType.TS)
             {
@@ -163,18 +169,12 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                     chkRecordReplays.Bottom + 30, 0, 0);
             }
 
-            tbPlayerName = new XNATextBox(WindowManager);
-            tbPlayerName.Name = nameof(tbPlayerName);
-            tbPlayerName.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
-            tbPlayerName.ClientRectangle = new Rectangle(trbScrollRate.X,
-                lblPlayerName.Y - 2, 200, 19);
-            tbPlayerName.Text = ProgramConstants.PLAYERNAME;
+            btnUserCenter.ClientRectangle = new Rectangle(trbScrollRate.X,
+                lblPlayerName.Y - 2, 200, UIDesignConstants.BUTTON_HEIGHT);
 
-            var lblNotice = new XNALabel(WindowManager);
-            lblNotice.Name = nameof(lblNotice);
-            lblNotice.ClientRectangle = new Rectangle(lblPlayerName.X,
-                lblPlayerName.Bottom + 30, 0, 0);
-            lblNotice.Text = ("* If you are currently connected to CnCNet, you need to log out and reconnect\nfor your new name to be applied.").L10N("Client:DTAConfig:ReconnectAfterRename");
+            userCenterWindow = new UserCenterWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, userCenterWindow);
+            userCenterWindow.Disable();
 
             hotkeyConfigWindow = new HotkeyConfigurationWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, hotkeyConfigWindow);
@@ -182,7 +182,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
             var btnConfigureHotkeys = new XNAClientButton(WindowManager);
             btnConfigureHotkeys.Name = nameof(btnConfigureHotkeys);
-            btnConfigureHotkeys.ClientRectangle = new Rectangle(lblPlayerName.X, lblNotice.Bottom + 36, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
+            btnConfigureHotkeys.ClientRectangle = new Rectangle(lblPlayerName.X, btnUserCenter.Bottom + 30, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
             btnConfigureHotkeys.Text = "Configure Hotkeys".L10N("Client:DTAConfig:ConfigureHotkeys");
             btnConfigureHotkeys.LeftClick += BtnConfigureHotkeys_LeftClick;
 
@@ -193,9 +193,26 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             AddChild(chkTargetLines);
             AddChild(chkTooltips);
             AddChild(lblPlayerName);
-            AddChild(tbPlayerName);
-            AddChild(lblNotice);
+            AddChild(btnUserCenter);
             AddChild(btnConfigureHotkeys);
+        }
+
+        private void BtnUserCenter_LeftClick(object sender, EventArgs e)
+        {
+            userCenterWindow.RefreshInfo();
+            userCenterWindow.Enable();
+
+            if (topBar.Enabled)
+            {
+                topBar.Disable();
+                userCenterWindow.EnabledChanged += UserCenterWindow_EnabledChanged;
+            }
+        }
+
+        private void UserCenterWindow_EnabledChanged(object sender, EventArgs e)
+        {
+            userCenterWindow.EnabledChanged -= UserCenterWindow_EnabledChanged;
+            topBar.Enable();
         }
 
         private void BtnConfigureHotkeys_LeftClick(object sender, EventArgs e)
@@ -232,8 +249,6 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 lblScrollRateValue.Text = scrollRate.ToString();
             }
 
-            tbPlayerName.Text = UserINISettings.Instance.PlayerName;
-
             if (chkRecordReplays != null)
                 chkRecordReplays.Checked = IniSettings.RecordReplays;
         }
@@ -243,11 +258,6 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             bool restartRequired = base.Save();
 
             IniSettings.ScrollRate.Value = ReverseScrollRate(trbScrollRate.Value);
-
-            string playerName = NameValidator.GetValidOfflineName(tbPlayerName.Text);
-
-            if (playerName.Length > 0)
-                IniSettings.PlayerName.Value = playerName;
 
             if (chkRecordReplays != null)
                 IniSettings.RecordReplays.Value = chkRecordReplays.Checked;

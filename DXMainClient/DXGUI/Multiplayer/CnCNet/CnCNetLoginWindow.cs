@@ -1,115 +1,135 @@
-﻿using ClientCore;
+using ClientCore;
 using DTAClient.Domain.Multiplayer.CnCNet;
+using DTAClient.Online;
 using ClientGUI;
 using ClientCore.Extensions;
 using Microsoft.Xna.Framework;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
 using System;
+using System.Threading;
 
 namespace DTAClient.DXGUI.Multiplayer.CnCNet
 {
+    /// <summary>
+    /// War of Dawn account login window.
+    /// Supports regular account login, guest trial login, account registration
+    /// and machine unbinding. On success, triggers the Connect event which
+    /// starts the IRC connection (with SASL authentication using the session token).
+    /// </summary>
     class CnCNetLoginWindow : XNAWindow
     {
         public CnCNetLoginWindow(WindowManager windowManager) : base(windowManager)
         {
         }
 
-        XNALabel lblConnectToCnCNet;
-        XNATextBox tbPlayerName;
-        XNALabel lblPlayerName;
+        XNALabel lblTitle;
+        XNALabel lblStatus;
+        XNALabel lblAccount;
+        XNATextBox tbAccount;
+        XNALabel lblPassword;
+        XNAPasswordBox tbPassword;
         XNAClientCheckBox chkRememberMe;
-        XNAClientCheckBox chkPersistentMode;
-        XNAClientCheckBox chkAutoConnect;
-        XNAClientButton btnConnect;
+        XNAClientButton btnLogin;
+        XNAClientButton btnGuest;
+        XNAClientButton btnRegister;
         XNAClientButton btnCancel;
 
+        /// <summary>Raised when a session is ready and the IRC connection should start.</summary>
         public event EventHandler Cancelled;
         public event EventHandler Connect;
+
+        /// <summary>Raised when the user clicks the registration button.</summary>
+        public event EventHandler RegisterClicked;
+
+        /// <summary>Whether the window is currently waiting for an API response.</summary>
+        private bool busy;
 
         public override void Initialize()
         {
             Name = "CnCNetLoginWindow";
-            ClientRectangle = new Rectangle(0, 0, 300, 220);
+            ClientRectangle = new Rectangle(0, 0, 320, 345);
             BackgroundTexture = AssetLoader.LoadTextureUncached("logindialogbg.png");
 
-            lblConnectToCnCNet = new XNALabel(WindowManager);
-            lblConnectToCnCNet.Name = "lblConnectToCnCNet";
-            lblConnectToCnCNet.FontIndex = 1;
-            lblConnectToCnCNet.Text = "CONNECT TO CNCNET".L10N("Client:Main:ConnectToCncNet");
+            lblTitle = new XNALabel(WindowManager);
+            lblTitle.Name = "lblTitle";
+            lblTitle.FontIndex = 1;
+            lblTitle.Text = "WAR OF DAWN".L10N("Client:Main:WoDTitle");
+            AddChild(lblTitle);
+            lblTitle.CenterOnParent();
+            lblTitle.ClientRectangle = new Rectangle(lblTitle.X, 12, lblTitle.Width, lblTitle.Height);
 
-            AddChild(lblConnectToCnCNet);
-            lblConnectToCnCNet.CenterOnParent();
-            lblConnectToCnCNet.ClientRectangle = new Rectangle(
-                lblConnectToCnCNet.X, 12,
-                lblConnectToCnCNet.Width, 
-                lblConnectToCnCNet.Height);
+            lblStatus = new XNALabel(WindowManager);
+            lblStatus.Name = "lblStatus";
+            lblStatus.ClientRectangle = new Rectangle(12, lblTitle.Bottom + 8, Width - 24, 40);
+            lblStatus.Text = string.Empty;
+            AddChild(lblStatus);
 
-            tbPlayerName = new XNATextBox(WindowManager);
-            tbPlayerName.Name = "tbPlayerName";
-            tbPlayerName.ClientRectangle = new Rectangle(Width - 132, 50, 120, 19);
-            tbPlayerName.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
-            tbPlayerName.IMEDisabled = true;
-            string defgame = ClientConfiguration.Instance.LocalGame;
+            lblAccount = new XNALabel(WindowManager);
+            lblAccount.Name = "lblAccount";
+            lblAccount.Text = "Account (nickname or e-mail):".L10N("Client:Main:WoDAccount");
+            lblAccount.ClientRectangle = new Rectangle(12, lblStatus.Bottom + 4, 0, 0);
+            AddChild(lblAccount);
 
-            lblPlayerName = new XNALabel(WindowManager);
-            lblPlayerName.Name = "lblPlayerName";
-            lblPlayerName.FontIndex = 1;
-            lblPlayerName.Text = "PLAYER NAME:".L10N("Client:Main:PlayerName");
-            lblPlayerName.ClientRectangle = new Rectangle(12, tbPlayerName.Y + 1,
-                lblPlayerName.Width, lblPlayerName.Height);
+            tbAccount = new XNATextBox(WindowManager);
+            tbAccount.Name = "tbAccount";
+            tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 4, Width - 24, 19);
+            tbAccount.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
+            tbAccount.IMEDisabled = true;
+            AddChild(tbAccount);
+
+            lblPassword = new XNALabel(WindowManager);
+            lblPassword.Name = "lblPassword";
+            lblPassword.Text = "Password:".L10N("Client:Main:WoDPassword");
+            lblPassword.ClientRectangle = new Rectangle(12, tbAccount.Bottom + 8, 0, 0);
+            AddChild(lblPassword);
+
+            tbPassword = new XNAPasswordBox(WindowManager);
+            tbPassword.Name = "tbPassword";
+            tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 4, Width - 24, 19);
+            tbPassword.MaximumTextLength = 64;
+            tbPassword.IMEDisabled = true;
+            AddChild(tbPassword);
 
             chkRememberMe = new XNAClientCheckBox(WindowManager);
             chkRememberMe.Name = "chkRememberMe";
-            chkRememberMe.ClientRectangle = new Rectangle(12, tbPlayerName.Bottom + 12, 0, 0);
-            chkRememberMe.Text = "Remember me".L10N("Client:Main:RememberMe");
+            chkRememberMe.ClientRectangle = new Rectangle(12, tbPassword.Bottom + 8, 0, 0);
+            chkRememberMe.Text = "Remember me (automatic login)".L10N("Client:Main:WoDRememberMe");
             chkRememberMe.TextPadding = 7;
-            chkRememberMe.CheckedChanged += ChkRememberMe_CheckedChanged;
+            chkRememberMe.Checked = true;
+            AddChild(chkRememberMe);
 
-            chkPersistentMode = new XNAClientCheckBox(WindowManager);
-            chkPersistentMode.Name = "chkPersistentMode";
-            chkPersistentMode.ClientRectangle = new Rectangle(12, chkRememberMe.Bottom + 11, 0, 0);
-            chkPersistentMode.Text = "Stay connected outside of the CnCNet lobby".L10N("Client:Main:StayConnect");
-            chkPersistentMode.TextPadding = chkRememberMe.TextPadding;
-            chkPersistentMode.CheckedChanged += ChkPersistentMode_CheckedChanged;
+            btnLogin = new XNAClientButton(WindowManager);
+            btnLogin.Name = "btnLogin";
+            btnLogin.ClientRectangle = new Rectangle(12, chkRememberMe.Bottom + 10, Width - 24, 23);
+            btnLogin.Text = "LOG IN".L10N("Client:Main:WoDLogIn");
+            btnLogin.LeftClick += BtnLogin_LeftClick;
+            AddChild(btnLogin);
 
-            chkAutoConnect = new XNAClientCheckBox(WindowManager);
-            chkAutoConnect.Name = "chkAutoConnect";
-            chkAutoConnect.ClientRectangle = new Rectangle(12, chkPersistentMode.Bottom + 11, 0, 0);
-            chkAutoConnect.Text = "Connect automatically on client startup".L10N("Client:Main:AutoConnect");
-            chkAutoConnect.TextPadding = chkRememberMe.TextPadding;
-            chkAutoConnect.AllowChecking = false;
+            btnGuest = new XNAClientButton(WindowManager);
+            btnGuest.Name = "btnGuest";
+            btnGuest.ClientRectangle = new Rectangle(12, btnLogin.Bottom + 8, Width - 24, 23);
+            btnGuest.Text = "PLAY AS GUEST (2-HOUR TRIAL)".L10N("Client:Main:WoDGuestLogin");
+            btnGuest.LeftClick += BtnGuest_LeftClick;
+            AddChild(btnGuest);
 
-            btnConnect = new XNAClientButton(WindowManager);
-            btnConnect.Name = "btnConnect";
-            btnConnect.ClientRectangle = new Rectangle(12, Height - 35, 110, 23);
-            btnConnect.Text = "Connect".L10N("Client:Main:ButtonConnect");
-            btnConnect.LeftClick += BtnConnect_LeftClick;
+            btnRegister = new XNAClientButton(WindowManager);
+            btnRegister.Name = "btnRegister";
+            btnRegister.ClientRectangle = new Rectangle(12, btnGuest.Bottom + 8, Width - 24, 23);
+            btnRegister.Text = "CREATE ACCOUNT".L10N("Client:Main:WoDRegister");
+            btnRegister.LeftClick += BtnRegister_LeftClick;
+            AddChild(btnRegister);
 
             btnCancel = new XNAClientButton(WindowManager);
             btnCancel.Name = "btnCancel";
-            btnCancel.ClientRectangle = new Rectangle(Width - 122, btnConnect.Y, 110, 23);
+            btnCancel.ClientRectangle = new Rectangle(12, Height - 30, Width - 24, 23);
             btnCancel.Text = "Cancel".L10N("Client:Main:ButtonCancel");
             btnCancel.LeftClick += BtnCancel_LeftClick;
-
-            AddChild(tbPlayerName);
-            AddChild(lblPlayerName);
-            AddChild(chkRememberMe);
-            AddChild(chkPersistentMode);
-            AddChild(chkAutoConnect);
-            AddChild(btnConnect);
             AddChild(btnCancel);
 
             base.Initialize();
 
             CenterOnParent();
-
-            UserINISettings.Instance.SettingsSaved += Instance_SettingsSaved;
-        }
-
-        private void Instance_SettingsSaved(object sender, EventArgs e)
-        {
-            tbPlayerName.Text = UserINISettings.Instance.PlayerName;
         }
 
         private void BtnCancel_LeftClick(object sender, EventArgs e)
@@ -117,55 +137,152 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             Cancelled?.Invoke(this, EventArgs.Empty);
         }
 
-        private void ChkRememberMe_CheckedChanged(object sender, EventArgs e)
+        private void BtnRegister_LeftClick(object sender, EventArgs e)
         {
-            CheckAutoConnectAllowance();
+            RegisterClicked?.Invoke(this, EventArgs.Empty);
         }
 
-        private void ChkPersistentMode_CheckedChanged(object sender, EventArgs e)
+        private void SetStatus(string text, bool isError)
         {
-            CheckAutoConnectAllowance();
+            lblStatus.Text = text;
+            lblStatus.TextColor = isError ? Microsoft.Xna.Framework.Color.Red : Microsoft.Xna.Framework.Color.White;
         }
 
-        private void CheckAutoConnectAllowance()
+        private void SetBusy(bool value)
         {
-            chkAutoConnect.AllowChecking = chkPersistentMode.Checked && chkRememberMe.Checked;
-            if (!chkAutoConnect.AllowChecking)
-                chkAutoConnect.Checked = false;
+            busy = value;
+            btnLogin.Enabled = !value;
+            btnGuest.Enabled = !value;
+            btnRegister.Enabled = !value;
         }
 
-        private void BtnConnect_LeftClick(object sender, EventArgs e)
+        private void BtnLogin_LeftClick(object sender, EventArgs e)
         {
-            NameValidationError validationError = NameValidator.IsNameValid(tbPlayerName.Text, out string errorMessage);
+            if (busy)
+                return;
 
-            if (validationError != NameValidationError.None)
+            string account = tbAccount.Text.Trim();
+            string password = tbPassword.Password;
+
+            if (account.Length == 0 || password.Length == 0)
             {
-                XNAMessageBox.Show(WindowManager, "Invalid Player Name".L10N("Client:Main:InvalidPlayerName"), errorMessage);
+                SetStatus("Please enter your account name and password.".L10N("Client:Main:WoDEnterCredentials"), true);
                 return;
             }
 
-            ProgramConstants.PLAYERNAME = tbPlayerName.Text;
+            SetBusy(true);
+            SetStatus("Logging in...".L10N("Client:Main:WoDLoggingIn"), false);
 
-            UserINISettings.Instance.SkipConnectDialog.Value = chkRememberMe.Checked;
-            UserINISettings.Instance.PersistentMode.Value = chkPersistentMode.Checked;
-            UserINISettings.Instance.AutomaticCnCNetLogin.Value = chkAutoConnect.Checked;
-            UserINISettings.Instance.PlayerName.Value = ProgramConstants.PLAYERNAME;
+            string hwid = HwidUtil.GetHwid();
+            bool remember = chkRememberMe.Checked;
 
-            UserINISettings.Instance.SaveSettings();
+            new Thread(() =>
+            {
+                var result = AccountsApi.Login(account, password, hwid);
+                WindowManager.AddCallback(new Action<ApiResult>(r => OnLoginDone(r, remember)), result);
+            })
+            { IsBackground = true, Name = "WoDLogin" }.Start();
+        }
+
+        private void OnLoginDone(ApiResult result, bool remember)
+        {
+            SetBusy(false);
+
+            if (!result.Ok)
+            {
+                SetStatus(result.Error ?? "Login failed.", true);
+                return;
+            }
+
+            string token = result.GetString("token");
+            string nickname = result.GetString("nickname");
+            bool isAdmin = result.GetBool("is_admin");
+
+            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember);
+        }
+
+        private void BtnGuest_LeftClick(object sender, EventArgs e)
+        {
+            if (busy)
+                return;
+
+            SetBusy(true);
+            SetStatus("Starting guest session...".L10N("Client:Main:WoDStartingGuest"), false);
+
+            string hwid = HwidUtil.GetHwid();
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.GuestStart(hwid);
+                WindowManager.AddCallback(new Action<ApiResult>(OnGuestDone), result);
+            })
+            { IsBackground = true, Name = "WoDGuest" }.Start();
+        }
+
+        private void OnGuestDone(ApiResult result)
+        {
+            SetBusy(false);
+
+            if (!result.Ok)
+            {
+                SetStatus(result.Error ?? "Could not start a guest session.", true);
+                return;
+            }
+
+            string token = result.GetString("token");
+            string nickname = result.GetString("nickname");
+            AccountSession.GuestRemainingSeconds = result.GetInt("remaining");
+
+            CompleteLogin(token, nickname, AccountKind.Guest, false, false);
+        }
+
+        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember)
+        {
+            if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(nickname))
+            {
+                SetStatus("Server returned an invalid session.", true);
+                return;
+            }
+
+            AccountSession.SetSession(token, nickname, kind, isAdmin);
+
+            if (!remember)
+            {
+                // Keep the token for this run only; don't persist it.
+                UserINISettings.Instance.AccountToken.Value = string.Empty;
+                UserINISettings.Instance.SaveSettings();
+            }
+
+            ProgramConstants.PLAYERNAME = nickname;
+            UserINISettings.Instance.PlayerName.Value = nickname;
+
+            SetStatus(string.Empty, false);
+            tbPassword.Text = string.Empty;
 
             Connect?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Called when the login window is displayed. If a persisted session token
+        /// exists, connects automatically without showing the login UI.
+        /// </summary>
         public void LoadSettings()
         {
-            chkAutoConnect.Checked = UserINISettings.Instance.AutomaticCnCNetLogin;
-            chkPersistentMode.Checked = UserINISettings.Instance.PersistentMode;
-            chkRememberMe.Checked = UserINISettings.Instance.SkipConnectDialog;
+            // A remembered session takes priority over showing the login UI.
+            if (AccountSession.HasSession)
+            {
+                ProgramConstants.PLAYERNAME = AccountSession.Nickname;
+                UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;
+                SetBusy(false);
+                lblStatus.Text = string.Empty;
+                Connect?.Invoke(this, EventArgs.Empty);
+                return;
+            }
 
-            tbPlayerName.Text = UserINISettings.Instance.PlayerName;
-
-            if (chkRememberMe.Checked)
-                BtnConnect_LeftClick(this, EventArgs.Empty);
+            tbAccount.Text = UserINISettings.Instance.PlayerName;
         }
+
+        /// <summary>Displays a status message inside the login window (e.g. after registration).</summary>
+        public void ShowStatus(string text, bool isError) => SetStatus(text, isError);
     }
 }

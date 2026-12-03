@@ -1,0 +1,243 @@
+using ClientCore;
+using ClientCore.Extensions;
+using Rampastring.Tools;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+
+namespace DTAClient.Online
+{
+    /// <summary>
+    /// Kind of the logged-in account.
+    /// </summary>
+    public enum AccountKind
+    {
+        None = 0,
+        User = 1,
+        Guest = 2,
+    }
+
+    /// <summary>
+    /// Holds the current War of Dawn account session (token, nickname, privileges)
+    /// and the global banned-word list used for chat censoring.
+    /// </summary>
+    public static class AccountSession
+    {
+        private const string BANNED_WORDS_CACHE_FILE = "bannedwords.txt";
+
+        /// <summary>Session token issued by the accounts API. Empty when logged out.</summary>
+        public static string Token { get; private set; } = string.Empty;
+
+        /// <summary>Nickname associated with the current session.</summary>
+        public static string Nickname { get; private set; } = string.Empty;
+
+        /// <summary>Whether the current session is a guest trial session.</summary>
+        public static AccountKind Kind { get; private set; } = AccountKind.None;
+
+        /// <summary>Whether the current session belongs to an administrator.</summary>
+        public static bool IsAdmin { get; private set; }
+
+        /// <summary>Remaining guest trial seconds. Negative when unknown.</summary>
+        public static int GuestRemainingSeconds { get; set; } = -1;
+
+        public static EventHandler SessionChanged;
+
+        /// <summary>Whether a session (regular or guest) is currently stored.</summary>
+        public static bool HasSession => Kind != AccountKind.None && !string.IsNullOrEmpty(Token);
+
+        /// <summary>Global banned words for chat censoring (lowercase).</summary>
+        private static readonly List<string> bannedWords = new List<string>();
+        private static readonly object bannedWordsLocker = new object();
+
+        /// <summary>
+        /// Initializes the session from the values persisted in UserINISettings.
+        /// Called once during client startup.
+        /// </summary>
+        public static void LoadFromSettings()
+        {
+            Token = UserINISettings.Instance.AccountToken.Value ?? string.Empty;
+            Nickname = UserINISettings.Instance.AccountNickname.Value ?? string.Empty;
+            Kind = ParseKind(UserINISettings.Instance.AccountKind.Value);
+            IsAdmin = false; // is_admin is refreshed on each login
+        }
+
+        /// <summary>
+        /// Stores a session and persists it into UserINISettings.
+        /// </summary>
+        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin)
+        {
+            Token = token ?? string.Empty;
+            Nickname = nickname ?? string.Empty;
+            Kind = kind;
+            IsAdmin = isAdmin;
+
+            UserINISettings.Instance.AccountToken.Value = Token;
+            UserINISettings.Instance.AccountNickname.Value = Nickname;
+            UserINISettings.Instance.AccountKind.Value = KindToString(kind);
+            UserINISettings.Instance.SaveSettings();
+
+            ProgramConstants.IsAdmin = isAdmin && kind == AccountKind.User;
+            SessionChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        /// <summary>Updates the nickname of the current session (after a rename).</summary>
+        public static void UpdateNickname(string nickname)
+        {
+            Nickname = nickname ?? string.Empty;
+            UserINISettings.Instance.AccountNickname.Value = Nickname;
+            UserINISettings.Instance.SaveSettings();
+            SessionChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        /// <summary>Clears the current session (logout or session invalidation).</summary>
+        public static void ClearSession()
+        {
+            SetSession(string.Empty, string.Empty, AccountKind.None, false);
+        }
+
+        private static AccountKind ParseKind(string value)
+        {
+            switch ((value ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "user": return AccountKind.User;
+                case "guest": return AccountKind.Guest;
+                default: return AccountKind.None;
+            }
+        }
+
+        private static string KindToString(AccountKind kind)
+        {
+            switch (kind)
+            {
+                case AccountKind.User: return "user";
+                case AccountKind.Guest: return "guest";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Starts loading the banned-word list in the background.
+        /// First loads the local cache (if present), then refreshes from the server.
+        /// </summary>
+        public static void LoadBannedWordsAsync()
+        {
+            LoadBannedWordsFromCache();
+            new Thread(() =>
+            {
+                var result = AccountsApi.GetBannedWords();
+                if (!result.Ok)
+                {
+                    Logger.Log("AccountSession: failed to refresh banned words: " + result.Error);
+                    return;
+                }
+
+                var words = new List<string>();
+                if (result.Data != null &&
+                    result.Data.Value.TryGetProperty("words", out var wordsProp) &&
+                    wordsProp.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var w in wordsProp.EnumerateArray())
+                    {
+                        string s = w.GetString();
+                        if (!string.IsNullOrWhiteSpace(s))
+                            words.Add(s.ToLowerInvariant());
+                    }
+                }
+
+                if (words.Count == 0)
+                    return;
+
+                lock (bannedWordsLocker)
+                {
+                    bannedWords.Clear();
+                    bannedWords.AddRange(words);
+                }
+
+                SaveBannedWordsToCache(words);
+                Logger.Log("AccountSession: loaded " + words.Count + " banned words.");
+            })
+            { IsBackground = true, Name = "BannedWordsLoader" }.Start();
+        }
+
+        private static void LoadBannedWordsFromCache()
+        {
+            try
+            {
+                string path = Path.Combine(ProgramConstants.ClientUserFilesPath, BANNED_WORDS_CACHE_FILE);
+                if (!File.Exists(path))
+                    return;
+
+                var words = new List<string>();
+                foreach (string line in File.ReadAllLines(path))
+                {
+                    string s = line.Trim();
+                    if (s.Length > 0)
+                        words.Add(s.ToLowerInvariant());
+                }
+
+                lock (bannedWordsLocker)
+                {
+                    bannedWords.Clear();
+                    bannedWords.AddRange(words);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("AccountSession: failed to load banned words cache: " + ex.Message);
+            }
+        }
+
+        private static void SaveBannedWordsToCache(List<string> words)
+        {
+            try
+            {
+                string path = Path.Combine(ProgramConstants.ClientUserFilesPath, BANNED_WORDS_CACHE_FILE);
+                File.WriteAllLines(path, words);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("AccountSession: failed to save banned words cache: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Censors banned words in the given text by replacing them with asterisks
+        /// (case-insensitive direct matching). One asterisk per matched character.
+        /// </summary>
+        public static string CensorText(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return text;
+
+            List<string> words;
+            lock (bannedWordsLocker)
+                words = bannedWords;
+
+            if (words.Count == 0)
+                return text;
+
+            foreach (string word in words)
+            {
+                if (string.IsNullOrEmpty(word))
+                    continue;
+
+                text = ReplaceAllIgnoreCase(text, word);
+            }
+
+            return text;
+        }
+
+        private static string ReplaceAllIgnoreCase(string text, string word)
+        {
+            while (true)
+            {
+                int index = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+                if (index < 0)
+                    return text;
+                text = text.Substring(0, index) + new string('*', word.Length) + text.Substring(index + word.Length);
+            }
+        }
+    }
+}

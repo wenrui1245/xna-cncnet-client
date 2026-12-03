@@ -504,7 +504,9 @@ namespace DTAClient.DXGUI.Generic
         /// </summary>
         private void CheckIfFirstRun()
         {
-            if (UserINISettings.Instance.IsFirstRun)
+            bool firstRun = UserINISettings.Instance.IsFirstRun;
+
+            if (firstRun)
             {
                 UserINISettings.Instance.IsFirstRun.Value = false;
                 UserINISettings.Instance.SaveSettings();
@@ -517,6 +519,10 @@ namespace DTAClient.DXGUI.Generic
                     ClientConfiguration.Instance.LocalGame));
                 firstRunMessageBox.YesClickedAction = FirstRunMessageBox_YesClicked;
                 firstRunMessageBox.NoClickedAction = FirstRunMessageBox_NoClicked;
+
+                // War of Dawn: first-run players are taken straight to the CnCNet
+                // page, where the account login / registration window is shown.
+                topBar.SwitchToSecondary();
             }
 
             optionsWindow.PostInit();

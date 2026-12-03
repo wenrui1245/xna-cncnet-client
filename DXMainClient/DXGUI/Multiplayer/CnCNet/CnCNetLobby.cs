@@ -115,6 +115,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private TunnelHandler tunnelHandler;
 
         private CnCNetLoginWindow loginWindow;
+        private AccountRegisterWindow registerWindow;
 
         private TopBar topBar;
 
@@ -630,6 +631,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             loginWindow = new CnCNetLoginWindow(WindowManager);
             loginWindow.Connect += LoginWindow_Connect;
             loginWindow.Cancelled += LoginWindow_Cancelled;
+            loginWindow.RegisterClicked += LoginWindow_RegisterClicked;
 
             var loginWindowPanel = new DarkeningPanel(WindowManager);
             loginWindowPanel.Alpha = 0.0f;
@@ -637,6 +639,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             AddChild(loginWindowPanel);
             loginWindowPanel.AddChild(loginWindow);
             loginWindow.Disable();
+
+            registerWindow = new AccountRegisterWindow(WindowManager);
+            registerWindow.AccountCreated += RegisterWindow_AccountCreated;
+            registerWindow.Cancelled += RegisterWindow_Cancelled;
+
+            var registerWindowPanel = new DarkeningPanel(WindowManager);
+            registerWindowPanel.Alpha = 0.0f;
+            AddChild(registerWindowPanel);
+            registerWindowPanel.AddChild(registerWindow);
+            registerWindow.Disable();
 
             passwordRequestWindow = new PasswordRequestWindow(WindowManager, pmWindow);
             passwordRequestWindow.PasswordEntered += PasswordRequestWindow_PasswordEntered;
@@ -776,7 +788,103 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             connectionManager.Connect();
             loginWindow.Disable();
 
+            if (AccountSession.Kind == AccountKind.Guest)
+                StartGuestHeartbeat();
+
             SetLogOutButtonText();
+        }
+
+        private void LoginWindow_RegisterClicked(object sender, EventArgs e)
+        {
+            loginWindow.Disable();
+            registerWindow.Open();
+            registerWindow.Enable();
+        }
+
+        private void RegisterWindow_Cancelled(object sender, EventArgs e)
+        {
+            registerWindow.Disable();
+            loginWindow.Enable();
+        }
+
+        private void RegisterWindow_AccountCreated(object sender, AccountCreatedEventArgs e)
+        {
+            registerWindow.Disable();
+
+            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin);
+            ProgramConstants.PLAYERNAME = e.Nickname;
+            UserINISettings.Instance.PlayerName.Value = e.Nickname;
+
+            connectionManager.Connect();
+            SetLogOutButtonText();
+        }
+
+        private const int GUEST_HEARTBEAT_INTERVAL_MS = 55000;
+        private const int GUEST_WARNING_THRESHOLD_SECONDS = 300;
+        private System.Threading.Timer guestHeartbeatTimer;
+        private bool guestTimeWarned;
+
+        /// <summary>
+        /// Starts the periodic guest trial heartbeat (also settles used time).
+        /// </summary>
+        private void StartGuestHeartbeat()
+        {
+            StopGuestHeartbeat();
+            guestTimeWarned = false;
+            guestHeartbeatTimer = new System.Threading.Timer(_ =>
+            {
+                var result = AccountsApi.GuestHeartbeat(AccountSession.Token, HwidUtil.GetHwid());
+                WindowManager.AddCallback(new Action<ApiResult>(GuestHeartbeatDone), result);
+            }, null, GUEST_HEARTBEAT_INTERVAL_MS, GUEST_HEARTBEAT_INTERVAL_MS);
+        }
+
+        private void StopGuestHeartbeat()
+        {
+            guestHeartbeatTimer?.Dispose();
+            guestHeartbeatTimer = null;
+        }
+
+        private void GuestHeartbeatDone(ApiResult result)
+        {
+            if (AccountSession.Kind != AccountKind.Guest || !AccountSession.HasSession)
+                return;
+
+            int remaining = result.GetInt("remaining");
+
+            if (!result.Ok || remaining <= 0)
+            {
+                EndGuestSession();
+                return;
+            }
+
+            AccountSession.GuestRemainingSeconds = remaining;
+
+            if (remaining <= GUEST_WARNING_THRESHOLD_SECONDS && !guestTimeWarned)
+            {
+                guestTimeWarned = true;
+                connectionManager.MainChannel.AddMessage(new ChatMessage(Color.Orange, string.Format(
+                    "*** Your guest trial ends in {0} minutes. Create an account to keep playing! ***".L10N("Client:Main:WoDGuestWarning"),
+                    remaining / 60)));
+            }
+        }
+
+        /// <summary>
+        /// Ends the guest trial: disconnects from CnCNet, clears the session
+        /// and shows the login window again.
+        /// </summary>
+        private void EndGuestSession()
+        {
+            StopGuestHeartbeat();
+            AccountSession.ClearSession();
+            AccountSession.GuestRemainingSeconds = 0;
+
+            if (connectionManager.IsConnected)
+                connectionManager.Disconnect();
+
+            XNAMessageBox.Show(WindowManager, "Guest Trial Ended".L10N("Client:Main:WoDGuestEndedTitle"),
+                "Your 2-hour guest trial is over. Please create an account to continue playing online.".L10N("Client:Main:WoDGuestEndedText"));
+
+            loginWindow.Enable();
         }
 
         /// <summary>
@@ -1212,6 +1320,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void ConnectionManager_Disconnected(object sender, EventArgs e)
         {
+            StopGuestHeartbeat();
+
             btnNewGame.AllowClick = false;
             btnJoinGame.AllowClick = false;
             ddCurrentChannel.AllowDropDown = false;

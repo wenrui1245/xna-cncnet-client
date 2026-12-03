@@ -32,6 +32,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private readonly string JOIN = "Join".L10N("Client:Main:Join");
         private readonly string COPY_LINK = "Copy Link".L10N("Client:Main:CopyLink");
         private readonly string OPEN_LINK = "Open Link".L10N("Client:Main:OpenLink");
+        private readonly string BAN = "Ban".L10N("Client:Main:WoDBan");
+        private readonly string UNBAN = "Unban".L10N("Client:Main:WoDUnban");
 
         private readonly int SHORT_LINK_MINIMAL_LENGTH = 40;
         private readonly int SHORT_LINK_PREFIX_LENGTH = 30;
@@ -47,6 +49,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private XNAContextMenuItem toggleIgnoreItem;
         private XNAContextMenuItem invitePlayerItem;
         private XNAContextMenuItem joinPlayerItem;
+        private XNAContextMenuItem adminBanItem;
+        private bool adminBanItemShowsUnban;
 
         protected readonly CnCNetManager connectionManager;
         protected GlobalContextMenuData contextMenuData;
@@ -99,8 +103,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 Text = JOIN,
                 SelectAction = () => JoinEvent?.Invoke(this, new JoinUserEventArgs(GetIrcUser()))
             };
+            adminBanItem = new XNAContextMenuItem()
+            {
+                Text = BAN,
+                SelectAction = () => DoForIrcUser(AdminBanUser)
+            };
 
-            DefaultMenuItems = [privateMessageItem, toggleFriendItem, toggleIgnoreItem, invitePlayerItem, joinPlayerItem];
+            DefaultMenuItems = [privateMessageItem, toggleFriendItem, toggleIgnoreItem, invitePlayerItem, joinPlayerItem, adminBanItem];
 
             foreach (var item in DefaultMenuItems)
                 AddItem(item);
@@ -136,6 +145,56 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             ));
         }
 
+        /// <summary>
+        /// War of Dawn: bans or unbans the target account (administrators only).
+        /// Banning invalidates the target's login and IRC sessions on the server.
+        /// </summary>
+        private void AdminBanUser(IRCUser ircUser)
+        {
+            if (!ProgramConstants.IsAdmin || AccountSession.Kind != AccountKind.User)
+                return;
+
+            bool unban = adminBanItemShowsUnban;
+            string target = ircUser.Name;
+
+            var confirmBox = XNAMessageBox.ShowYesNoDialog(WindowManager,
+                (unban ? "Unban Player" : "Ban Player").L10N("Client:Main:WoDBanConfirmTitle"),
+                (unban
+                    ? string.Format("Are you sure you want to unban the account '{0}'?", target).L10N("Client:Main:WoDUnbanConfirm")
+                    : string.Format("Are you sure you want to ban the account '{0}'? Its sessions will be terminated immediately.", target).L10N("Client:Main:WoDBanConfirm")));
+
+            confirmBox.YesClickedAction = _ =>
+            {
+                string adminToken = AccountSession.Token;
+
+                new System.Threading.Thread(() =>
+                {
+                    var result = unban
+                        ? AccountsApi.AdminUnban(adminToken, target)
+                        : AccountsApi.AdminBan(adminToken, target);
+                    WindowManager.AddCallback(new Action<ApiResult>(r => OnAdminBanDone(r, target)), result);
+                })
+                { IsBackground = true, Name = "WoDAdminBan" }.Start();
+            };
+        }
+
+        private void OnAdminBanDone(ApiResult result, string target)
+        {
+            if (!result.Ok)
+            {
+                XNAMessageBox.Show(WindowManager,
+                    "Account Management Error".L10N("Client:Main:WoDBanFailedTitle"),
+                    result.Error ?? "The request failed.");
+                return;
+            }
+
+            connectionManager.MainChannel.AddMessage(new ChatMessage(Color.Orange,
+                string.Format("*** {0}", result.GetString("message") ?? target)));
+
+            // Toggle the menu label so the admin can undo the action.
+            adminBanItemShowsUnban = !adminBanItemShowsUnban;
+        }
+
         private void UpdateButtons()
         {
             UpdatePlayerBasedButtons();
@@ -153,6 +212,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             toggleIgnoreItem.Visible = ircUser != null;
             invitePlayerItem.Visible = ircUser != null && isOnline && !string.IsNullOrEmpty(contextMenuData.inviteChannelName);
             joinPlayerItem.Visible = ircUser != null && !contextMenuData.PreventJoinGame && isOnline;
+
+            // War of Dawn: the Ban/Unban action is only available to account administrators.
+            bool selfTarget = ircUser != null && ircUser.Name == ProgramConstants.PLAYERNAME;
+            adminBanItem.Visible = ProgramConstants.IsAdmin && ircUser != null && isOnline && !selfTarget;
+            adminBanItem.Text = adminBanItemShowsUnban ? UNBAN : BAN;
 
             toggleIgnoreItem.Selectable = !isAdmin;
 

@@ -262,6 +262,17 @@ namespace DTAClient.Online
 
         public void AddMessage(ChatMessage message)
         {
+            // War of Dawn: censor banned words in chat display.
+            if (!string.IsNullOrEmpty(message.Message))
+            {
+                string censored = AccountSession.CensorText(message.Message);
+                if (censored != message.Message)
+                {
+                    message = new ChatMessage(message.SenderName, message.SenderIdent, message.SenderIsAdmin,
+                        message.Color, message.DateTime, censored);
+                }
+            }
+
             if (messages.Count == MESSAGE_LIMIT)
                 messages.RemoveAt(0);
 
