@@ -22,19 +22,20 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             "HOW THE WAR OF DAWN ACCOUNT SYSTEM WORKS\n\n" +
 
             "1. Why do I need an account?\n" +
-            "The account system keeps the online lobby fair and friendly. It stops " +
-            "people from impersonating other players, lets us deal with cheaters and " +
-            "troublemakers, and protects the mod from being resold or stolen by " +
-            "others. Creating an account is completely free - it only requires an " +
-            "e-mail address for verification.\n\n" +
+            "The account system helps the mod author protect the mod against " +
+            "copyright violations and enables features such as achievements and " +
+            "leaderboards. It also stops people from impersonating other players, " +
+            "lets us deal with cheaters and troublemakers, and protects the mod " +
+            "from being resold or stolen by others. Creating an account is " +
+            "completely free - it only requires an e-mail address for verification.\n\n" +
 
             "2. One machine, one account\n" +
             "Each computer can register one account. This is how we prevent people " +
-            "from mass-creating accounts. If you get a new computer, open the User " +
-            "Center and use \"CHANGE COMPUTER (UNBIND ACCOUNT)\": enter your " +
-            "password, request a verification code sent to your e-mail, and enter " +
-            "the code. After unbinding succeeds, the next login will bind your " +
-            "account to the new computer.\n\n" +
+            "from mass-creating accounts. If you want to switch to another computer, " +
+            "open the User Center and use \"CHANGE COMPUTER (UNBIND ACCOUNT)\": " +
+            "enter your password, request a verification code sent to your e-mail, " +
+            "and enter the code. After unbinding succeeds, the next login will bind " +
+            "your account to the new computer.\n\n" +
 
             "3. Nicknames\n" +
             "Your nickname is your identity in the lobby and chat, so nobody else " +
@@ -47,22 +48,42 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             "A guest session lasts up to 2 hours per computer and network. The " +
             "trial time is counted on the official server, so reinstalling the game " +
             "or deleting files will not reset it. When the trial is used up, " +
-            "register a free account to keep playing.\n\n" +
+            "register an account to keep playing.\n\n" +
 
             "5. Your privacy\n" +
             "We only store what is needed to run the online service: your nickname, " +
             "your e-mail address, an anonymous hardware fingerprint of your computer " +
             "(used only to enforce the one-account-per-machine rule) and your IP " +
             "address (used only for the guest trial time and anti-abuse). Nothing " +
-            "is shared with third parties.\n\n" +
+            "is shared with third parties or used for any other purpose.\n\n" +
 
-            "6. Good to know\n" +
+            "6. Violations and bans\n" +
+            "1. Distributing the game itself without permission or using this mod " +
+            "for profit: permanent ban of the account, IP address and device.\n" +
+            "2. Using cheat tools or modifying the game's INI files: a ban of the " +
+            "account, IP address and device of at least 14 days depending on " +
+            "severity, up to a permanent ban; playing is not possible during the ban.\n" +
+            "3. Insulting or repeatedly harassing other players in chat channels or " +
+            "game rooms: once verified after a report, a ban of the account, IP " +
+            "address and device of at least 7 days; playing is not possible during " +
+            "the ban.\n" +
+            "4. Griefing in PvP matches (not participating seriously or deliberately " +
+            "harming teammates): once verified after a report, a ban of the account, " +
+            "IP address and device of at least 14 days; online play is not possible " +
+            "during the ban.\n" +
+            "* The final right of interpretation of the above rules belongs to the " +
+            "server administrators and the mod author. Anyone banned more than " +
+            "three times within one month will be banned permanently.\n\n" +
+
+            "7. Good to know\n" +
             "- If you enter a wrong verification code or password, the window will " +
             "tell you exactly which one is wrong.\n" +
             "- If someone misbehaves in chat, contact the administrator (SoarCloud). " +
             "Rule-breaking accounts can be banned from the online service.\n" +
             "- Nobody from the team will ever ask for your password. Use a password " +
-            "you don't use anywhere else.";
+            "you don't use anywhere else.\n" +
+            "- Passwords cannot be changed yet - keep yours safe, otherwise you " +
+            "will not be able to rebind your account.";
 
         private XNATextBlock textBlock;
         private HelpScrollPanel scrollPanel;

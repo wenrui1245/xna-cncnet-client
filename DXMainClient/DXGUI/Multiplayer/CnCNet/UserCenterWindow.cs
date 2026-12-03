@@ -99,8 +99,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblRenameSection = new XNALabel(WindowManager);
             lblRenameSection.Name = "lblRenameSection";
             lblRenameSection.FontIndex = 1;
-            lblRenameSection.Text = "RENAME ACCOUNT (MAX 2 PER MONTH)".L10N("Client:Main:WoDRenameSection");
+            // ClientRectangle before Text - Text auto-sizes the label.
             lblRenameSection.ClientRectangle = new Rectangle(12, y, Width - 24, 16);
+            lblRenameSection.Text = "RENAME ACCOUNT (MAX 2 PER MONTH)".L10N("Client:Main:WoDRenameSection");
             AddChild(lblRenameSection);
 
             tbNewName = new XNATextBox(WindowManager);
@@ -122,13 +123,14 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblUnbindSection = new XNALabel(WindowManager);
             lblUnbindSection.Name = "lblUnbindSection";
             lblUnbindSection.FontIndex = 1;
-            lblUnbindSection.Text = "CHANGE COMPUTER (UNBIND ACCOUNT)".L10N("Client:Main:WoDUnbindSection");
+            // ClientRectangle before Text - Text auto-sizes the label.
             lblUnbindSection.ClientRectangle = new Rectangle(12, y, Width - 24, 16);
+            lblUnbindSection.Text = "CHANGE COMPUTER (UNBIND ACCOUNT)".L10N("Client:Main:WoDUnbindSection");
             AddChild(lblUnbindSection);
 
             tbUnbindPass = new XNAPasswordBox(WindowManager);
             tbUnbindPass.Name = "tbUnbindPass";
-            tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, Width - 24, 19);
+            tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, 220, 19);
             tbUnbindPass.MaximumTextLength = 64;
             AddChild(tbUnbindPass);
 

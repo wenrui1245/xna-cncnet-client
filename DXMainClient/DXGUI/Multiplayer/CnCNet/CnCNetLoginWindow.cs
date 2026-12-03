@@ -70,26 +70,27 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblAccount = new XNALabel(WindowManager);
             lblAccount.Name = "lblAccount";
-            lblAccount.Text = "Account (nickname or e-mail):".L10N("Client:Main:WoDAccount");
+            // ClientRectangle before Text - Text auto-sizes the label.
             lblAccount.ClientRectangle = new Rectangle(12, lblStatus.Bottom + 4, 0, 0);
+            lblAccount.Text = "Account (nickname or e-mail):".L10N("Client:Main:WoDAccount");
             AddChild(lblAccount);
 
             tbAccount = new XNATextBox(WindowManager);
             tbAccount.Name = "tbAccount";
-            tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 2, Width - 24, 19);
+            tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 2, 240, 19);
             tbAccount.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
             tbAccount.IMEDisabled = true;
             AddChild(tbAccount);
 
             lblPassword = new XNALabel(WindowManager);
             lblPassword.Name = "lblPassword";
-            lblPassword.Text = "Password:".L10N("Client:Main:WoDPassword");
             lblPassword.ClientRectangle = new Rectangle(12, tbAccount.Bottom + 8, 0, 0);
+            lblPassword.Text = "Password:".L10N("Client:Main:WoDPassword");
             AddChild(lblPassword);
 
             tbPassword = new XNAPasswordBox(WindowManager);
             tbPassword.Name = "tbPassword";
-            tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 2, Width - 24, 19);
+            tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 2, 240, 19);
             tbPassword.MaximumTextLength = 64;
             tbPassword.IMEDisabled = true;
             AddChild(tbPassword);

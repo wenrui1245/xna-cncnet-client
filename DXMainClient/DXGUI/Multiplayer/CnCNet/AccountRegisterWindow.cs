@@ -93,13 +93,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblNick = new XNALabel(WindowManager);
             lblNick.Name = "lblNick";
-            lblNick.Text = "Nickname (letters/digits/underscores):".L10N("Client:Main:WoDRegNick");
+            // NOTE: ClientRectangle must be assigned BEFORE Text - setting Text
+            // auto-sizes the label, and a later 0-size rectangle assignment
+            // would collapse it to 0x0 and make it invisible.
             lblNick.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblNick.Text = "Nickname (letters/digits/underscores):".L10N("Client:Main:WoDRegNick");
             AddChild(lblNick);
 
             tbNick = new XNATextBox(WindowManager);
             tbNick.Name = "tbNick";
-            tbNick.ClientRectangle = new Rectangle(12, lblNick.Bottom + 2, Width - 24, 19);
+            tbNick.ClientRectangle = new Rectangle(12, lblNick.Bottom + 2, 200, 19);
             tbNick.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
             AddChild(tbNick);
 
@@ -107,13 +110,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblPass = new XNALabel(WindowManager);
             lblPass.Name = "lblPass";
-            lblPass.Text = "Password (min. 6 characters):".L10N("Client:Main:WoDRegPass");
             lblPass.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblPass.Text = "Password (min. 6 characters):".L10N("Client:Main:WoDRegPass");
             AddChild(lblPass);
 
             tbPass = new XNAPasswordBox(WindowManager);
             tbPass.Name = "tbPass";
-            tbPass.ClientRectangle = new Rectangle(12, lblPass.Bottom + 2, Width - 24, 19);
+            tbPass.ClientRectangle = new Rectangle(12, lblPass.Bottom + 2, 200, 19);
             tbPass.MaximumTextLength = 64;
             AddChild(tbPass);
 
@@ -121,13 +124,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblPass2 = new XNALabel(WindowManager);
             lblPass2.Name = "lblPass2";
-            lblPass2.Text = "Confirm password:".L10N("Client:Main:WoDRegPass2");
             lblPass2.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblPass2.Text = "Confirm password:".L10N("Client:Main:WoDRegPass2");
             AddChild(lblPass2);
 
             tbPass2 = new XNAPasswordBox(WindowManager);
             tbPass2.Name = "tbPass2";
-            tbPass2.ClientRectangle = new Rectangle(12, lblPass2.Bottom + 2, Width - 24, 19);
+            tbPass2.ClientRectangle = new Rectangle(12, lblPass2.Bottom + 2, 200, 19);
             tbPass2.MaximumTextLength = 64;
             AddChild(tbPass2);
 
@@ -135,13 +138,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblEmail = new XNALabel(WindowManager);
             lblEmail.Name = "lblEmail";
-            lblEmail.Text = "E-mail (used for verification & unbinding):".L10N("Client:Main:WoDRegEmail");
             lblEmail.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblEmail.Text = "E-mail (used for verification & unbinding):".L10N("Client:Main:WoDRegEmail");
             AddChild(lblEmail);
 
             tbEmail = new XNATextBox(WindowManager);
             tbEmail.Name = "tbEmail";
-            tbEmail.ClientRectangle = new Rectangle(12, lblEmail.Bottom + 2, Width - 24, 19);
+            tbEmail.ClientRectangle = new Rectangle(12, lblEmail.Bottom + 2, 280, 19);
             tbEmail.MaximumTextLength = 128;
             AddChild(tbEmail);
 
@@ -149,8 +152,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblCaptcha = new XNALabel(WindowManager);
             lblCaptcha.Name = "lblCaptcha";
-            lblCaptcha.Text = "Enter the characters shown below:".L10N("Client:Main:WoDRegCaptcha");
             lblCaptcha.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblCaptcha.Text = "Enter the characters shown below:".L10N("Client:Main:WoDRegCaptcha");
             AddChild(lblCaptcha);
 
             captchaBox = new CaptchaBox(WindowManager);
@@ -167,7 +170,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             tbCaptcha = new XNATextBox(WindowManager);
             tbCaptcha.Name = "tbCaptcha";
-            tbCaptcha.ClientRectangle = new Rectangle(12, captchaBox.Bottom + 6, Width - 24, 19);
+            tbCaptcha.ClientRectangle = new Rectangle(12, captchaBox.Bottom + 6, 200, 19);
             tbCaptcha.MaximumTextLength = 8;
             tbCaptcha.IMEDisabled = true;
             AddChild(tbCaptcha);
@@ -194,14 +197,14 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblMailCode = new XNALabel(WindowManager);
             lblMailCode.Name = "lblMailCode";
-            lblMailCode.Text = "Verification code from your e-mail:".L10N("Client:Main:WoDRegMailCode");
             lblMailCode.ClientRectangle = new Rectangle(12, y, 0, 0);
+            lblMailCode.Text = "Verification code from your e-mail:".L10N("Client:Main:WoDRegMailCode");
             lblMailCode.Visible = false;
             AddChild(lblMailCode);
 
             tbMailCode = new XNATextBox(WindowManager);
             tbMailCode.Name = "tbMailCode";
-            tbMailCode.ClientRectangle = new Rectangle(12, lblMailCode.Bottom + 2, Width - 24, 19);
+            tbMailCode.ClientRectangle = new Rectangle(12, lblMailCode.Bottom + 2, 200, 19);
             tbMailCode.MaximumTextLength = 6;
             tbMailCode.IMEDisabled = true;
             tbMailCode.Visible = false;
