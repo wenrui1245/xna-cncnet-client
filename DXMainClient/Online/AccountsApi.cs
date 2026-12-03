@@ -112,6 +112,16 @@ namespace DTAClient.Online
             });
 
         /// <summary>
+        /// Refreshes the session info of a remembered session (nickname, kind,
+        /// admin flag, masked e-mail) after an automatic login.
+        /// </summary>
+        public static ApiResult SessionInfo(string token)
+            => Post("/session/info", new Dictionary<string, string>
+            {
+                ["token"] = token,
+            });
+
+        /// <summary>
         /// Reports to the server that a guest has launched the game. The server
         /// keeps billing the guest's trial time (within a grace window) even if
         /// the client is closed while the game is still running.

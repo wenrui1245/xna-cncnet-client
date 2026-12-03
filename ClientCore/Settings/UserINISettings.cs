@@ -159,6 +159,7 @@ namespace ClientCore
             AccountToken = new StringSetting(iniFile, MULTIPLAYER, "AccountToken", string.Empty);
             AccountNickname = new StringSetting(iniFile, MULTIPLAYER, "AccountNickname", string.Empty);
             AccountKind = new StringSetting(iniFile, MULTIPLAYER, "AccountKind", string.Empty);
+            AccountMaskedEmail = new StringSetting(iniFile, MULTIPLAYER, "AccountMaskedEmail", string.Empty);
 
             ChatColor = new IntSetting(iniFile, MULTIPLAYER, "ChatColor", -1);
             LANChatColor = new IntSetting(iniFile, MULTIPLAYER, "LANChatColor", -1);
@@ -296,6 +297,7 @@ namespace ClientCore
         public StringSetting AccountToken { get; private set; }
         public StringSetting AccountNickname { get; private set; }
         public StringSetting AccountKind { get; private set; }
+        public StringSetting AccountMaskedEmail { get; private set; }
 
         public IntSetting ChatColor { get; private set; }
         public IntSetting LANChatColor { get; private set; }

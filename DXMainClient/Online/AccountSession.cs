@@ -63,7 +63,8 @@ namespace DTAClient.Online
             Token = UserINISettings.Instance.AccountToken.Value ?? string.Empty;
             Nickname = UserINISettings.Instance.AccountNickname.Value ?? string.Empty;
             Kind = ParseKind(UserINISettings.Instance.AccountKind.Value);
-            IsAdmin = false; // is_admin is refreshed on each login
+            MaskedEmail = UserINISettings.Instance.AccountMaskedEmail.Value ?? string.Empty;
+            IsAdmin = false; // refreshed from the server via /session/info after auto-login
         }
 
         /// <summary>
@@ -80,6 +81,7 @@ namespace DTAClient.Online
             UserINISettings.Instance.AccountToken.Value = Token;
             UserINISettings.Instance.AccountNickname.Value = Nickname;
             UserINISettings.Instance.AccountKind.Value = KindToString(kind);
+            UserINISettings.Instance.AccountMaskedEmail.Value = MaskedEmail;
             UserINISettings.Instance.SaveSettings();
 
             ProgramConstants.IsAdmin = isAdmin && kind == AccountKind.User;

@@ -296,11 +296,60 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;
                 SetBusy(false);
                 lblStatus.Text = string.Empty;
+                RefreshSessionInfo();
                 Connect?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
             tbAccount.Text = UserINISettings.Instance.PlayerName;
+        }
+
+        /// <summary>
+        /// War of Dawn: refreshes a remembered session's info (admin flag,
+        /// masked e-mail, nickname) from the accounts server, since those are
+        /// not fully persisted locally.
+        /// </summary>
+        private void RefreshSessionInfo()
+        {
+            if (!AccountSession.HasSession)
+                return;
+
+            string token = AccountSession.Token;
+
+            new Thread(() =>
+            {
+                var result = AccountsApi.SessionInfo(token);
+                WindowManager.AddCallback(new Action<ApiResult>(OnSessionInfoReceived), result);
+            })
+            { IsBackground = true, Name = "WoDSessionInfo" }.Start();
+        }
+
+        private void OnSessionInfoReceived(ApiResult result)
+        {
+            if (!AccountSession.HasSession)
+                return;
+
+            if (!result.Ok)
+            {
+                // The remembered session is no longer valid on the server
+                // (e.g. the account was banned) - log out.
+                if (result.GetBool("banned"))
+                    AccountSession.ClearSession();
+                return;
+            }
+
+            string nickname = result.GetString("nickname");
+            string kind = result.GetString("kind");
+            bool isAdmin = result.GetBool("is_admin");
+            string maskedEmail = result.GetString("email_masked");
+
+            if (kind == "guest")
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.Guest, false, maskedEmail);
+            else
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail);
+
+            ProgramConstants.PLAYERNAME = AccountSession.Nickname;
+            UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;
         }
 
         /// <summary>Displays a status message inside the login window (e.g. after registration).</summary>
