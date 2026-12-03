@@ -705,6 +705,11 @@ namespace DTAClient.DXGUI.Generic
             })
                 DarkeningPanel.AddAndInitializeWithControl(WindowManager, control);
 
+            // War of Dawn: attach the account login / registration windows to the
+            // top-level window manager. This must happen after the lobbies have
+            // been initialized (see CnCNetLobby.AttachTopLevelAccountWindows).
+            cncnetLobby.AttachTopLevelAccountWindows();
+
             optionsWindow.SetTopBar(topBar);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, optionsWindow);
             WindowManager.AddAndInitializeControl(privateMessagingPanel);

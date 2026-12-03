@@ -72,19 +72,28 @@ if /i "%MODE%"=="xna" goto done
 echo.
 echo === [4/5] WindowsGL net8.0-windows ===
 dotnet publish "%REPO%\DXMainClient\DXMainClient.csproj" --graph -c WindowsGLRelease -f net8.0-windows -o "%REPO%\Compiled\Resources\BinariesNET8\OpenGL" -property:SatelliteResourceLanguages=en
-if errorlevel 1 goto fail
+if errorlevel 1 goto net8_warn
 if /i "%MODE%"=="net8" goto done
 
 echo.
 echo === [5/5] UniversalGL net8.0 ===
 dotnet publish "%REPO%\DXMainClient\DXMainClient.csproj" --graph -c UniversalGLRelease -f net8.0 -o "%REPO%\Compiled\Resources\BinariesNET8\UniversalGL" -property:SatelliteResourceLanguages=en
-if errorlevel 1 goto fail
+if errorlevel 1 goto net8_warn
+
+goto done
+
+:net8_warn
+echo.
+echo [WARNING] A net8 target failed to build (this is a known issue with the
+echo common-assemblies move target; net8 binaries are optional - the mod runs
+echo on the net48 executables). Continuing with net48 results.
 
 :done
 echo.
 echo === Build finished. Output: %REPO%\Compiled\Resources ===
 
 if /i "%MODE%"=="deploy" goto deploy
+if /i "%MODE%"=="net8" exit /b 1
 exit /b 0
 
 :deploy
@@ -92,8 +101,10 @@ echo.
 echo === Syncing to mod: %MOD_DIR% ===
 robocopy "%REPO%\Compiled\Resources\Binaries" "%MOD_DIR%\Resources\Binaries" /E /NFL /NDL /NJH /NJS
 if errorlevel 8 goto fail
-robocopy "%REPO%\Compiled\Resources\BinariesNET8" "%MOD_DIR%\Resources\BinariesNET8" /E /NFL /NDL /NJH /NJS
-if errorlevel 8 goto fail
+if exist "%REPO%\Compiled\Resources\BinariesNET8" (
+    robocopy "%REPO%\Compiled\Resources\BinariesNET8" "%MOD_DIR%\Resources\BinariesNET8" /E /NFL /NDL /NJH /NJS
+    if errorlevel 8 goto fail
+)
 copy /y "%REPO%\Compiled\Resources\clientdx.exe" "%MOD_DIR%\Resources\clientdx.exe" >nul
 copy /y "%REPO%\Compiled\Resources\clientdx.exe.config" "%MOD_DIR%\Resources\clientdx.exe.config" >nul
 copy /y "%REPO%\Compiled\Resources\clientdx.pdb" "%MOD_DIR%\Resources\clientdx.pdb" >nul

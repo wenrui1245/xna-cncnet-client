@@ -633,18 +633,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             loginWindow.Cancelled += LoginWindow_Cancelled;
             loginWindow.RegisterClicked += LoginWindow_RegisterClicked;
 
-            // The login / registration windows are attached to the top-level
-            // window manager (not the lobby) so they can be shown right after
-            // client startup, before the user enters the CnCNet lobby.
-            WindowManager.AddAndInitializeControl(loginWindow);
-            loginWindow.Disable();
-
             registerWindow = new AccountRegisterWindow(WindowManager);
             registerWindow.AccountCreated += RegisterWindow_AccountCreated;
             registerWindow.Cancelled += RegisterWindow_Cancelled;
 
-            WindowManager.AddAndInitializeControl(registerWindow);
-            registerWindow.Disable();
+            // NOTE: the login / registration windows are attached to the top-level
+            // window manager in AttachTopLevelAccountWindows(), which is called
+            // from MainMenu.PostInit() AFTER all lobbies have been initialized.
+            // They must not be attached during Initialize() because adding
+            // controls to the WindowManager while it is still initializing the
+            // lobbies corrupts the control tree (causes a crash on startup).
 
             passwordRequestWindow = new PasswordRequestWindow(WindowManager, pmWindow);
             passwordRequestWindow.PasswordEntered += PasswordRequestWindow_PasswordEntered;
@@ -1932,13 +1930,34 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             SetLogOutButtonText();
         }
 
+        private bool accountWindowsAttached = false;
+
+        /// <summary>
+        /// Attaches the account login / registration windows to the top-level
+        /// window manager so they display above the main menu as well.
+        /// Must be called after all lobbies have been initialized (MainMenu.PostInit).
+        /// </summary>
+        public void AttachTopLevelAccountWindows()
+        {
+            if (accountWindowsAttached)
+                return;
+
+            accountWindowsAttached = true;
+
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, loginWindow);
+            loginWindow.Disable();
+
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, registerWindow);
+            registerWindow.Disable();
+        }
+
         /// <summary>
         /// Shows the account login window (used at client startup when there is
-        /// no persisted session). The window is attached to the top-level window
-        /// manager, so it displays above the main menu as well.
+        /// no persisted session).
         /// </summary>
         public void ShowLoginWindow()
         {
+            AttachTopLevelAccountWindows();
             loginWindow.Enable();
             loginWindow.LoadSettings();
         }
