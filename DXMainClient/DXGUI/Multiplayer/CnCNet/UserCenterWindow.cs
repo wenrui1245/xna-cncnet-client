@@ -93,7 +93,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             btnRename = new XNAClientButton(WindowManager);
             btnRename.Name = "btnRename";
-            btnRename.ClientRectangle = new Rectangle(tbNewName.Right + 8, tbNewName.Y - 2, 120, 23);
+            btnRename.ClientRectangle = new Rectangle(tbNewName.Right + 8, tbNewName.Y - 2, 92, 23);
             btnRename.Text = "Rename".L10N("Client:Main:WoDRenameButton");
             btnRename.LeftClick += BtnRename_LeftClick;
             AddChild(btnRename);
@@ -121,7 +121,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             btnSendUnbindCode = new XNAClientButton(WindowManager);
             btnSendUnbindCode.Name = "btnSendUnbindCode";
-            btnSendUnbindCode.ClientRectangle = new Rectangle(12, tbUnbindPass.Bottom + 8, Width - 24, 23);
+            btnSendUnbindCode.ClientRectangle = new Rectangle((Width - 160) / 2, tbUnbindPass.Bottom + 8, 160, 23);
             btnSendUnbindCode.Text = "SEND UNBIND CODE TO MY E-MAIL".L10N("Client:Main:WoDSendUnbindCode");
             btnSendUnbindCode.LeftClick += BtnSendUnbindCode_LeftClick;
             AddChild(btnSendUnbindCode);
@@ -135,21 +135,21 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             btnUnbindConfirm = new XNAClientButton(WindowManager);
             btnUnbindConfirm.Name = "btnUnbindConfirm";
-            btnUnbindConfirm.ClientRectangle = new Rectangle(tbUnbindCode.Right + 8, tbUnbindCode.Y - 2, 120, 23);
+            btnUnbindConfirm.ClientRectangle = new Rectangle(tbUnbindCode.Right + 8, tbUnbindCode.Y - 2, 92, 23);
             btnUnbindConfirm.Text = "Unbind".L10N("Client:Main:WoDUnbindConfirm");
             btnUnbindConfirm.LeftClick += BtnUnbindConfirm_LeftClick;
             AddChild(btnUnbindConfirm);
 
             btnLogout = new XNAClientButton(WindowManager);
             btnLogout.Name = "btnLogout";
-            btnLogout.ClientRectangle = new Rectangle(12, Height - 62, 150, 23);
+            btnLogout.ClientRectangle = new Rectangle(12, Height - 62, 133, 23);
             btnLogout.Text = "LOG OUT".L10N("Client:Main:WoDLogout");
             btnLogout.LeftClick += (s, e) => LogoutRequested?.Invoke(this, EventArgs.Empty);
             AddChild(btnLogout);
 
             btnClose = new XNAClientButton(WindowManager);
             btnClose.Name = "btnClose";
-            btnClose.ClientRectangle = new Rectangle(Width - 132, Height - 62, 120, 23);
+            btnClose.ClientRectangle = new Rectangle(Width - 145, Height - 62, 133, 23);
             btnClose.Text = "Close".L10N("Client:Main:ButtonClose");
             btnClose.LeftClick += (s, e) => Disable();
             AddChild(btnClose);

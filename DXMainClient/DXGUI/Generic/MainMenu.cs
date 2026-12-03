@@ -520,9 +520,11 @@ namespace DTAClient.DXGUI.Generic
                 firstRunMessageBox.YesClickedAction = FirstRunMessageBox_YesClicked;
                 firstRunMessageBox.NoClickedAction = FirstRunMessageBox_NoClicked;
 
-                // War of Dawn: first-run players are taken straight to the CnCNet
-                // page, where the account login / registration window is shown.
-                topBar.SwitchToSecondary();
+                // War of Dawn: on first launch, show the account login window
+                // (registration / regular login / guest) right away, above the
+                // main menu - no need to enter the CnCNet lobby first.
+                if (!DTAClient.Online.AccountSession.HasSession)
+                    cncnetLobby.ShowLoginWindow();
             }
 
             optionsWindow.PostInit();

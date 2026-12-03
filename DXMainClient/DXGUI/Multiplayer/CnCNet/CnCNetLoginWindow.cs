@@ -48,7 +48,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public override void Initialize()
         {
             Name = "CnCNetLoginWindow";
-            ClientRectangle = new Rectangle(0, 0, 320, 345);
+            ClientRectangle = new Rectangle(0, 0, 320, 330);
             BackgroundTexture = AssetLoader.LoadTextureUncached("logindialogbg.png");
 
             lblTitle = new XNALabel(WindowManager);
@@ -61,7 +61,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             lblStatus = new XNALabel(WindowManager);
             lblStatus.Name = "lblStatus";
-            lblStatus.ClientRectangle = new Rectangle(12, lblTitle.Bottom + 8, Width - 24, 40);
+            lblStatus.ClientRectangle = new Rectangle(12, lblTitle.Bottom + 8, Width - 24, 36);
             lblStatus.Text = string.Empty;
             AddChild(lblStatus);
 
@@ -73,7 +73,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             tbAccount = new XNATextBox(WindowManager);
             tbAccount.Name = "tbAccount";
-            tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 4, Width - 24, 19);
+            tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 2, Width - 24, 19);
             tbAccount.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
             tbAccount.IMEDisabled = true;
             AddChild(tbAccount);
@@ -86,7 +86,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             tbPassword = new XNAPasswordBox(WindowManager);
             tbPassword.Name = "tbPassword";
-            tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 4, Width - 24, 19);
+            tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 2, Width - 24, 19);
             tbPassword.MaximumTextLength = 64;
             tbPassword.IMEDisabled = true;
             AddChild(tbPassword);
@@ -99,30 +99,33 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             chkRememberMe.Checked = true;
             AddChild(chkRememberMe);
 
+            // Button width 160 matches the existing 160pxbtn.png theme asset.
+            int buttonX = (Width - 160) / 2;
+
             btnLogin = new XNAClientButton(WindowManager);
             btnLogin.Name = "btnLogin";
-            btnLogin.ClientRectangle = new Rectangle(12, chkRememberMe.Bottom + 10, Width - 24, 23);
+            btnLogin.ClientRectangle = new Rectangle(buttonX, chkRememberMe.Bottom + 10, 160, 23);
             btnLogin.Text = "LOG IN".L10N("Client:Main:WoDLogIn");
             btnLogin.LeftClick += BtnLogin_LeftClick;
             AddChild(btnLogin);
 
             btnGuest = new XNAClientButton(WindowManager);
             btnGuest.Name = "btnGuest";
-            btnGuest.ClientRectangle = new Rectangle(12, btnLogin.Bottom + 8, Width - 24, 23);
+            btnGuest.ClientRectangle = new Rectangle(buttonX, btnLogin.Bottom + 8, 160, 23);
             btnGuest.Text = "PLAY AS GUEST (2-HOUR TRIAL)".L10N("Client:Main:WoDGuestLogin");
             btnGuest.LeftClick += BtnGuest_LeftClick;
             AddChild(btnGuest);
 
             btnRegister = new XNAClientButton(WindowManager);
             btnRegister.Name = "btnRegister";
-            btnRegister.ClientRectangle = new Rectangle(12, btnGuest.Bottom + 8, Width - 24, 23);
+            btnRegister.ClientRectangle = new Rectangle(buttonX, btnGuest.Bottom + 8, 160, 23);
             btnRegister.Text = "CREATE ACCOUNT".L10N("Client:Main:WoDRegister");
             btnRegister.LeftClick += BtnRegister_LeftClick;
             AddChild(btnRegister);
 
             btnCancel = new XNAClientButton(WindowManager);
             btnCancel.Name = "btnCancel";
-            btnCancel.ClientRectangle = new Rectangle(12, Height - 30, Width - 24, 23);
+            btnCancel.ClientRectangle = new Rectangle(buttonX, Height - 34, 160, 23);
             btnCancel.Text = "Cancel".L10N("Client:Main:ButtonCancel");
             btnCancel.LeftClick += BtnCancel_LeftClick;
             AddChild(btnCancel);

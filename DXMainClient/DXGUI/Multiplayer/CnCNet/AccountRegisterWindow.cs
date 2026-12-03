@@ -158,16 +158,25 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnRefreshCaptcha.LeftClick += (s, e) => RefreshCaptcha();
             AddChild(btnRefreshCaptcha);
 
-            y = captchaBox.Bottom + 6;
+            y = tbCaptcha.Bottom + 8;
 
-            tbCaptcha = new XNATextBox(WindowManager);
-            tbCaptcha.Name = "tbCaptcha";
-            tbCaptcha.ClientRectangle = new Rectangle(12, y, Width - 24, 19);
-            tbCaptcha.MaximumTextLength = 8;
-            tbCaptcha.IMEDisabled = true;
-            AddChild(tbCaptcha);
+            // User agreement: registration requires explicit consent.
+            chkAgree = new XNAClientCheckBox(WindowManager);
+            chkAgree.Name = "chkAgree";
+            chkAgree.ClientRectangle = new Rectangle(12, y, 0, 0);
+            chkAgree.TextPadding = 7;
+            chkAgree.Text = "I have read and agree to the".L10N("Client:Main:WoDAgreePrefix");
+            AddChild(chkAgree);
 
-            y = tbCaptcha.Bottom + 12;
+            lblViewAgreement = new XNALinkLabel(WindowManager);
+            lblViewAgreement.Name = "lblViewAgreement";
+            lblViewAgreement.Text = "User Agreement".L10N("Client:Main:WoDTermsLink");
+            lblViewAgreement.ClientRectangle = new Rectangle(chkAgree.Right + 4,
+                chkAgree.Y, lblViewAgreement.Width, lblViewAgreement.Height);
+            lblViewAgreement.LeftClick += (s, e) => agreementWindow.Enable();
+            AddChild(lblViewAgreement);
+
+            y = chkAgree.Bottom + 8;
 
             lblMailCode = new XNALabel(WindowManager);
             lblMailCode.Name = "lblMailCode";
@@ -184,16 +193,19 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbMailCode.Visible = false;
             AddChild(tbMailCode);
 
+            // Button width 160 matches the existing 160pxbtn.png theme asset.
+            int buttonX = (Width - 160) / 2;
+
             btnSendCode = new XNAClientButton(WindowManager);
             btnSendCode.Name = "btnSendCode";
-            btnSendCode.ClientRectangle = new Rectangle(12, y + tbMailCode.Height + 24, Width - 24, 23);
+            btnSendCode.ClientRectangle = new Rectangle(buttonX, y + 8, 160, 23);
             btnSendCode.Text = "SEND VERIFICATION E-MAIL".L10N("Client:Main:WoDRegSendCode");
             btnSendCode.LeftClick += BtnSendCode_LeftClick;
             AddChild(btnSendCode);
 
             btnConfirm = new XNAClientButton(WindowManager);
             btnConfirm.Name = "btnConfirm";
-            btnConfirm.ClientRectangle = btnSendCode.ClientRectangle;
+            btnConfirm.ClientRectangle = new Rectangle(buttonX, tbMailCode.Bottom + 8, 160, 23);
             btnConfirm.Text = "CONFIRM REGISTRATION".L10N("Client:Main:WoDRegConfirm");
             btnConfirm.LeftClick += BtnConfirm_LeftClick;
             btnConfirm.Visible = false;
@@ -201,26 +213,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             btnBack = new XNAClientButton(WindowManager);
             btnBack.Name = "btnBack";
-            btnBack.ClientRectangle = new Rectangle(12, Height - 30, Width - 24, 23);
+            btnBack.ClientRectangle = new Rectangle(buttonX, Height - 34, 160, 23);
             btnBack.Text = "Back".L10N("Client:Main:ButtonBack");
             btnBack.LeftClick += (s, e) => Cancelled?.Invoke(this, EventArgs.Empty);
             AddChild(btnBack);
-
-            // User agreement: registration requires explicit consent.
-            chkAgree = new XNAClientCheckBox(WindowManager);
-            chkAgree.Name = "chkAgree";
-            chkAgree.ClientRectangle = new Rectangle(12, tbCaptcha.Bottom + 8, 0, 0);
-            chkAgree.TextPadding = 7;
-            chkAgree.Text = "I have read and agree to the".L10N("Client:Main:WoDAgreePrefix");
-            AddChild(chkAgree);
-
-            lblViewAgreement = new XNALinkLabel(WindowManager);
-            lblViewAgreement.Name = "lblViewAgreement";
-            lblViewAgreement.Text = "User Agreement".L10N("Client:Main:WoDTermsLink");
-            lblViewAgreement.ClientRectangle = new Rectangle(chkAgree.Right + 4,
-                chkAgree.Y, lblViewAgreement.Width, lblViewAgreement.Height);
-            lblViewAgreement.LeftClick += (s, e) => agreementWindow.Enable();
-            AddChild(lblViewAgreement);
 
             agreementWindow = new UserAgreementWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, agreementWindow);

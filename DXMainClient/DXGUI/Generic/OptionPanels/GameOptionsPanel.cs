@@ -169,8 +169,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                     chkRecordReplays.Bottom + 30, 0, 0);
             }
 
+            // Width 160 matches the existing 160pxbtn.png theme asset.
             btnUserCenter.ClientRectangle = new Rectangle(trbScrollRate.X,
-                lblPlayerName.Y - 2, 200, UIDesignConstants.BUTTON_HEIGHT);
+                lblPlayerName.Y - 2, 160, UIDesignConstants.BUTTON_HEIGHT);
 
             userCenterWindow = new UserCenterWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, userCenterWindow);

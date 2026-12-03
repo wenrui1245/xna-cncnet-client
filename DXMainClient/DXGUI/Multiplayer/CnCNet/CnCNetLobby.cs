@@ -633,21 +633,17 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             loginWindow.Cancelled += LoginWindow_Cancelled;
             loginWindow.RegisterClicked += LoginWindow_RegisterClicked;
 
-            var loginWindowPanel = new DarkeningPanel(WindowManager);
-            loginWindowPanel.Alpha = 0.0f;
-
-            AddChild(loginWindowPanel);
-            loginWindowPanel.AddChild(loginWindow);
+            // The login / registration windows are attached to the top-level
+            // window manager (not the lobby) so they can be shown right after
+            // client startup, before the user enters the CnCNet lobby.
+            WindowManager.AddAndInitializeControl(loginWindow);
             loginWindow.Disable();
 
             registerWindow = new AccountRegisterWindow(WindowManager);
             registerWindow.AccountCreated += RegisterWindow_AccountCreated;
             registerWindow.Cancelled += RegisterWindow_Cancelled;
 
-            var registerWindowPanel = new DarkeningPanel(WindowManager);
-            registerWindowPanel.Alpha = 0.0f;
-            AddChild(registerWindowPanel);
-            registerWindowPanel.AddChild(registerWindow);
+            WindowManager.AddAndInitializeControl(registerWindow);
             registerWindow.Disable();
 
             passwordRequestWindow = new PasswordRequestWindow(WindowManager, pmWindow);
@@ -1934,6 +1930,17 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
 
             SetLogOutButtonText();
+        }
+
+        /// <summary>
+        /// Shows the account login window (used at client startup when there is
+        /// no persisted session). The window is attached to the top-level window
+        /// manager, so it displays above the main menu as well.
+        /// </summary>
+        public void ShowLoginWindow()
+        {
+            loginWindow.Enable();
+            loginWindow.LoadSettings();
         }
 
         public void SwitchOff() => Disable();

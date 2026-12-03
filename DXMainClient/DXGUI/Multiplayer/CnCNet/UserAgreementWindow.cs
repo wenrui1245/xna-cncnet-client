@@ -87,7 +87,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             var btnClose = new XNAClientButton(WindowManager);
             btnClose.Name = "btnClose";
-            btnClose.ClientRectangle = new Rectangle(12, Height - 34, Width - 24, 23);
+            btnClose.ClientRectangle = new Rectangle((Width - 160) / 2, Height - 34, 160, 23);
             btnClose.Text = "Close".L10N("Client:Main:ButtonClose");
             btnClose.LeftClick += (s, e) => Disable();
             AddChild(btnClose);
