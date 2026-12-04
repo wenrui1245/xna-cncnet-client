@@ -56,6 +56,7 @@ namespace DTAClient.DXGUI.Generic
             CampaignTagSelector campaignTagSelector,
             GameLoadingWindow gameLoadingWindow,
             StatisticsWindow statisticsWindow,
+            AchievementsWindow achievementsWindow,
             UpdateQueryWindow updateQueryWindow,
             ManualUpdateQueryWindow manualUpdateQueryWindow,
             UpdateWindow updateWindow,
@@ -79,6 +80,7 @@ namespace DTAClient.DXGUI.Generic
             this.campaignTagSelector = campaignTagSelector;
             this.gameLoadingWindow = gameLoadingWindow;
             this.statisticsWindow = statisticsWindow;
+            this.achievementsWindow = achievementsWindow;
             this.updateQueryWindow = updateQueryWindow;
             this.manualUpdateQueryWindow = manualUpdateQueryWindow;
             this.updateWindow = updateWindow;
@@ -115,6 +117,7 @@ namespace DTAClient.DXGUI.Generic
         private readonly CampaignTagSelector campaignTagSelector;
         private readonly GameLoadingWindow gameLoadingWindow;
         private readonly StatisticsWindow statisticsWindow;
+        private readonly AchievementsWindow achievementsWindow;
         private readonly UpdateQueryWindow updateQueryWindow;
         private readonly ManualUpdateQueryWindow manualUpdateQueryWindow;
         private readonly UpdateWindow updateWindow;
@@ -690,6 +693,7 @@ namespace DTAClient.DXGUI.Generic
 
             foreach (XNAControl control in new XNAControl[]
             {
+                achievementsWindow,
                 statisticsWindow, // Note: StatisticsWindow must be initialized before any lobbies that extends GameLobbyBase. This is because StatisticsManager is accessed when initializing GameLobbyBase.
                 skirmishLobby,
                 cnCNetGameLoadingLobby,
@@ -732,6 +736,7 @@ namespace DTAClient.DXGUI.Generic
                 campaignTagSelector,
                 gameLoadingWindow,
                 statisticsWindow,
+                achievementsWindow,
                 updateQueryWindow,
                 manualUpdateQueryWindow,
                 updateWindow,
