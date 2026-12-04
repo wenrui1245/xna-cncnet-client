@@ -241,23 +241,104 @@ public static class ReplayManager
         }
     }
 
-    /// <summary>Applies replay count and size limits. Zero means unlimited.</summary>
-    public static void Prune()
+    /// <summary>Name of the file that stores protected replay file names, inside the replay directory.</summary>
+    private const string ProtectedReplaysFileName = "protected.txt";
+
+    private static HashSet<string> protectedReplays;
+
+    /// <summary>Loads the set of protected replay file names (cached after the first read).</summary>
+    private static HashSet<string> GetProtectedReplays()
     {
+        if (protectedReplays != null)
+            return protectedReplays;
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            FileInfo file = SafePath.GetFile(ProgramConstants.GamePath, DirectoryName, ProtectedReplaysFileName);
+
+            if (file.Exists)
+            {
+                foreach (string line in File.ReadAllLines(file.FullName))
+                {
+                    string name = line.Trim();
+
+                    if (name.Length > 0)
+                        names.Add(name);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Log("ReplayManager: could not load the protected replay list: " + ex.Message);
+        }
+
+        protectedReplays = names;
+        return names;
+    }
+
+    /// <summary>Whether the given replay file is protected from automatic pruning.</summary>
+    public static bool IsProtected(string fileName)
+        => GetProtectedReplays().Contains(Path.GetFileName(fileName));
+
+    /// <summary>
+    /// Sets whether a replay file is protected from automatic pruning.
+    /// Returns true when the change was persisted.
+    /// </summary>
+    public static bool SetProtected(string fileName, bool isProtected)
+    {
+        try
+        {
+            fileName = Path.GetFileName(fileName);
+
+            var names = new HashSet<string>(GetProtectedReplays(), StringComparer.OrdinalIgnoreCase);
+
+            if (isProtected)
+                names.Add(fileName);
+            else
+                names.Remove(fileName);
+
+            if (names.Count == 0)
+            {
+                SafePath.DeleteFileIfExists(ProgramConstants.GamePath, DirectoryName, ProtectedReplaysFileName);
+            }
+            else
+            {
+                FileInfo file = SafePath.GetFile(ProgramConstants.GamePath, DirectoryName, ProtectedReplaysFileName);
+                File.WriteAllLines(file.FullName, names.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+            }
+
+            protectedReplays = names;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"ReplayManager: could not update protection of {fileName}: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Applies replay count and size limits. Zero means unlimited. Protected replays are never deleted.</summary>
+    /// <returns>The file names of the replays that were deleted.</returns>
+    public static List<string> Prune()
+    {
+        var deletedReplays = new List<string>();
+
         if (!IsSupported)
-            return;
+            return deletedReplays;
 
         int maxCount = UserINISettings.Instance.MaxKeptReplays;
         int maxSizeMB = UserINISettings.Instance.MaxReplayFolderSizeMB;
 
         if (maxCount <= 0 && maxSizeMB <= 0)
-            return;
+            return deletedReplays;
 
         try
         {
             DirectoryInfo directory = GetReplayDirectory();
             if (!directory.Exists)
-                return;
+                return deletedReplays;
 
             List<FileInfo> files = directory
                 .EnumerateFiles(SearchPattern, SearchOption.TopDirectoryOnly)
@@ -266,48 +347,73 @@ public static class ReplayManager
                 .ToList();
 
             long maxSizeBytes = maxSizeMB > 0 ? maxSizeMB * 1024L * 1024L : long.MaxValue;
-            long totalBytes = files.Sum(file => file.Length);
-            int fileCount = files.Count;
 
-            // Always keep the newest replay, even when it alone exceeds the size limit.
-            for (int i = files.Count - 1; i > 0; i--)
+            List<FileInfo> replaysToPrune = ComputeReplaysToPrune(files, maxCount, maxSizeBytes, GetProtectedReplays());
+
+            foreach (FileInfo file in replaysToPrune)
             {
-                FileInfo file = files[i];
-                bool overCount = maxCount > 0 && fileCount > maxCount;
-                bool overSize = totalBytes > maxSizeBytes;
-
-                if (!overCount && !overSize)
-                    break;
-
-                long fileBytes = file.Length;
-
                 try
                 {
                     file.Delete();
-                    Logger.Log($"ReplayManager: pruned {file.Name} ({GetPruneReason(overCount, overSize)} limit)");
+                    deletedReplays.Add(file.Name);
+                    Logger.Log($"ReplayManager: pruned {file.Name}");
                 }
                 catch (Exception ex)
                 {
                     Logger.Log($"ReplayManager: could not delete {file.Name}: {ex.Message}");
-                    continue;
                 }
-
-                fileCount--;
-                totalBytes -= fileBytes;
             }
         }
         catch (Exception ex)
         {
             Logger.Log("ReplayManager: pruning failed: " + ex.Message);
         }
+
+        return deletedReplays;
     }
 
-    private static string GetPruneReason(bool overCount, bool overSize)
+    /// <summary>
+    /// Determines which replays to delete to satisfy the count and size limits,
+    /// walking from the oldest replay towards the newest. The newest replay is
+    /// always kept, even when it alone exceeds the size limit. Protected replays
+    /// are skipped entirely and can cause the limits to be exceeded.
+    /// </summary>
+    /// <param name="files">Replay files ordered from newest to oldest.</param>
+    /// <param name="maxCount">Maximum number of replays to keep; 0 means unlimited.</param>
+    /// <param name="maxSizeBytes">Maximum total size of replays to keep; 0 means unlimited.</param>
+    /// <param name="protectedNames">File names protected from pruning.</param>
+    /// <returns>The files that should be deleted.</returns>
+    public static List<FileInfo> ComputeReplaysToPrune(List<FileInfo> files, int maxCount,
+        long maxSizeBytes, IReadOnlyCollection<string> protectedNames)
     {
-        if (overCount && overSize)
-            return "count and size";
+        var replaysToPrune = new List<FileInfo>();
 
-        return overCount ? "count" : "size";
+        var protectedSet = new HashSet<string>(
+            protectedNames ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+
+        long maxSize = maxSizeBytes > 0 ? maxSizeBytes : long.MaxValue;
+        long totalBytes = files.Sum(file => file.Length);
+        int fileCount = files.Count;
+
+        for (int i = files.Count - 1; i > 0; i--)
+        {
+            bool overCount = maxCount > 0 && fileCount > maxCount;
+            bool overSize = totalBytes > maxSize;
+
+            if (!overCount && !overSize)
+                break;
+
+            FileInfo file = files[i];
+
+            if (protectedSet.Contains(file.Name))
+                continue;
+
+            replaysToPrune.Add(file);
+            fileCount--;
+            totalBytes -= file.Length;
+        }
+
+        return replaysToPrune;
     }
 
     public static void OpenDirectory()

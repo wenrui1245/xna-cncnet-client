@@ -296,7 +296,7 @@ namespace DTAClient.Online
                 char[] chars = new char[decoder.GetCharCount(message, 0, bytesRead)];
                 int charCount = decoder.GetChars(message, 0, bytesRead, chars, 0);
                 string msg = new string(chars, 0, charCount);
-                Logger.Log("Message received: " + msg);
+                Logger.Log("Message received: " + RedactSensitiveMessage(msg));
 
                 try
                 {
@@ -1058,6 +1058,23 @@ namespace DTAClient.Online
             SendMessage("AUTHENTICATE " + Convert.ToBase64String(Encoding.UTF8.GetBytes(payload)));
         }
 
+        /// <summary>
+        /// War of Dawn: masks credentials before they are written to the log.
+        /// The SASL PLAIN payload is the Base64 encoding of "\0nickname\0session
+        /// token", so the whole payload is redacted and can never be restored
+        /// from a client log shared for troubleshooting.
+        /// </summary>
+        private static string RedactSensitiveMessage(string message)
+        {
+            if (message == null)
+                return message;
+
+            if (message.StartsWith("AUTHENTICATE ", StringComparison.Ordinal))
+                return "AUTHENTICATE <redacted>";
+
+            return message;
+        }
+
         public void ChangeNickname()
         {
             SendMessage("NICK " + ProgramConstants.PLAYERNAME);
@@ -1085,7 +1102,7 @@ namespace DTAClient.Online
             if (serverStream == null)
                 return;
 
-            Logger.Log("SRM: " + message);
+            Logger.Log("SRM: " + RedactSensitiveMessage(message));
 
             byte[] buffer = encoding.GetBytes(message + "\r\n");
             if (serverStream.CanWrite)

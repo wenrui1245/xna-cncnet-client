@@ -13,6 +13,7 @@ using System.Linq;
 using ClientGUI;
 using ClientCore.Extensions;
 using System.Diagnostics;
+using System.Threading;
 using Color = Microsoft.Xna.Framework.Color;
 using Image = SixLabors.ImageSharp.Image;
 
@@ -110,8 +111,6 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
                 AddChild(indicator);
             }
-
-            ClientRectangleUpdated += (s, e) => UpdateMap();
         }
 
 
@@ -497,12 +496,22 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             Debug.Assert(!mapPreviewTextureNeedsDispose, "previous texture must be disposed before loading a new texture");
 
-            mapPreviewTexture = (mapLoader.GetPreviewTextureFromMap(GameModeMap.Map, syncLoadOnCacheMiss: true)
-                // This null case indicates a "hidden preview", where the map itself intends not to show a preview, so we just show a black box instead of no texture at all.
-                // Use the same `- 2` to let xRatio and yRatio get calculated as 1.
-                ?? AssetLoader.CreateTexture(Color.Black, Width - 2, Height - 2))
-                // `mapPreviewTexture` may be null if the engine fails to load the texture.
-                ?? throw new Exception($"Failed to load map preview texture. Map: {GameModeMap.Map.PreviewPath}.");
+            mapPreviewTexture = mapLoader.GetPreviewTextureFromMap(GameModeMap.Map, syncLoadOnCacheMiss: false);
+
+            if (mapPreviewTexture == null)
+            {
+                // Null means either a "hidden preview" (the map intends to show no
+                // preview - show a black box) or a cache miss queued for asynchronous
+                // processing (show a placeholder and redraw when it's ready).
+                Map map = GameModeMap.Map;
+                bool previewQueued = map.IsNonImmediatePreviewImageAvailable();
+
+                mapPreviewTexture = AssetLoader.CreateTexture(Color.Black, Width - 2, Height - 2);
+                mapPreviewTextureNeedsDispose = true;
+
+                if (previewQueued)
+                    ScheduleAsyncPreviewUpdate(map);
+            }
 
             mapPreviewTextureNeedsDispose = true;
 
@@ -604,6 +613,54 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             RefreshExtraTexturesBtn();
             RefreshFavoriteBtn();
+        }
+
+        /// <summary>The map whose preview is being loaded asynchronously, or null when no load is in progress.</summary>
+        private Map asyncPreviewMap;
+
+        /// <summary>How long the async preview load may wait before giving up, in milliseconds.</summary>
+        private const int AsyncPreviewLoadTimeoutMs = 15000;
+
+        /// <summary>
+        /// Waits for the map preview cache to finish computing the preview of the
+        /// given map on a background thread, then redraws the preview on the UI
+        /// thread (unless a different map has been selected meanwhile). This keeps
+        /// PNG decoding and resizing off the UI thread.
+        /// </summary>
+        private void ScheduleAsyncPreviewUpdate(Map map)
+        {
+            if (asyncPreviewMap == map)
+                return;
+
+            asyncPreviewMap = map;
+
+            new Thread(() =>
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+
+                while (watch.ElapsedMilliseconds < AsyncPreviewLoadTimeoutMs)
+                {
+                    if (mapLoader.IsPreviewImageCached(map))
+                        break;
+
+                    Thread.Sleep(50);
+                }
+
+                WindowManager.AddCallback(new Action(() =>
+                {
+                    if (GameModeMap?.Map != map || asyncPreviewMap != map)
+                        return;
+
+                    asyncPreviewMap = null;
+
+                    // Redraw only when the cache actually holds the preview now
+                    // (a "hidden preview" cached as a null output is handled by
+                    // UpdateMap showing the black placeholder without re-queueing).
+                    if (mapLoader.IsPreviewImageCached(map))
+                        UpdateMap();
+                }));
+            })
+            { IsBackground = true, Name = "MapPreviewAsyncLoad" }.Start();
         }
 
         public void RefreshFavoriteBtn()

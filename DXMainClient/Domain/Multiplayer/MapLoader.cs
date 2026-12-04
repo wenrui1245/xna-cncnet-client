@@ -878,6 +878,15 @@ namespace DTAClient.Domain.Multiplayer
                 return null;
         }
 
+        /// <summary>
+        /// Returns whether the map's preview image is already present in the preview
+        /// cache (true also when a "hidden preview" has been cached as a null output).
+        /// Unlike <see cref="GetCachedPreviewImageFromMap"/>, this does not queue a
+        /// computation on cache miss.
+        /// </summary>
+        public bool IsPreviewImageCached(Map map)
+            => map != null && mapPreviewCacheManager.Request(map, out _, syncComputeOnCacheMiss: false, addToQueue: false);
+
         public CacheLease<Image> GetCachedPreviewImageFromMap(Map map, bool syncLoadOnCacheMiss = false)
         {
             if (map?.IsImmediatePreviewImageAvailable() ?? false)

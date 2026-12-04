@@ -215,7 +215,17 @@ namespace DTAClient.DXGUI.Generic
                 if (previousMaxKeptReplays != UserINISettings.Instance.MaxKeptReplays.Value ||
                     previousMaxReplayFolderSizeMB != UserINISettings.Instance.MaxReplayFolderSizeMB.Value)
                 {
-                    ReplayManager.Prune();
+                    List<string> deletedReplays = ReplayManager.Prune();
+
+                    if (deletedReplays.Count > 0)
+                    {
+                        XNAMessageBox.Show(WindowManager,
+                            "Old Replays Cleaned Up".L10N("Client:DTAConfig:ReplayCleanupTitle"),
+                            string.Format(("To satisfy the new replay limits, the following {0} old replays " +
+                                "were deleted (protected replays are kept):\n\n{1}")
+                                .L10N("Client:DTAConfig:ReplayCleanupText"),
+                                deletedReplays.Count, string.Join("\n", deletedReplays)));
+                    }
                 }
             }
             catch (Exception ex)

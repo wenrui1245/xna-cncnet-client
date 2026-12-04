@@ -45,7 +45,7 @@ Launching the client is done by running e.g.: `dotnet clientogl.dll`
 Building without IDE
 --------------------
 
-To build the client without Visual Studio you should install the .NET 8.0 SDK, PowerShell 7.0 and run `Script\Build.bat`. Compiled result will be placed to `Compiled` folder in the root of the repository.
+To build the client without Visual Studio you should install the .NET 10.0 SDK (see `global.json`), PowerShell 7.0 and run `Script\Build.bat`. Compiled result will be placed to `Compiled` folder in the root of the repository.
 
 Building with Visual Studio
 ---------------------------

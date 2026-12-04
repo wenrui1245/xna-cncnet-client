@@ -5,6 +5,10 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
+using ClientCore;
+
+using Rampastring.Tools;
+
 namespace DTAClient.Online
 {
     /// <summary>
@@ -75,8 +79,35 @@ namespace DTAClient.Online
     /// </summary>
     public static class AccountsApi
     {
-        /// <summary>Base URL of the accounts API (served through nginx).</summary>
-        public const string BaseUrl = "http://1.13.193.56:8080/api";
+        /// <summary>
+        /// Base URL of the accounts API. Configurable through ClientDefinitions.ini
+        /// ("Settings", "AccountApiBaseUrl") so the mod can point the client at an
+        /// HTTPS endpoint (e.g. https://host/api served by nginx TLS) without
+        /// rebuilding. Falls back to the built-in address when unset.
+        /// </summary>
+        public static string BaseUrl { get; } = LoadBaseUrl();
+
+        private const string DefaultBaseUrl = "http://1.13.193.56:8080/api";
+
+        private static string LoadBaseUrl()
+        {
+            try
+            {
+                var clientDefinitionsIni = new IniFile(SafePath.CombineFilePath(
+                    ProgramConstants.GetBaseResourcePath(), ClientConfiguration.CLIENT_DEFS));
+
+                string url = clientDefinitionsIni.GetStringValue("Settings", "AccountApiBaseUrl", string.Empty)?.Trim();
+
+                if (!string.IsNullOrEmpty(url))
+                    return url;
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("AccountsApi: could not read AccountApiBaseUrl from ClientDefinitions.ini: " + ex.Message);
+            }
+
+            return DefaultBaseUrl;
+        }
 
         private const int TimeoutMs = 20000;
 

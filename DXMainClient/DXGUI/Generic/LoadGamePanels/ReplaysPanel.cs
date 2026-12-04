@@ -129,6 +129,8 @@ public class ReplaysPanel : XNAPanel
         replayContextMenu.Width = 160;
         replayContextMenu.AddItem("Show in folder".L10N("Client:Main:ReplayShowInFolder"),
             selectAction: () => ReplayManager.OpenDirectory());
+        replayContextMenu.AddItem("Protect from cleanup".L10N("Client:Main:ReplayProtect"),
+            selectAction: ToggleProtectionForSelectedReplay);
 
         tbDetails = new XNATextBlock(WindowManager);
         tbDetails.Name = nameof(tbDetails);
@@ -340,7 +342,38 @@ public class ReplaysPanel : XNAPanel
         if (lbReplayList.HoveredIndex < 0 || lbReplayList.HoveredIndex >= lbReplayList.ItemCount)
             return;
 
+        replayContextMenu.Items[1].Text = ReplayContextMenuProtectText;
         replayContextMenu.Open(GetCursorPoint());
+    }
+
+    /// <summary>The protect context menu item's label for the currently selected replay.</summary>
+    private string ReplayContextMenuProtectText
+    {
+        get
+        {
+            YRReplayGame? replay = SelectedReplay;
+
+            if (replay != null && ReplayManager.IsProtected(replay.FileName))
+                return "Remove protection".L10N("Client:Main:ReplayUnprotect");
+
+            return "Protect from cleanup".L10N("Client:Main:ReplayProtect");
+        }
+    }
+
+    /// <summary>
+    /// Toggles protection of the selected replay. Protected replays are skipped
+    /// when the client prunes old replays to satisfy count and size limits.
+    /// </summary>
+    private void ToggleProtectionForSelectedReplay()
+    {
+        YRReplayGame? replay = SelectedReplay;
+        if (replay == null)
+            return;
+
+        bool isProtected = ReplayManager.IsProtected(replay.FileName);
+
+        if (ReplayManager.SetProtected(replay.FileName, !isProtected))
+            Refresh();
     }
 
     private void UpdateForSelection()
@@ -434,9 +467,14 @@ public class ReplaysPanel : XNAPanel
 
         foreach (YRReplayGame replay in replays)
         {
+            // Protected replays get a star so they stand out from prunable ones.
+            string guiName = ReplayManager.IsProtected(replay.FileName)
+                ? "★ " + replay.GUIName
+                : replay.GUIName;
+
             string[] columns =
             {
-                Renderer.GetSafeString(replay.GUIName, lbReplayList.FontIndex),
+                Renderer.GetSafeString(guiName, lbReplayList.FontIndex),
                 replay.RecordedAt.ToString("g"),
                 FormatDuration(replay),
                 replay.IsPlayable ? replay.Players.Count.ToString() : "-"
@@ -522,6 +560,12 @@ public class ReplaysPanel : XNAPanel
         {
             details.Append(string.Format("Version: {0}".L10N("Client:Main:ReplayDetailVersion"),
                 SafeForDetails(GetDisplayVersion(replay))));
+        }
+
+        if (ReplayManager.IsProtected(replay.FileName))
+        {
+            details.AppendLine();
+            details.Append("★ Protected from automatic cleanup.".L10N("Client:Main:ReplayDetailProtected"));
         }
 
         if (!replay.IsComplete)

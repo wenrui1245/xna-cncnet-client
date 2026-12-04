@@ -46,4 +46,14 @@
   <Project Path="Rampastring.XNAUI/Rampastring.XNAUI.csproj" />
   <Project Path="SecondStageUpdater/SecondStageUpdater.csproj" />
   <Project Path="TranslationNotifierGenerator/TranslationNotifierGenerator.csproj" />
+  <Project Path="Tests/Client.Tests/Client.Tests.csproj">
+    <BuildType Solution="UniversalGLDebug|*" Project="Debug" />
+    <BuildType Solution="UniversalGLRelease|*" Project="Release" />
+    <BuildType Solution="WindowsDXDebug|*" Project="Debug" />
+    <BuildType Solution="WindowsDXRelease|*" Project="Release" />
+    <BuildType Solution="WindowsGLDebug|*" Project="Debug" />
+    <BuildType Solution="WindowsGLRelease|*" Project="Release" />
+    <BuildType Solution="WindowsXNADebug|*" Project="Debug" />
+    <BuildType Solution="WindowsXNARelease|*" Project="Release" />
+  </Project>
 </Solution>

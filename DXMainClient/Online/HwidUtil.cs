@@ -10,7 +10,9 @@ namespace DTAClient.Online
     /// <summary>
     /// Collects a machine fingerprint (HWID) used for the "one machine, one account" policy.
     /// Combines multiple hardware identifiers; a single value changing does not
-    /// invalidate the fingerprint.
+    /// invalidate the fingerprint. Deliberately excludes per-disk identifiers
+    /// (volume serial numbers), so moving the game to a different drive on the
+    /// same computer does not change the fingerprint.
     /// </summary>
     public static class HwidUtil
     {
@@ -27,7 +29,6 @@ namespace DTAClient.Online
 
             string combined = string.Join("|",
                 GetMachineGuid(),
-                GetVolumeSerialNumber(),
                 GetProcessorId(),
                 GetBaseBoardSerialNumber(),
                 EnvironmentProcessorId());
@@ -62,24 +63,6 @@ namespace DTAClient.Online
             catch (Exception)
             {
                 return "noguid";
-            }
-        }
-
-        /// <summary>
-        /// Serial number of the system drive's volume (C: by default).
-        /// </summary>
-        private static string GetVolumeSerialNumber()
-        {
-            try
-            {
-                string drive = System.IO.Path.GetPathRoot(AppDomain.CurrentDomain.BaseDirectory) ?? "C:\\";
-                if (NativeMethods.GetVolumeInformation(drive, out uint serial))
-                    return serial.ToString("x8");
-                return "novolume";
-            }
-            catch (Exception)
-            {
-                return "novolume";
             }
         }
 
@@ -130,28 +113,6 @@ namespace DTAClient.Online
             }
 
             return "noboard";
-        }
-    }
-
-    /// <summary>
-    /// Win32 interop for volume information.
-    /// </summary>
-    internal static class NativeMethods
-    {
-        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        private static extern bool GetVolumeInformationW(string rootPathName,
-            System.Text.StringBuilder volumeName, uint volumeNameSize,
-            out uint volumeSerialNumber, out uint maximumComponentLength,
-            out uint fileSystemFlags, System.Text.StringBuilder fileSystemName,
-            uint fileSystemNameSize);
-
-        public static bool GetVolumeInformation(string drive, out uint serialNumber)
-        {
-            serialNumber = 0;
-            return GetVolumeInformationW(drive,
-                new System.Text.StringBuilder(261), 261u,
-                out serialNumber, out _, out _,
-                new System.Text.StringBuilder(261), 261u);
         }
     }
 }

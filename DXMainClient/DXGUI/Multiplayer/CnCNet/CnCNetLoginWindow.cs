@@ -285,19 +285,21 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         /// <summary>
         /// Called when the login window is displayed. If a persisted session token
-        /// exists, connects automatically without showing the login UI.
+        /// exists, validates it against the server first and connects automatically
+        /// only when the session is still valid. Stale sessions are cleared and the
+        /// login UI is shown again; network failures keep the session for a retry.
         /// </summary>
         public void LoadSettings()
         {
-            // A remembered session takes priority over showing the login UI.
+            // A remembered session takes priority over showing the login UI,
+            // but it must be validated with the server before connecting.
             if (AccountSession.HasSession)
             {
                 ProgramConstants.PLAYERNAME = AccountSession.Nickname;
                 UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;
-                SetBusy(false);
-                lblStatus.Text = string.Empty;
+                SetBusy(true);
+                lblStatus.Text = "Checking saved session...".L10N("Client:Main:WoDCheckingSession");
                 RefreshSessionInfo();
-                Connect?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
@@ -329,12 +331,29 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             if (!AccountSession.HasSession)
                 return;
 
+            SetBusy(false);
+
             if (!result.Ok)
             {
+                if (result.TransportError)
+                {
+                    // The accounts server could not be reached. Keep the session
+                    // so a later launch can retry; don't connect to the lobby
+                    // under an unverified session either.
+                    lblStatus.Text = "Could not reach the account server. Check your network and try again."
+                        .L10N("Client:Main:WoDSessionNetworkError");
+                    return;
+                }
+
                 // The remembered session is no longer valid on the server
-                // (e.g. the account was banned) - log out.
-                if (result.GetBool("banned"))
-                    AccountSession.ClearSession();
+                // (expired, revoked, banned) - clear it and show the login UI.
+                bool banned = result.GetBool("banned");
+                AccountSession.ClearSession();
+                tbAccount.Text = UserINISettings.Instance.PlayerName;
+                lblStatus.Text = (banned
+                    ? "Your account is banned. Please log in with another account."
+                    : "Your saved session has expired. Please log in again.")
+                    .L10N(banned ? "Client:Main:WoDSessionBanned" : "Client:Main:WoDSessionExpired");
                 return;
             }
 
@@ -350,6 +369,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             ProgramConstants.PLAYERNAME = AccountSession.Nickname;
             UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;
+
+            lblStatus.Text = string.Empty;
+
+            // The session is verified - now connect.
+            Connect?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>Displays a status message inside the login window (e.g. after registration).</summary>
