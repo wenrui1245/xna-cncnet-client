@@ -16,6 +16,7 @@ using Rampastring.Tools;
 using Rampastring.XNAUI;
 
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
 
 namespace DTAClient.Domain.Multiplayer
 {
@@ -867,15 +868,35 @@ namespace DTAClient.Domain.Multiplayer
 
         public Texture2D GetPreviewTextureFromMap(Map map, bool syncLoadOnCacheMiss = false)
         {
-            if (map?.IsImmediatePreviewImageAvailable() ?? false)
-                return AssetLoader.LoadTextureUncached(map.PreviewPath);
+            // Accept original images of any dimensions. Only the display copy needs
+            // to fit the texture limit shared by the supported graphics backends.
+            const int maxTextureDimension = 2048;
 
-            using var cacheLease = GetCachedPreviewImageFromMap(map, syncLoadOnCacheMiss);
+            try
+            {
+                using var cacheLease = GetCachedPreviewImageFromMap(map, syncLoadOnCacheMiss);
+                Image image = cacheLease?.Value;
 
-            if (cacheLease != null)
-                return AssetLoader.TextureFromImage(cacheLease.Value);
-            else
+                if (image == null)
+                    return null;
+
+                if (image.Width <= maxTextureDimension && image.Height <= maxTextureDimension)
+                    return AssetLoader.TextureFromImage(image);
+
+                double scale = Math.Min(maxTextureDimension / (double)image.Width,
+                    maxTextureDimension / (double)image.Height);
+                int width = Math.Max(1, (int)(image.Width * scale));
+                int height = Math.Max(1, (int)(image.Height * scale));
+                using Image resizedImage = image.Clone(context => context.Resize(width, height));
+
+                return AssetLoader.TextureFromImage(resizedImage);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log($"Failed to load map preview for {map?.PreviewPath}: {ex.Message}");
+
                 return null;
+            }
         }
 
         /// <summary>

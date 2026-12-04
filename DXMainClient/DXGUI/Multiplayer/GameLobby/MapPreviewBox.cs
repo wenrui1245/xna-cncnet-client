@@ -1,21 +1,24 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
 using ClientCore;
+using ClientCore.Extensions;
+using ClientGUI;
+
 using DTAClient.Domain.Multiplayer;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
+
 using Rampastring.Tools;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using ClientGUI;
-using ClientCore.Extensions;
-using System.Diagnostics;
-using System.Threading;
+
 using Color = Microsoft.Xna.Framework.Color;
-using Image = SixLabors.ImageSharp.Image;
 
 namespace DTAClient.DXGUI.Multiplayer.GameLobby
 {
@@ -186,6 +189,9 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         private bool mapPreviewTextureNeedsDispose = false;
         private Texture2D mapPreviewTexture = null;
 
+        private MapPreviewOverlay previewOverlay;
+        private bool hasMapPreview;
+
         private bool useNearestNeighbour = false;
 
         private IniFile gameOptionsIni;
@@ -197,6 +203,15 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         private List<MapPreviewBoxExtraMapPreviewTexture> extraTextures = new List<MapPreviewBoxExtraMapPreviewTexture>(0);
 
         public EventHandler ToggleFavorite;
+
+        public void EnablePreviewZoom()
+        {
+            if (previewOverlay != null)
+                return;
+
+            previewOverlay = new MapPreviewOverlay(WindowManager, this);
+            WindowManager.AddAndInitializeControl(previewOverlay);
+        }
 
         public override void Initialize()
         {
@@ -473,6 +488,9 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         /// </summary>
         private void UpdateMap()
         {
+            previewOverlay?.HideImmediately();
+            hasMapPreview = false;
+
             if (mapPreviewTextureNeedsDispose && mapPreviewTexture != null && !mapPreviewTexture.IsDisposed)
             {
                 mapPreviewTexture.Dispose();
@@ -497,6 +515,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             Debug.Assert(!mapPreviewTextureNeedsDispose, "previous texture must be disposed before loading a new texture");
 
             mapPreviewTexture = mapLoader.GetPreviewTextureFromMap(GameModeMap.Map, syncLoadOnCacheMiss: false);
+            hasMapPreview = mapPreviewTexture != null;
 
             if (mapPreviewTexture == null)
             {
@@ -777,15 +796,42 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         {
             inputEventArgs.Handled = true;
 
-            if (Keyboard.IsKeyHeldDown(Keys.LeftControl))
+            if (GameModeMap != null && IsDirectlyActive)
             {
-                FileInfo previewFileInfo = SafePath.GetFile(ProgramConstants.GamePath, GameModeMap.Map.PreviewPath);
+                if (Keyboard.IsCtrlHeldDown() && !string.IsNullOrEmpty(GameModeMap.Map.PreviewPath))
+                {
+                    FileInfo previewFileInfo = SafePath.GetFile(ProgramConstants.GamePath, GameModeMap.Map.PreviewPath);
 
-                if (previewFileInfo.Exists)
-                    ProcessLauncher.StartShellProcess(previewFileInfo.FullName);
+                    if (previewFileInfo.Exists)
+                        ProcessLauncher.StartShellProcess(previewFileInfo.FullName);
+                }
+                else if (hasMapPreview && textureRectangle.Contains(GetCursorPoint()))
+                {
+                    Point point = GetWindowPoint();
+                    int scaling = GetTotalScalingRecursive();
+                    var rectangle = new Rectangle(point.X + textureRectangle.X * scaling,
+                        point.Y + textureRectangle.Y * scaling,
+                        textureRectangle.Width * scaling, textureRectangle.Height * scaling);
+
+                    previewOverlay?.Show(mapPreviewTexture, rectangle);
+                }
             }
 
             base.OnLeftClick(inputEventArgs);
+        }
+
+        public override void Kill()
+        {
+            if (previewOverlay != null)
+            {
+                previewOverlay.Kill();
+                WindowManager.RemoveControl(previewOverlay);
+            }
+
+            if (mapPreviewTextureNeedsDispose)
+                mapPreviewTexture?.Dispose();
+
+            base.Kill();
         }
 
         public override void Draw(GameTime gameTime)

@@ -446,6 +446,7 @@ namespace DTAClient.DXGUI
                             .AddSingletonXnaControl<CampaignTagSelector>()
                             .AddSingletonXnaControl<GameLoadingWindow>()
                             .AddSingletonXnaControl<StatisticsWindow>()
+                            .AddSingletonXnaControl<AchievementsWindow>()
                             .AddSingletonXnaControl<UpdateQueryWindow>()
                             .AddSingletonXnaControl<ManualUpdateQueryWindow>()
                             .AddSingletonXnaControl<UpdateWindow>()

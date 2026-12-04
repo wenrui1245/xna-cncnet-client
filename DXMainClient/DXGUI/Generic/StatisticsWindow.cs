@@ -16,10 +16,11 @@ namespace DTAClient.DXGUI.Generic
 {
     public class StatisticsWindow : XNAWindow
     {
-        public StatisticsWindow(WindowManager windowManager, MapLoader mapLoader)
+        public StatisticsWindow(WindowManager windowManager, MapLoader mapLoader, AchievementsWindow achievementsWindow)
             : base(windowManager)
         {
             this.mapLoader = mapLoader;
+            this.achievementsWindow = achievementsWindow;
         }
 
         private XNAPanel panelGameStatistics;
@@ -73,6 +74,7 @@ namespace DTAClient.DXGUI.Generic
 
         private StatisticsManager sm;
         private MapLoader mapLoader;
+        private readonly AchievementsWindow achievementsWindow;
         private List<int> listedGameIndexes = new List<int>();
 
         private (string Name, string UIName)[] sides;
@@ -148,6 +150,18 @@ namespace DTAClient.DXGUI.Generic
             btnClearStatistics.Text = "Clear Statistics".L10N("Client:Main:ClearStatistics");
             btnClearStatistics.LeftClick += BtnClearStatistics_LeftClick;
             btnClearStatistics.Visible = false;
+
+            var btnAchievements = new XNAClientButton(WindowManager);
+            btnAchievements.Name = nameof(btnAchievements);
+            btnAchievements.ClientRectangle = new Rectangle(528, 10, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
+            btnAchievements.Text = "Achievements".L10N("Client:Achievements:Title");
+            btnAchievements.Visible = achievementsWindow.FeatureEnabled;
+            btnAchievements.Enabled = achievementsWindow.FeatureEnabled;
+            btnAchievements.LeftClick += (_, _) =>
+            {
+                Disable();
+                achievementsWindow.Open(() => Enable());
+            };
 
             chkIncludeSpectatedGames = new XNAClientCheckBox(WindowManager);
 
@@ -401,6 +415,7 @@ namespace DTAClient.DXGUI.Generic
             AddChild(cmbGameModeFilter);
             AddChild(btnReturnToMenu);
             AddChild(btnClearStatistics);
+            AddChild(btnAchievements);
 
             base.Initialize();
 
