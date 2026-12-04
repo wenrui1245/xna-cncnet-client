@@ -317,10 +317,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
 
             string token = AccountSession.Token;
+            string hwid = HwidUtil.GetHwid();
 
             new Thread(() =>
             {
-                var result = AccountsApi.SessionInfo(token);
+                var result = AccountsApi.SessionInfo(token, hwid);
                 WindowManager.AddCallback(new Action<ApiResult>(OnSessionInfoReceived), result);
             })
             { IsBackground = true, Name = "WoDSessionInfo" }.Start();
@@ -346,14 +347,20 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 }
 
                 // The remembered session is no longer valid on the server
-                // (expired, revoked, banned) - clear it and show the login UI.
+                // (expired, revoked, banned, or used from another machine) -
+                // clear it and show the login UI.
                 bool banned = result.GetBool("banned");
+                bool hwidMismatch = result.GetBool("hwid_mismatch");
                 AccountSession.ClearSession();
                 tbAccount.Text = UserINISettings.Instance.PlayerName;
-                lblStatus.Text = (banned
+                string message = banned
                     ? "Your account is banned. Please log in with another account."
-                    : "Your saved session has expired. Please log in again.")
-                    .L10N(banned ? "Client:Main:WoDSessionBanned" : "Client:Main:WoDSessionExpired");
+                    : hwidMismatch
+                        ? "This session belongs to another computer. Please log in again."
+                        : "Your saved session has expired. Please log in again.";
+                lblStatus.Text = message.L10N(banned ? "Client:Main:WoDSessionBanned"
+                    : hwidMismatch ? "Client:Main:WoDSessionHwidMismatch"
+                    : "Client:Main:WoDSessionExpired");
                 return;
             }
 

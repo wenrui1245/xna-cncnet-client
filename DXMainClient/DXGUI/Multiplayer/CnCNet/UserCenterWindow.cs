@@ -36,8 +36,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private XNAClientButton btnRename;
 
         private XNALabel lblUnbindSection;
+        private XNALabel lblUnbindPass;
         private XNAPasswordBox tbUnbindPass;
         private XNAClientButton btnSendUnbindCode;
+        private XNALabel lblUnbindCode;
         private XNATextBox tbUnbindCode;
         private XNAClientButton btnUnbindVerify;
         private XNALabel lblUnbindResult;
@@ -128,9 +130,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblUnbindSection.Text = "CHANGE COMPUTER (UNBIND ACCOUNT)".L10N("Client:Main:WoDUnbindSection");
             AddChild(lblUnbindSection);
 
+            // Step 1: enter the account password.
+            lblUnbindPass = new XNALabel(WindowManager);
+            lblUnbindPass.Name = "lblUnbindPass";
+            lblUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, Width - 24, 16);
+            lblUnbindPass.Text = "1. Enter your account password:".L10N("Client:Main:WoDUnbindPassHint");
+            AddChild(lblUnbindPass);
+
             tbUnbindPass = new XNAPasswordBox(WindowManager);
             tbUnbindPass.Name = "tbUnbindPass";
-            tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindSection.Bottom + 4, 220, 19);
+            tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindPass.Bottom + 4, 220, 19);
             tbUnbindPass.MaximumTextLength = 64;
             AddChild(tbUnbindPass);
 
@@ -143,11 +152,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnSendUnbindCode.LeftClick += BtnSendUnbindCode_LeftClick;
             AddChild(btnSendUnbindCode);
 
-            y = btnSendUnbindCode.Bottom + 8;
+            // Step 2: enter the verification code from the e-mail.
+            lblUnbindCode = new XNALabel(WindowManager);
+            lblUnbindCode.Name = "lblUnbindCode";
+            lblUnbindCode.ClientRectangle = new Rectangle(12, btnSendUnbindCode.Bottom + 8, Width - 24, 16);
+            lblUnbindCode.Text = "2. Enter the verification code sent to your e-mail:".L10N("Client:Main:WoDUnbindCodeHint");
+            AddChild(lblUnbindCode);
 
             tbUnbindCode = new XNATextBox(WindowManager);
             tbUnbindCode.Name = "tbUnbindCode";
-            tbUnbindCode.ClientRectangle = new Rectangle(12, y, 180, 19);
+            tbUnbindCode.ClientRectangle = new Rectangle(12, lblUnbindCode.Bottom + 4, 180, 19);
             tbUnbindCode.MaximumTextLength = 6;
             tbUnbindCode.IMEDisabled = true;
             AddChild(tbUnbindCode);
@@ -248,8 +262,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbNewName.Visible = showAccountExtras;
             btnRename.Visible = showAccountExtras;
             lblUnbindSection.Visible = showAccountExtras;
+            lblUnbindPass.Visible = showAccountExtras;
             tbUnbindPass.Visible = showAccountExtras;
             btnSendUnbindCode.Visible = showAccountExtras;
+            lblUnbindCode.Visible = showAccountExtras;
             tbUnbindCode.Visible = showAccountExtras;
             btnUnbindVerify.Visible = showAccountExtras;
             lblUnbindResult.Visible = false;

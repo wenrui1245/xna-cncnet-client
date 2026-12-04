@@ -144,12 +144,15 @@ namespace DTAClient.Online
 
         /// <summary>
         /// Refreshes the session info of a remembered session (nickname, kind,
-        /// admin flag, masked e-mail) after an automatic login.
+        /// admin flag, masked e-mail) after an automatic login. The hardware
+        /// fingerprint is verified server-side on every client startup, so a
+        /// session can only be used on the machine it was issued to.
         /// </summary>
-        public static ApiResult SessionInfo(string token)
+        public static ApiResult SessionInfo(string token, string hwid)
             => Post("/session/info", new Dictionary<string, string>
             {
                 ["token"] = token,
+                ["hwid"] = hwid,
             });
 
         /// <summary>

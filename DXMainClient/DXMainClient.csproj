@@ -48,6 +48,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="OpenMcdf" />
     <PackageReference Include="System.Management" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <PackageReference Include="System.DirectoryServices" />
     <PackageReference Include="System.Private.Uri" />
     <PackageReference Include="System.Text.Json" />

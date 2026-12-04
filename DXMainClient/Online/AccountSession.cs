@@ -60,7 +60,7 @@ namespace DTAClient.Online
         /// </summary>
         public static void LoadFromSettings()
         {
-            Token = UserINISettings.Instance.AccountToken.Value ?? string.Empty;
+            Token = DecryptStoredToken(UserINISettings.Instance.AccountToken.Value ?? string.Empty);
             Nickname = UserINISettings.Instance.AccountNickname.Value ?? string.Empty;
             Kind = ParseKind(UserINISettings.Instance.AccountKind.Value);
             MaskedEmail = UserINISettings.Instance.AccountMaskedEmail.Value ?? string.Empty;
@@ -78,7 +78,7 @@ namespace DTAClient.Online
             IsAdmin = isAdmin;
             MaskedEmail = maskedEmail ?? string.Empty;
 
-            UserINISettings.Instance.AccountToken.Value = Token;
+            UserINISettings.Instance.AccountToken.Value = EncryptStoredToken(Token);
             UserINISettings.Instance.AccountNickname.Value = Nickname;
             UserINISettings.Instance.AccountKind.Value = KindToString(kind);
             UserINISettings.Instance.AccountMaskedEmail.Value = MaskedEmail;
@@ -86,6 +86,58 @@ namespace DTAClient.Online
 
             ProgramConstants.IsAdmin = isAdmin && kind == AccountKind.User;
             SessionChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        // ---------------- Token storage encryption (DPAPI) ----------------
+
+        private const string ENCRYPTED_TOKEN_PREFIX = "dpapi:";
+        private static readonly byte[] TOKEN_ENTROPY = System.Text.Encoding.UTF8.GetBytes("WarOfDawn.AccountSession.Token.v1");
+
+        /// <summary>
+        /// Encrypts the session token for local storage with DPAPI (current
+        /// Windows user + machine), so a copied settings file can't be used to
+        /// resurrect the session on another machine. Legacy plaintext values
+        /// are returned unchanged and migrate to encrypted form on next save.
+        /// </summary>
+        private static string EncryptStoredToken(string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return string.Empty;
+
+            try
+            {
+                byte[] encrypted = System.Security.Cryptography.ProtectedData.Protect(
+                    System.Text.Encoding.UTF8.GetBytes(token), TOKEN_ENTROPY,
+                    System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                return ENCRYPTED_TOKEN_PREFIX + Convert.ToBase64String(encrypted);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("AccountSession: failed to encrypt the session token: " + ex.Message);
+                return string.Empty;
+            }
+        }
+
+        private static string DecryptStoredToken(string stored)
+        {
+            if (string.IsNullOrEmpty(stored))
+                return string.Empty;
+
+            if (!stored.StartsWith(ENCRYPTED_TOKEN_PREFIX, StringComparison.Ordinal))
+                return stored; // legacy plaintext value
+
+            try
+            {
+                byte[] decrypted = System.Security.Cryptography.ProtectedData.Unprotect(
+                    Convert.FromBase64String(stored.Substring(ENCRYPTED_TOKEN_PREFIX.Length)),
+                    TOKEN_ENTROPY, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                return System.Text.Encoding.UTF8.GetString(decrypted);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("AccountSession: failed to decrypt the stored session token: " + ex.Message);
+                return string.Empty;
+            }
         }
 
         /// <summary>Updates the nickname of the current session (after a rename).</summary>

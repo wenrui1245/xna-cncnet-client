@@ -72,7 +72,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public override void Initialize()
         {
             Name = "AccountRegisterWindow";
-            ClientRectangle = new Rectangle(0, 0, 380, 480);
+            // Height fits step 2 (verification-code entry): the confirm button
+            // sits above the Back button without overlapping it.
+            ClientRectangle = new Rectangle(0, 0, 380, 520);
             BackgroundTexture = AssetLoader.LoadTextureUncached("logindialogbg.png");
 
             lblTitle = new XNALabel(WindowManager);
