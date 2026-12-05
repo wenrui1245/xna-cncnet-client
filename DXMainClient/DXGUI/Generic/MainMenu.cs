@@ -125,6 +125,7 @@ namespace DTAClient.DXGUI.Generic
         private readonly DirectDrawWrapperManager directDrawWrapperManager;
 
         private XNAMessageBox firstRunMessageBox;
+        private bool firstRunPromptShown;
 
         private bool _updateInProgress;
         private bool UpdateInProgress
@@ -522,15 +523,27 @@ namespace DTAClient.DXGUI.Generic
                     ClientConfiguration.Instance.LocalGame));
                 firstRunMessageBox.YesClickedAction = FirstRunMessageBox_YesClicked;
                 firstRunMessageBox.NoClickedAction = FirstRunMessageBox_NoClicked;
+                firstRunPromptShown = true;
 
-                // War of Dawn: on first launch, show the account login window
-                // (registration / regular login / guest) right away, above the
-                // main menu - no need to enter the CnCNet lobby first.
-                if (!DTAClient.Online.AccountSession.HasSession)
-                    cncnetLobby.ShowLoginWindow();
+                // War of Dawn: on the first launch the settings dialog comes
+                // first; the account login window is shown after it has been
+                // answered (see FirstRunMessageBox_* handlers). On every other
+                // launch the login window is enforced in PostInit.
             }
 
             optionsWindow.PostInit();
+        }
+
+        /// <summary>
+        /// War of Dawn: shows the account login window (registration / regular
+        /// login / guest) on top of the main menu if no session is active.
+        /// Called on EVERY client launch so single-player cannot be played
+        /// without logging in or starting a guest session.
+        /// </summary>
+        private void ShowLoginWindowIfNoSession()
+        {
+            if (!DTAClient.Online.AccountSession.HasSession)
+                cncnetLobby.ShowLoginWindow();
         }
 
         private void CheckAndApplyTranslationGameFiles(bool skipVersionCheck = false)
@@ -558,11 +571,28 @@ namespace DTAClient.DXGUI.Generic
 
         private void FirstRunMessageBox_NoClicked(XNAMessageBox messageBox)
         {
+            // War of Dawn: after the first-run dialog is answered, enforce
+            // the account login before the user can do anything else.
+            ShowLoginWindowIfNoSession();
+
             if (customComponentDialogQueued)
                 Updater_OnCustomComponentsOutdated();
         }
 
-        private void FirstRunMessageBox_YesClicked(XNAMessageBox messageBox) => optionsWindow.Open();
+        private void FirstRunMessageBox_YesClicked(XNAMessageBox messageBox)
+        {
+            optionsWindow.Open();
+
+            // Show the account login window once the user has finished
+            // configuring the settings and closed the options window.
+            optionsWindow.EnabledChanged += OptionsWindow_FirstRunClosed;
+        }
+
+        private void OptionsWindow_FirstRunClosed(object sender, EventArgs e)
+        {
+            optionsWindow.EnabledChanged -= OptionsWindow_FirstRunClosed;
+            ShowLoginWindowIfNoSession();
+        }
 
         private void SharedUILogic_GameProcessStarted() => MusicOff();
 
@@ -774,6 +804,12 @@ namespace DTAClient.DXGUI.Generic
             CheckForbiddenFiles();
             CheckIfFirstRun();
             CheckAndApplyTranslationGameFiles();
+
+            // War of Dawn: enforce the account login window on EVERY launch.
+            // On the first launch the login window is shown after the first-run
+            // settings dialog has been answered, so it is skipped here.
+            if (!firstRunPromptShown)
+                ShowLoginWindowIfNoSession();
 
             Logger.Log("Main menu initialization complete.");
 
