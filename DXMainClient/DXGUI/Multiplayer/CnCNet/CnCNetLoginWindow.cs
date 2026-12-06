@@ -245,7 +245,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             bool isAdmin = result.GetBool("is_admin");
             string maskedEmail = result.GetString("email_masked");
 
-            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember, maskedEmail);
+            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember, maskedEmail, result.GetInt("account_id"));
         }
 
         private void BtnGuest_LeftClick(object sender, EventArgs e)
@@ -283,7 +283,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             CompleteLogin(token, nickname, AccountKind.Guest, false, false, null);
         }
 
-        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember, string maskedEmail)
+        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember, string maskedEmail, int accountId = 0)
         {
             if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(nickname))
             {
@@ -291,7 +291,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
-            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail, remember);
+            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail, remember, accountId);
 
             ProgramConstants.PLAYERNAME = nickname;
             UserINISettings.Instance.PlayerName.Value = nickname;
@@ -391,7 +391,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             if (kind == "guest")
                 AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.Guest, false, maskedEmail, false);
             else
-                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail, AccountSession.IsRemembered);
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail, AccountSession.IsRemembered, result.GetInt("account_id"));
 
             ProgramConstants.PLAYERNAME = AccountSession.Nickname;
             UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;

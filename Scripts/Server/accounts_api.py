@@ -273,7 +273,7 @@ def api_register_confirm(conn, body, ip):
     conn.execute("INSERT INTO hwid_used VALUES(?,?,?)", (device, name, now()))
     conn.execute("DELETE FROM pending_regs WHERE username=?", (name,))
     token = issue_token(conn, name, "user", ip, device, USER_TOKEN_TTL)
-    return 200, {"ok": True, "token": token, "nickname": name, "email_masked": mask_email(row["email"])}
+    return 200, {"ok": True, "token": token, "nickname": name, "account_id": account(conn, name)["id"], "email_masked": mask_email(row["email"])}
 
 
 def api_login(conn, body, ip):
@@ -294,7 +294,7 @@ def api_login(conn, body, ip):
         conn.execute("UPDATE accounts SET pass_hash=? WHERE id=?", (make_hash(password), row["id"]))
     conn.execute("UPDATE accounts SET failed=0,locked_until=0 WHERE id=?", (row["id"],))
     token = issue_token(conn, row["username"], "user", ip, device, USER_TOKEN_TTL)
-    return 200, {"ok": True, "token": token, "nickname": row["username"], "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
+    return 200, {"ok": True, "token": token, "nickname": row["username"], "account_id": row["id"], "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
 
 
 def recovery_init(conn, body, ip, purpose):
@@ -436,7 +436,23 @@ def api_session_info(conn, body, ip):
         return status, payload
     row = account(conn, sess["account"])
     conn.execute("UPDATE tokens SET ip=?,last_seen=? WHERE token=?", (ip, now(), sess["token"]))
-    return 200, {"ok": True, "nickname": row["username"], "kind": "user", "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
+    return 200, {"ok": True, "nickname": row["username"], "account_id": row["id"], "kind": "user", "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
+
+
+def api_achievements_sync(conn, body, ip):
+    # Personal, client-reported achievements. Never accept a target account from the caller.
+    sess = session(conn, body, "user")
+    owner = account(conn, sess["account"])
+    submitted = text(body, "unlocked", 1024)
+    ids = set(submitted.split(",")) if submitted else set()
+    if not ids.issubset({"FirstSkirmishWin"}):
+        raise ApiError(400, "包含不支持的成就")
+    for achievement_id in ids:
+        conn.execute("INSERT OR IGNORE INTO account_achievements(account_id,achievement_id,unlocked_at) VALUES(?,?,?)",
+                     (owner["id"], achievement_id, now()))
+    rows = conn.execute("SELECT achievement_id,unlocked_at FROM account_achievements WHERE account_id=? ORDER BY achievement_id",
+                        (owner["id"],)).fetchall()
+    return 200, {"ok": True, "account_id": owner["id"], "unlocked": [row["achievement_id"] for row in rows]}
 
 
 def api_logout(conn, body, ip):
@@ -479,6 +495,7 @@ def irc_verify(conn, body):
 
 
 ROUTES = {
+    "/achievements/sync": api_achievements_sync,
     "/captcha/new": api_captcha_new, "/register/init": api_register_init,
     "/register/confirm": api_register_confirm, "/login": api_login,
     "/session/info": api_session_info, "/session/list": api_sessions,

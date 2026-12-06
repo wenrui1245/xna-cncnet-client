@@ -1,6 +1,8 @@
 using ClientCore;
 using ClientCore.Extensions;
+
 using Rampastring.Tools;
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,6 +31,9 @@ namespace DTAClient.Online
 
         /// <summary>Session token issued by the accounts API. Empty when logged out.</summary>
         public static string Token { get; private set; } = string.Empty;
+
+        /// <summary>Immutable server account ID, populated only after authentication.</summary>
+        public static int AccountId { get; private set; }
 
         /// <summary>Nickname associated with the current session.</summary>
         public static string Nickname { get; private set; } = string.Empty;
@@ -73,8 +78,9 @@ namespace DTAClient.Online
         /// <summary>
         /// Stores a session and persists it into UserINISettings.
         /// </summary>
-        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null, bool remember = true)
+        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null, bool remember = true, int accountId = 0)
         {
+            AccountId = kind == AccountKind.User ? accountId : 0;
             Token = token ?? string.Empty;
             Nickname = nickname ?? string.Empty;
             Kind = kind;

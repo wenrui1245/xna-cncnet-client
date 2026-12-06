@@ -14,6 +14,8 @@ using ClientCore.I18N;
 
 using ClientGUI;
 
+using DTAClient.Online;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -26,7 +28,10 @@ namespace DTAClient.DXGUI.Generic
 {
     public sealed class AchievementsWindow : XNAWindow
     {
-        private readonly AchievementManager manager;
+        private AchievementManager manager;
+        private readonly AchievementCatalog catalog;
+        private AchievementManager? gameManager;
+        private string cloudMessage = string.Empty;
         private readonly AchievementNotification notification;
         private readonly XNAListBox list;
         private readonly XNALabel summary;
@@ -47,7 +52,8 @@ namespace DTAClient.DXGUI.Generic
 
         public AchievementsWindow(WindowManager windowManager) : base(windowManager)
         {
-            manager = LoadManager();
+            catalog = LoadCatalog();
+            manager = AccountAchievements.CreateManager(catalog);
             notification = new AchievementNotification(windowManager, () => Open());
             list = new XNAListBox(windowManager);
             summary = new XNALabel(windowManager);
@@ -64,22 +70,17 @@ namespace DTAClient.DXGUI.Generic
 
         public bool FeatureEnabled => manager.Enabled;
 
-        private static AchievementManager LoadManager()
+        private static AchievementCatalog LoadCatalog()
         {
             try
             {
-                string path = SafePath.CombineFilePath(ProgramConstants.GetResourcePath(), "Achievements.ini");
-
-                if (!File.Exists(path))
-                    path = SafePath.CombineFilePath(ProgramConstants.GetBaseResourcePath(), "Achievements.ini");
-
-                return new AchievementManager(ProgramConstants.GamePath, AchievementCatalog.Load(path));
+                return AccountAchievements.LoadCatalog();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
                 Logger.Log("Achievements: could not load Achievements.ini (" + ex.GetType().Name + ").");
 
-                return new AchievementManager(ProgramConstants.GamePath, AchievementCatalog.Disabled);
+                return AchievementCatalog.Disabled;
             }
         }
 
@@ -153,6 +154,20 @@ namespace DTAClient.DXGUI.Generic
             WindowManager.AddAndInitializeControl(notification);
             GameProcessLogic.GameProcessStarting += GameStarting;
             GameProcessLogic.GameProcessExited += GameExited;
+            AccountSession.SessionChanged += AccountChanged;
+        }
+
+        private void AccountChanged(object? sender, EventArgs e)
+        {
+            if (!catalog.CloudSync)
+                return;
+
+            manager = AccountAchievements.CreateManager(catalog);
+            cloudMessage = string.Empty;
+            refreshing = false;
+            notification.Disable();
+            Populate();
+            RefreshRecords();
         }
 
         public void Open(Action? onReturn = null)
@@ -187,19 +202,37 @@ namespace DTAClient.DXGUI.Generic
 
             refreshing = true;
             refresh.Enabled = false;
+            AchievementManager current = manager;
+            int accountId = AccountSession.AccountId;
+            string token = AccountSession.Token;
             _ = Task.Run(() =>
             {
-                manager.Refresh();
+                current.Refresh();
+                string message = SyncCloud(current, accountId, token);
                 WindowManager.AddCallback(new Action(() =>
                 {
-                    if (Killed)
+                    if (Killed || !ReferenceEquals(current, manager))
                         return;
 
                     refreshing = false;
                     refresh.Enabled = true;
+                    cloudMessage = message;
                     Populate();
                 }), null);
             });
+        }
+
+        private string SyncCloud(AchievementManager current, int accountId, string token)
+        {
+            if (!catalog.CloudSync)
+                return string.Empty;
+
+            if (accountId <= 0 || string.IsNullOrEmpty(token))
+                return "Log in to a registered account to save achievements to the cloud.".L10N("Client:Achievements:CloudLogin");
+
+            return AccountAchievements.Sync(current, accountId, token)
+                ? "Achievements synced to your account. They will follow you to another computer.".L10N("Client:Achievements:CloudSynced")
+                : "Cloud sync is unavailable. Local progress is saved; reopen this page or log in again to retry.".L10N("Client:Achievements:CloudPending");
         }
 
         private void GameStarting()
@@ -207,7 +240,10 @@ namespace DTAClient.DXGUI.Generic
             if (FeatureEnabled)
             {
                 lock (gameSync)
+                {
+                    gameManager = manager;
                     gameSession = manager.BeginGame();
+                }
             }
 
             notification.Disable();
@@ -219,19 +255,28 @@ namespace DTAClient.DXGUI.Generic
                 return;
 
             AchievementGameSession? session;
+            AchievementManager? current;
 
             lock (gameSync)
             {
                 session = gameSession;
                 gameSession = null;
+                current = gameManager;
+                gameManager = null;
             }
+
+            if (current == null || !ReferenceEquals(current, manager))
+                return;
+
+            int accountId = AccountSession.AccountId;
+            string token = AccountSession.Token;
 
             _ = Task.Run(() =>
             {
-                IReadOnlyList<AchievementState> unlocked = manager.EndGame(session);
+                IReadOnlyList<AchievementState> unlocked = current.EndGame(session);
                 WindowManager.AddCallback(new Action(() =>
                 {
-                    if (Killed)
+                    if (Killed || !ReferenceEquals(current, manager))
                         return;
 
                     if (Visible)
@@ -239,6 +284,17 @@ namespace DTAClient.DXGUI.Generic
 
                     if (unlocked.Count > 0)
                         notification.Show(GetName(unlocked[0].Definition), unlocked.Count);
+                }), null);
+
+                string message = SyncCloud(current, accountId, token);
+                WindowManager.AddCallback(new Action(() =>
+                {
+                    if (Killed || !ReferenceEquals(current, manager))
+                        return;
+
+                    cloudMessage = message;
+                    if (Visible)
+                        Populate();
                 }), null);
             });
         }
@@ -274,6 +330,8 @@ namespace DTAClient.DXGUI.Generic
                 AchievementReadStatus.Invalid => "Achievement records could not be read. Previously loaded progress is still shown.".L10N("Client:Achievements:InvalidRecords"),
                 _ => "Progress is saved on this computer.".L10N("Client:Achievements:LocalProgress")
             };
+            if (catalog.CloudSync && !string.IsNullOrEmpty(cloudMessage))
+                footer.Text = cloudMessage;
             ShowSelectedAchievement();
         }
 
@@ -285,7 +343,7 @@ namespace DTAClient.DXGUI.Generic
             AchievementState state = displayedStates[list.SelectedIndex];
             AchievementDefinition definition = state.Definition;
             achievementName.Text = GetName(definition);
-            description.Text = Translation.Instance.LookUp($"INI:Achievements:{definition.Id}:Description", definition.Description);
+            description.Text = Translation.Instance.LookUp($"INI:Achievements:{definition.Id}:Description", definition.Description).Replace("@", "\n");
             status.Text = state.Unlocked ? "Unlocked".L10N("Client:Achievements:Unlocked") : "Locked".L10N("Client:Achievements:Locked");
             status.RemapColor = state.Unlocked ? UISettings.ActiveSettings.AltColor : UISettings.ActiveSettings.TextColor;
             string imageName = string.IsNullOrEmpty(definition.Icon)
@@ -328,6 +386,7 @@ namespace DTAClient.DXGUI.Generic
         {
             GameProcessLogic.GameProcessStarting -= GameStarting;
             GameProcessLogic.GameProcessExited -= GameExited;
+            AccountSession.SessionChanged -= AccountChanged;
             notification.Kill();
             WindowManager.RemoveControl(notification);
             base.Kill();

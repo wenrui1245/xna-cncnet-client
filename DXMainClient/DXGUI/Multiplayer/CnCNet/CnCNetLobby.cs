@@ -848,7 +848,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             registerWindow.Disable();
 
-            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin, e.MaskedEmail);
+            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin, e.MaskedEmail, accountId: e.AccountId);
             ProgramConstants.PLAYERNAME = e.Nickname;
             UserINISettings.Instance.PlayerName.Value = e.Nickname;
 

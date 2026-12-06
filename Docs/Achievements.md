@@ -1,5 +1,9 @@
 # Local Kaleidoscope achievements
 
+The War of Dawn account-scoped cloud integration is documented separately in
+[WoD-Achievements.md](WoD-Achievements.md). The local-only behavior below remains
+the default when `CloudSync` is absent or disabled.
+
 The client reads Kaleidoscope's schema 1 achievement files. The engine owns all
 achievement decisions, counters, best records and deduplication receipts. The
 client displays those values without changing the engine's files.

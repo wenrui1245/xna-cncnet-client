@@ -44,7 +44,7 @@ try {
     foreach ($pattern in @('client*.exe', 'client*.exe.config')) {
         foreach ($file in Get-ChildItem -LiteralPath (Join-Path $modRoot 'Resources') -Filter $pattern -File) { $files.Add($file) }
     }
-    foreach ($name in @('ClientDefinitions.ini', 'NetworkDefinitions.ini', 'UpdaterConfig.ini')) {
+    foreach ($name in @('ClientDefinitions.ini', 'NetworkDefinitions.ini', 'UpdaterConfig.ini', 'Achievements.ini', 'AchievementsRules.ini', 'AchievementsWindow.ini')) {
         $files.Add((Get-Item -LiteralPath (Join-Path $modRoot ('Resources\' + $name))))
     }
     $versionLine = Get-Content -LiteralPath (Join-Path $modRoot 'version') | Where-Object { $_ -match '^Version=' } | Select-Object -First 1

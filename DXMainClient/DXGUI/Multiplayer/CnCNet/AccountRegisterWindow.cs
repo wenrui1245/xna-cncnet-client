@@ -1,11 +1,16 @@
 using ClientCore;
 using ClientCore.Extensions;
+
 using ClientGUI;
+
 using DTAClient.Online;
+
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
+
 using System;
 using System.IO;
 using System.Threading;
@@ -494,25 +499,27 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string nickname = result.GetString("nickname");
             string maskedEmail = result.GetString("email_masked");
             SetStatus(string.Empty, false);
-            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false, maskedEmail));
+            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false, maskedEmail, result.GetInt("account_id")));
         }
     }
 
     /// <summary>Event arguments for a successfully created account.</summary>
     class AccountCreatedEventArgs : EventArgs
     {
-        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin, string maskedEmail)
+        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin, string maskedEmail, int accountId)
         {
             Token = token;
             Nickname = nickname;
             IsAdmin = isAdmin;
             MaskedEmail = maskedEmail;
+            AccountId = accountId;
         }
 
         public string Token { get; }
         public string Nickname { get; }
         public bool IsAdmin { get; }
         public string MaskedEmail { get; }
+        public int AccountId { get; }
     }
 
     /// <summary>

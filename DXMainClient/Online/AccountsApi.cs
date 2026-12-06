@@ -112,6 +112,13 @@ namespace DTAClient.Online
 
         private const int TimeoutMs = 20000;
 
+        public static ApiResult SyncAchievements(string token, IEnumerable<string> unlocked)
+            => Post("/achievements/sync", new Dictionary<string, string>
+            {
+                ["token"] = token,
+                ["unlocked"] = string.Join(",", unlocked),
+            });
+
         public static ApiResult Login(string account, string password, string hwid)
             => Post("/login", new Dictionary<string, string>
             {
@@ -217,13 +224,17 @@ namespace DTAClient.Online
         public static ApiResult ResetPasswordConfirm(string account, string code, string newPassword)
             => Post("/password/reset/confirm", new Dictionary<string, string>
             {
-                ["account"] = account, ["code"] = code, ["newPassword"] = newPassword,
+                ["account"] = account,
+                ["code"] = code,
+                ["newPassword"] = newPassword,
             });
 
         public static ApiResult ChangePassword(string token, string password, string newPassword)
             => Post("/password/change", new Dictionary<string, string>
             {
-                ["token"] = token, ["password"] = password, ["newPassword"] = newPassword,
+                ["token"] = token,
+                ["password"] = password,
+                ["newPassword"] = newPassword,
             });
 
         public static ApiResult Logout(string token)

@@ -365,6 +365,13 @@ namespace DTAClient.DXGUI.Generic
 
             discordHandler.UpdatePresence(sg.GUIName, true);
 
+            if (mission == null)
+            {
+                var achievementMap = new IniFile(spawnMapIniFile.FullName);
+                DTAClient.Online.AccountAchievements.ConfigureSkirmishMap(achievementMap);
+                achievementMap.WriteIniFile();
+            }
+
             Disable();
             GameProcessLogic.GameProcessExited += GameProcessExited_Callback;
 

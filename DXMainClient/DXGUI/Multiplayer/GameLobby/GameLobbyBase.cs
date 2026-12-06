@@ -2055,7 +2055,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             }
 
             if (GameMode.UseDifficultyDropDown == true && ddDifficulty != null && ddDifficulty.SelectedIndex >= 0)
-            { 
+            {
                 var filePath = string.Empty;
 
                 try
@@ -2082,6 +2082,10 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             CopySupplementalMapFiles(mapIni);
 
             ManipulateStartingLocations(mapIni, houseInfos);
+
+            // Per-account paths must never enter maps shared by multiplayer peers.
+            if (!isMultiplayer)
+                DTAClient.Online.AccountAchievements.ConfigureSkirmishMap(mapIni);
 
             mapIni.WriteIniFile(spawnMapIniFile.FullName);
         }

@@ -63,7 +63,7 @@ namespace ClientCore.Achievements
     public sealed class AchievementCatalog
     {
         private AchievementCatalog(bool enabled, string directory, string modId, string profile,
-            string file, IReadOnlyList<AchievementDefinition> definitions)
+            string file, IReadOnlyList<AchievementDefinition> definitions, bool cloudSync = false)
         {
             Enabled = enabled;
             Directory = directory;
@@ -71,6 +71,7 @@ namespace ClientCore.Achievements
             Profile = profile;
             File = file;
             Definitions = definitions;
+            CloudSync = cloudSync;
         }
 
         public bool Enabled { get; }
@@ -79,6 +80,14 @@ namespace ClientCore.Achievements
         public string Profile { get; }
         public string File { get; }
         public IReadOnlyList<AchievementDefinition> Definitions { get; }
+        public bool CloudSync { get; }
+
+        public AchievementCatalog WithProfile(string profile)
+        {
+            NormalizeRelativePath(Directory + "/" + ModId + "/" + profile, false);
+
+            return new AchievementCatalog(Enabled, Directory, ModId, profile, File, Definitions, CloudSync);
+        }
 
         public static AchievementCatalog Disabled { get; } = new AchievementCatalog(false,
             "Achievements", "Default", "Default", "records.ini", Array.Empty<AchievementDefinition>());
@@ -116,7 +125,8 @@ namespace ClientCore.Achievements
             }
 
             var catalog = new AchievementCatalog(ini.GetBooleanValue("Settings", "Enabled", false),
-                directory, modId, profile, file, definitions.AsReadOnly());
+                directory, modId, profile, file, definitions.AsReadOnly(),
+                ini.GetBooleanValue("Settings", "CloudSync", false));
 
             // Validate every configured path, including files which have not been created yet.
             NormalizeRelativePath(directory + "/" + modId + "/" + profile, false);

@@ -54,6 +54,19 @@ namespace ClientCore.Achievements
         private readonly AchievementCatalog catalog;
         private AchievementSnapshot snapshot;
         private readonly HashSet<string> announced = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> cloudUnlocked = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Merges cloud unlocks for this manager's account without writing engine files.</summary>
+        public void MergeCloudUnlocks(IEnumerable<string> ids)
+        {
+            lock (sync)
+            {
+                cloudUnlocked.UnionWith(ids.Where(id => catalog.Definitions.Any(definition => definition.Id == id)));
+                snapshot = new AchievementSnapshot(snapshot.Status, snapshot.States.Select(state =>
+                    new AchievementState(state.Definition, state.Unlocked || cloudUnlocked.Contains(state.Definition.Id),
+                        state.Progress, state.Record)).ToArray());
+            }
+        }
 
         public AchievementManager(string gamePath, AchievementCatalog catalog)
         {
@@ -115,7 +128,8 @@ namespace ClientCore.Achievements
                         return KeepPrevious(AchievementReadStatus.Invalid);
 
                     bool hasRecord = document.Contains(definition.RecordSection, definition.RecordKey);
-                    states.Add(new AchievementState(definition, unlocked == 1, progress, hasRecord ? record : null));
+                    states.Add(new AchievementState(definition, unlocked == 1 || cloudUnlocked.Contains(definition.Id),
+                        progress, hasRecord ? record : null));
                 }
 
                 AchievementReadStatus status = files.Values.Any(file => file.Status == AchievementReadStatus.Success)

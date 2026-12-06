@@ -318,9 +318,21 @@ namespace DTAClient.DXGUI.Generic
                 (WindowManager.RenderResolutionY - Height) / 2,
                 Width, Height);
 
+            if (achievementsWindow.FeatureEnabled)
+            {
+                var achievementsButton = new XNAClientButton(WindowManager)
+                {
+                    Name = "btnAchievements",
+                    ClientRectangle = new Rectangle(380, Height - 78, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT),
+                    Text = "Achievements".L10N("Client:Achievements:Title")
+                };
+                achievementsButton.LeftClick += (_, _) => achievementsWindow.Open();
+                AddChild(achievementsButton);
+            }
+
             footerControls = Children.Where(control => control == lblUpdateStatus ||
                 control.Name == "lblPoweredBy" || control.Name == "btnCnCNetLogo" ||
-                control.Name == "btnAres" || control.Name == "btnPhobos").ToArray();
+                control.Name == "btnAres" || control.Name == "btnPhobos" || control.Name == "btnAchievements").ToArray();
             KeepFooterOnScreen();
 
             CnCNetPlayerCountTask.CnCNetGameCountUpdated += CnCNetInfoController_CnCNetGameCountUpdated;

@@ -672,7 +672,7 @@ public class ReplaysPanel : XNAPanel
         foreach (string sectionName in spawnIni.GetSections().Where(s => s.Trim().Equals("Settings", StringComparison.OrdinalIgnoreCase)))
         {
             spawnIni.GetSection(sectionName)?.Keys.RemoveAll(kvp =>
-                BlockedReplaySettingsKeys.Contains(kvp.Key,StringComparer.OrdinalIgnoreCase));
+                BlockedReplaySettingsKeys.Contains(kvp.Key, StringComparer.OrdinalIgnoreCase));
         }
     }
 
@@ -772,6 +772,8 @@ public class ReplaysPanel : XNAPanel
             File.WriteAllBytes(spawnMapIniFile.FullName, spawnMapContent);
 
         Logger.Log("Extracted spawn files from replay successfully");
+
+        DTAClient.Online.AccountAchievements.IsolateReplay(spawnMapIniFile.FullName);
 
         discordHandler.UpdatePresence(replay.GUIName, true);
 

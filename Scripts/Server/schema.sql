@@ -28,3 +28,8 @@ CREATE TABLE IF NOT EXISTS mail_events (email TEXT NOT NULL, purpose TEXT NOT NU
 CREATE INDEX IF NOT EXISTS mail_events_time ON mail_events(created_at);
 CREATE TABLE IF NOT EXISTS disconnect_queue (account TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS security_migrations (version INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS account_achievements (
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    achievement_id TEXT NOT NULL, unlocked_at INTEGER NOT NULL,
+    PRIMARY KEY(account_id, achievement_id)
+);
