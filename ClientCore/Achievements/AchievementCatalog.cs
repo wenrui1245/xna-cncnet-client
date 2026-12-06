@@ -19,6 +19,7 @@ namespace ClientCore.Achievements
             Name = section.GetStringValue("Name", id);
             Description = section.GetStringValue("Description", string.Empty).Replace("@", "\n");
             Icon = section.GetStringValue("Icon", string.Empty);
+            Hidden = section.GetBooleanValue("Hidden", false);
             File = section.GetStringValue("File", defaultFile);
             Section = section.GetStringValue("Section", "Achievements");
             Key = section.GetStringValue("Key", id);
@@ -48,6 +49,7 @@ namespace ClientCore.Achievements
         public string Name { get; }
         public string Description { get; }
         public string Icon { get; }
+        public bool Hidden { get; }
         public string File { get; }
         public string Section { get; }
         public string Key { get; }

@@ -45,6 +45,8 @@ definition supports:
 - `Name`, `Description`: player-facing text. `@` separates description lines.
 - `Icon`: optional texture from the client's asset search paths. Without one, the
   page uses the existing favorite-map active/inactive icons.
+- `Hidden`: defaults to `no`. Hidden entries and their contribution to the panel's
+  total remain absent until unlocked.
 - `File`: optional record file, relative to the configured engine profile. Defaults
   to `[Settings] File`. Custom engine record files are supported.
 - `Section`, `Key`: the engine's unlock flag. A value of exactly `1` means unlocked.
@@ -57,6 +59,12 @@ definition supports:
 Names and descriptions can be translated with keys
 `INI:Achievements:<ID>:Name` and `INI:Achievements:<ID>:Description`.
 Window controls can be themed through `AchievementsWindow.ini`.
+
+The optional engine `UnlockedAt` section uses `Section.Key` to store Unix seconds
+for the first unlock. The details panel displays the completion date in China
+Standard Time. Missing historical timestamps remain unknown; they are not replaced
+with the date the page was opened. Cloud integration can also supply dates and
+account-wide cumulative progress without writing the engine archive.
 
 All paths follow the engine's restricted, case-normalized local profile layout.
 Section and key names retain case. Values are signed 64-bit integers. The reader

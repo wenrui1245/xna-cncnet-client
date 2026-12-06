@@ -42,6 +42,14 @@ namespace ClientCore.Achievements
         public bool Contains(string section, string key) =>
             sections.TryGetValue(section, out var fields) && fields.ContainsKey(key);
 
+        public IEnumerable<KeyValuePair<string, IReadOnlyDictionary<string, string>>> GetSections(string prefix)
+        {
+            foreach (var section in sections)
+                if (section.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    yield return new KeyValuePair<string, IReadOnlyDictionary<string, string>>(section.Key,
+                        new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(section.Value));
+        }
+
         /// <summary>Missing counters are zero; malformed counters are rejected.</summary>
         public bool TryGetInt64(string section, string key, out long value)
         {

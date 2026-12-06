@@ -112,12 +112,14 @@ namespace DTAClient.Online
 
         private const int TimeoutMs = 20000;
 
-        public static ApiResult SyncAchievements(string token, IEnumerable<string> unlocked)
-            => Post("/achievements/sync", new Dictionary<string, string>
+        public static ApiResult SyncAchievementMatches(string token, IReadOnlyList<Dictionary<string, string>> matches)
+            => Request("POST", "/achievements/sync", JsonSerializer.Serialize(new Dictionary<string, object>
             {
                 ["token"] = token,
-                ["unlocked"] = string.Join(",", unlocked),
-            });
+                ["hwid"] = HwidUtil.GetHwid(),
+                ["protocol"] = 2,
+                ["matches"] = matches,
+            }));
 
         public static ApiResult Login(string account, string password, string hwid)
             => Post("/login", new Dictionary<string, string>

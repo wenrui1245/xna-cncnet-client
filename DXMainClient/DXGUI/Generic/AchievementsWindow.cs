@@ -42,6 +42,7 @@ namespace DTAClient.DXGUI.Generic
         private readonly XNAProgressBar progressBar;
         private readonly XNALabel progress;
         private readonly XNALabel bestRecord;
+        private readonly XNALabel completedAt;
         private readonly XNATextBlock footer;
         private readonly XNAClientButton refresh;
         private IReadOnlyList<AchievementState> displayedStates = Array.Empty<AchievementState>();
@@ -64,6 +65,7 @@ namespace DTAClient.DXGUI.Generic
             progressBar = new XNAProgressBar(windowManager);
             progress = new XNALabel(windowManager);
             bestRecord = new XNALabel(windowManager);
+            completedAt = new XNALabel(windowManager);
             footer = new XNATextBlock(windowManager);
             refresh = new XNAClientButton(windowManager);
         }
@@ -105,6 +107,7 @@ namespace DTAClient.DXGUI.Generic
             progressBar.Name = nameof(progressBar);
             progress.Name = nameof(progress);
             bestRecord.Name = nameof(bestRecord);
+            completedAt.Name = nameof(completedAt);
             footer.Name = nameof(footer);
             refresh.Name = nameof(refresh);
             summary.ClientRectangle = new Rectangle(16, 44, 0, 0);
@@ -128,7 +131,8 @@ namespace DTAClient.DXGUI.Generic
             progressBar.ClientRectangle = new Rectangle(16, 216, 360, 12);
             progressBar.Maximum = 1000;
             progress.ClientRectangle = new Rectangle(16, 240, 0, 0);
-            bestRecord.ClientRectangle = new Rectangle(16, 268, 0, 0);
+            bestRecord.ClientRectangle = new Rectangle(16, 260, 0, 0);
+            completedAt.ClientRectangle = new Rectangle(16, 280, 0, 0);
             footer.ClientRectangle = new Rectangle(16, 392, 668, 36);
             footer.DrawBorders = false;
             refresh.ClientRectangle = new Rectangle(16, 441, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
@@ -143,7 +147,7 @@ namespace DTAClient.DXGUI.Generic
             };
             close.LeftClick += (_, _) => Close();
 
-            foreach (XNAControl control in new XNAControl[] { icon, achievementName, description, status, progressBar, progress, bestRecord })
+            foreach (XNAControl control in new XNAControl[] { icon, achievementName, description, status, progressBar, progress, bestRecord, completedAt })
                 details.AddChild(control);
 
             foreach (XNAControl control in new XNAControl[] { title, summary, list, details, footer, refresh, close })
@@ -237,6 +241,7 @@ namespace DTAClient.DXGUI.Generic
 
         private void GameStarting()
         {
+            AccountAchievements.ConfigureCurrentLaunch();
             if (FeatureEnabled)
             {
                 lock (gameSync)
@@ -286,7 +291,9 @@ namespace DTAClient.DXGUI.Generic
                         notification.Show(GetName(unlocked[0].Definition), unlocked.Count);
                 }), null);
 
+                var beforeCloud = new HashSet<string>(current.Snapshot.States.Where(state => state.Unlocked).Select(state => state.Definition.Id));
                 string message = SyncCloud(current, accountId, token);
+                var cloudUnlocks = current.Snapshot.States.Where(state => state.Unlocked && !beforeCloud.Contains(state.Definition.Id)).ToArray();
                 WindowManager.AddCallback(new Action(() =>
                 {
                     if (Killed || !ReferenceEquals(current, manager))
@@ -295,6 +302,9 @@ namespace DTAClient.DXGUI.Generic
                     cloudMessage = message;
                     if (Visible)
                         Populate();
+
+                    if (cloudUnlocks.Length > 0)
+                        notification.Show(GetName(cloudUnlocks[0].Definition), cloudUnlocks.Length);
                 }), null);
             });
         }
@@ -307,7 +317,7 @@ namespace DTAClient.DXGUI.Generic
             string? selectedId = list.SelectedIndex >= 0 && list.SelectedIndex < displayedStates.Count
                 ? displayedStates[list.SelectedIndex].Definition.Id : null;
             AchievementSnapshot snapshot = manager.Snapshot;
-            displayedStates = snapshot.States;
+            displayedStates = snapshot.States.Where(state => !state.Definition.Hidden || state.Unlocked).ToArray();
             list.Clear();
 
             foreach (AchievementState state in displayedStates)
@@ -338,7 +348,17 @@ namespace DTAClient.DXGUI.Generic
         private void ShowSelectedAchievement()
         {
             if (list.SelectedIndex < 0 || list.SelectedIndex >= displayedStates.Count)
+            {
+                achievementName.Text = string.Empty;
+                description.Text = string.Empty;
+                status.Text = string.Empty;
+                completedAt.Visible = false;
+                progress.Visible = false;
+                progressBar.Visible = false;
+                bestRecord.Visible = false;
+                icon.BackgroundTexture = null;
                 return;
+            }
 
             AchievementState state = displayedStates[list.SelectedIndex];
             AchievementDefinition definition = state.Definition;
@@ -346,6 +366,11 @@ namespace DTAClient.DXGUI.Generic
             description.Text = Translation.Instance.LookUp($"INI:Achievements:{definition.Id}:Description", definition.Description).Replace("@", "\n");
             status.Text = state.Unlocked ? "Unlocked".L10N("Client:Achievements:Unlocked") : "Locked".L10N("Client:Achievements:Locked");
             status.RemapColor = state.Unlocked ? UISettings.ActiveSettings.AltColor : UISettings.ActiveSettings.TextColor;
+            completedAt.Visible = state.Unlocked;
+            completedAt.Text = state.CompletedAt.HasValue
+                ? string.Format(CultureInfo.CurrentCulture, "Completed: {0:yyyy-MM-dd}".L10N("Client:Achievements:CompletedAt"),
+                    DateTimeOffset.FromUnixTimeSeconds(state.CompletedAt.Value).ToOffset(TimeSpan.FromHours(8)))
+                : "Completion date was not recorded.".L10N("Client:Achievements:CompletionDateUnknown");
             string imageName = string.IsNullOrEmpty(definition.Icon)
                 ? (state.Unlocked ? "favActive.png" : "favInactive.png") : definition.Icon;
             icon.BackgroundTexture = AssetLoader.AssetExists(imageName) ? AssetLoader.LoadTexture(imageName) : null;

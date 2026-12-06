@@ -368,7 +368,7 @@ namespace DTAClient.DXGUI.Generic
             if (mission == null)
             {
                 var achievementMap = new IniFile(spawnMapIniFile.FullName);
-                DTAClient.Online.AccountAchievements.ConfigureSkirmishMap(achievementMap);
+                DTAClient.Online.AccountAchievements.ConfigureMap(achievementMap);
                 achievementMap.WriteIniFile();
             }
 

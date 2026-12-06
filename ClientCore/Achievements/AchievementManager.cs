@@ -9,18 +9,20 @@ namespace ClientCore.Achievements
 {
     public sealed class AchievementState
     {
-        internal AchievementState(AchievementDefinition definition, bool unlocked, long progress, long? record)
+        internal AchievementState(AchievementDefinition definition, bool unlocked, long progress, long? record, long? completedAt = null)
         {
             Definition = definition;
             Unlocked = unlocked;
             Progress = progress;
             Record = record;
+            CompletedAt = completedAt;
         }
 
         public AchievementDefinition Definition { get; }
         public bool Unlocked { get; }
         public long Progress { get; }
         public long? Record { get; }
+        public long? CompletedAt { get; }
     }
 
     public sealed class AchievementSnapshot
@@ -55,6 +57,53 @@ namespace ClientCore.Achievements
         private AchievementSnapshot snapshot;
         private readonly HashSet<string> announced = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> cloudUnlocked = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> cloudDates = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> cloudProgress = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        public void MergeCloudState(IReadOnlyDictionary<string, long> dates, IReadOnlyDictionary<string, long> progress)
+        {
+            lock (sync)
+            {
+                foreach (var entry in dates)
+                    cloudDates[entry.Key] = entry.Value;
+
+                foreach (var entry in progress)
+                    cloudProgress[entry.Key] = entry.Value;
+
+                MergeCloudUnlocks(dates.Keys);
+            }
+        }
+
+        public IReadOnlyList<Dictionary<string, string>> ReadMatches()
+        {
+            lock (sync)
+            {
+                string path = catalog.GetRecordPath(gamePath, catalog.File);
+                if (HasReparsePoint(path))
+                    return Array.Empty<Dictionary<string, string>>();
+
+                AchievementReadResult result = AchievementRecordReader.Read(path);
+
+                return result.Document?.GetSections("__Match.")
+                    .Select(section => section.Value.ToDictionary(entry => entry.Key, entry => entry.Value))
+                    .Where(fields => fields.TryGetValue("Timestamp", out string? date) && long.TryParse(date, out long value) && value > 0)
+                    .OrderBy(fields => fields.TryGetValue("Timestamp", out string? date) && long.TryParse(date, out long value) ? value : 0)
+                    .ToArray() ?? Array.Empty<Dictionary<string, string>>();
+            }
+        }
+
+        private AchievementState WithCloud(AchievementState state)
+        {
+            long? date = state.CompletedAt;
+            if (cloudDates.TryGetValue(state.Definition.Id, out long cloudDate) && cloudDate > 0 && cloudDate <= 253402300799)
+                date = date.HasValue ? Math.Min(date.Value, cloudDate) : cloudDate;
+
+            long progress = cloudProgress.TryGetValue(state.Definition.ProgressKey, out long count)
+                ? Math.Max(state.Progress, count) : state.Progress;
+
+            return new AchievementState(state.Definition, state.Unlocked || cloudUnlocked.Contains(state.Definition.Id),
+                progress, state.Record, date);
+        }
 
         /// <summary>Merges cloud unlocks for this manager's account without writing engine files.</summary>
         public void MergeCloudUnlocks(IEnumerable<string> ids)
@@ -62,9 +111,7 @@ namespace ClientCore.Achievements
             lock (sync)
             {
                 cloudUnlocked.UnionWith(ids.Where(id => catalog.Definitions.Any(definition => definition.Id == id)));
-                snapshot = new AchievementSnapshot(snapshot.Status, snapshot.States.Select(state =>
-                    new AchievementState(state.Definition, state.Unlocked || cloudUnlocked.Contains(state.Definition.Id),
-                        state.Progress, state.Record)).ToArray());
+                snapshot = new AchievementSnapshot(snapshot.Status, snapshot.States.Select(WithCloud).ToArray());
             }
         }
 
@@ -128,8 +175,14 @@ namespace ClientCore.Achievements
                         return KeepPrevious(AchievementReadStatus.Invalid);
 
                     bool hasRecord = document.Contains(definition.RecordSection, definition.RecordKey);
-                    states.Add(new AchievementState(definition, unlocked == 1 || cloudUnlocked.Contains(definition.Id),
-                        progress, hasRecord ? record : null));
+                    if (!document.TryGetInt64("UnlockedAt", definition.Section + "." + definition.Key, out long completedAt))
+                        return KeepPrevious(AchievementReadStatus.Invalid);
+
+                    if (completedAt < 0 || completedAt > 253402300799)
+                        return KeepPrevious(AchievementReadStatus.Invalid);
+
+                    states.Add(WithCloud(new AchievementState(definition, unlocked == 1,
+                        progress, hasRecord ? record : null, completedAt > 0 ? completedAt : null)));
                 }
 
                 AchievementReadStatus status = files.Values.Any(file => file.Status == AchievementReadStatus.Success)

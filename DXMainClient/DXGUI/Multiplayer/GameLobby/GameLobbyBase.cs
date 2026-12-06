@@ -2083,9 +2083,10 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             ManipulateStartingLocations(mapIni, houseInfos);
 
-            // Per-account paths must never enter maps shared by multiplayer peers.
-            if (!isMultiplayer)
-                DTAClient.Online.AccountAchievements.ConfigureSkirmishMap(mapIni);
+            DTAClient.Online.AccountAchievements.ConfigureMap(mapIni,
+                CheckBoxes.FirstOrDefault(checkBox => checkBox.Name == "chkBrutalAI")?.Checked ?? false,
+                CheckBoxes.FirstOrDefault(checkBox => checkBox.Name == "chkSmartAI")?.Checked ?? false,
+                Map.SHA1);
 
             mapIni.WriteIniFile(spawnMapIniFile.FullName);
         }

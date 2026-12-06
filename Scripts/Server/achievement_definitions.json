@@ -1,0 +1,410 @@
+[
+  {
+    "id": "FirstSkirmishWin",
+    "name": "首战告捷",
+    "description": "使用当前账号首次赢得一场遭遇战。",
+    "conditions": [],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "TenSkirmishWins",
+    "name": "渐入佳境",
+    "description": "累计获得 10 场遭遇战胜利。",
+    "conditions": [
+      [
+        "Total.SkirmishWins",
+        "GE",
+        10
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "SkirmishWins",
+    "target": 10,
+    "hidden": false
+  },
+  {
+    "id": "HundredSkirmishWins",
+    "name": "身经百战",
+    "description": "累计获得 100 场遭遇战胜利。",
+    "conditions": [
+      [
+        "Total.SkirmishWins",
+        "GE",
+        100
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "SkirmishWins",
+    "target": 100,
+    "hidden": false
+  },
+  {
+    "id": "FastSkirmishWin",
+    "name": "兵贵神速",
+    "description": "在 10 分钟游戏逻辑时间内赢得遭遇战。",
+    "conditions": [
+      [
+        "ElapsedFrames",
+        "LE",
+        9000
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "HundredUnitKills",
+    "name": "势如破竹",
+    "description": "单局消灭至少 100 个敌方非建筑单位并获胜。",
+    "conditions": [
+      [
+        "UnitKills",
+        "GE",
+        100
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "TwentyBuildingKills",
+    "name": "摧城拔寨",
+    "description": "单局摧毁至少 20 座敌方建筑并获胜。",
+    "conditions": [
+      [
+        "BuildingKills",
+        "GE",
+        20
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "ThousandKills",
+    "name": "战场老兵",
+    "description": "累计摧毁 1,000 个敌方单位或建筑。",
+    "conditions": [
+      [
+        "Total.EligibleKills",
+        "GE",
+        1000
+      ]
+    ],
+    "mode": "Any",
+    "result": "Any",
+    "progress": "EligibleKills",
+    "target": 1000,
+    "hidden": false
+  },
+  {
+    "id": "EliteCommander",
+    "name": "精兵强将",
+    "description": "单局消灭至少 30 个敌方非建筑单位，自身非建筑单位的战斗损失不超过 5 个并获胜。",
+    "conditions": [
+      [
+        "UnitKills",
+        "GE",
+        30
+      ],
+      [
+        "UnitLosses",
+        "LE",
+        5
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "NoBuildingLoss",
+    "name": "固若金汤",
+    "description": "没有建筑被摧毁的情况下获胜。",
+    "conditions": [
+      [
+        "BuildingLosses",
+        "EQ",
+        0
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "RichAsNation",
+    "name": "富可敌国",
+    "description": "获胜时净资金达到 50,000。借贷负担不计入净资金。",
+    "conditions": [
+      [
+        "NetCash",
+        "GE",
+        50000
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "OneVersusThree",
+    "name": "以一敌三",
+    "description": "无盟友，独自击败至少三个冷酷 AI。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.HardEnemyAI",
+        "GE",
+        3
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "FactionMaster",
+    "name": "阵营通才",
+    "description": "使用全部三个主要阵营各获得一次胜利。",
+    "conditions": [
+      [
+        "Total.UniqueSides",
+        "GE",
+        3
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "UniqueSides",
+    "target": 3,
+    "hidden": false
+  },
+  {
+    "id": "WorldConqueror",
+    "name": "纵横四海",
+    "description": "在 10 张不同地图上获得胜利。",
+    "conditions": [
+      [
+        "Total.UniqueMaps",
+        "GE",
+        10
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "UniqueMaps",
+    "target": 10,
+    "hidden": false
+  },
+  {
+    "id": "EngineerRaid",
+    "name": "工程奇袭",
+    "description": "永久占领一座敌方建造厂并最终获胜。临时精神控制不计入。",
+    "conditions": [
+      [
+        "Flag.CapturedYards",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "AirSupremacy",
+    "name": "空中霸主",
+    "description": "单局使用飞机或跳跃飞行单位消灭至少 50 个敌方非建筑单位并获胜。",
+    "conditions": [
+      [
+        "Flag.AircraftKills",
+        "GE",
+        50
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "LastStand",
+    "name": "绝境翻盘",
+    "description": "发生建筑战斗损失后，曾经只剩一座建筑，最终赢得胜利。",
+    "conditions": [
+      [
+        "Flag.OneBuilding",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "ComradesInArms",
+    "name": "同袍之谊",
+    "description": "与至少一名真人盟友共同获得胜利。",
+    "conditions": [
+      [
+        "Flag.HumanAllies",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Multiplayer",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "GoDeeper",
+    "name": "勇往直下",
+    "description": "无盟友，独自击败至少一个地狱级冷酷 AI。@We Need to Go Deeper —— 致敬 Minecraft。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.HardEnemyAI",
+        "GE",
+        1
+      ],
+      [
+        "Flag.HellAI",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "HellTerminator",
+    "name": "地狱终结者",
+    "description": "无盟友，独自击败七个地狱级冷酷 AI。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.HardEnemyAI",
+        "GE",
+        7
+      ],
+      [
+        "Flag.HellAI",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "SmartEnough",
+    "name": "哪里智能了？",
+    "description": "无盟友，在开启智能 AI 的前提下取得一场胜利。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.SmartAI",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "Surrounded",
+    "name": "腹背受敌",
+    "description": "无盟友，独自击败至少两个冷酷 AI。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.HardEnemyAI",
+        "GE",
+        2
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false
+  },
+  {
+    "id": "DebugVictory",
+    "name": "演都不演了",
+    "description": "在开启调试模式的前提下取得一场游戏的胜利。",
+    "conditions": [
+      [
+        "Flag.DebugMode",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": true
+  }
+]

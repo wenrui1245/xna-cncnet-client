@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from captcha import CAPTCHA_CHARS, render_captcha
 from irc_bridge import IrcBridge
+import achievement_cloud
 
 DB = os.environ.get("WOD_DATABASE", "/var/lib/wod-api/accounts.db")
 secret_path = Path(os.environ.get("CREDENTIALS_DIRECTORY", "/etc/wod-api")) / "secrets.json"
@@ -440,19 +441,9 @@ def api_session_info(conn, body, ip):
 
 
 def api_achievements_sync(conn, body, ip):
-    # Personal, client-reported achievements. Never accept a target account from the caller.
     sess = session(conn, body, "user")
     owner = account(conn, sess["account"])
-    submitted = text(body, "unlocked", 1024)
-    ids = set(submitted.split(",")) if submitted else set()
-    if not ids.issubset({"FirstSkirmishWin"}):
-        raise ApiError(400, "包含不支持的成就")
-    for achievement_id in ids:
-        conn.execute("INSERT OR IGNORE INTO account_achievements(account_id,achievement_id,unlocked_at) VALUES(?,?,?)",
-                     (owner["id"], achievement_id, now()))
-    rows = conn.execute("SELECT achievement_id,unlocked_at FROM account_achievements WHERE account_id=? ORDER BY achievement_id",
-                        (owner["id"],)).fetchall()
-    return 200, {"ok": True, "account_id": owner["id"], "unlocked": [row["achievement_id"] for row in rows]}
+    return 200, achievement_cloud.sync(conn, owner["id"], body)
 
 
 def api_logout(conn, body, ip):
