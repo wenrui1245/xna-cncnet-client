@@ -320,10 +320,10 @@ namespace DTAClient.DXGUI.Generic
 
             if (achievementsWindow.FeatureEnabled)
             {
-                var achievementsButton = new XNAClientButton(WindowManager)
+                var achievementsButton = new AchievementButton(WindowManager)
                 {
                     Name = "btnAchievements",
-                    ClientRectangle = new Rectangle(380, Height - 78, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT),
+                    ClientRectangle = new Rectangle(380, Height - 82, UIDesignConstants.BUTTON_WIDTH_160, 32),
                     Text = "Achievements".L10N("Client:Achievements:Title")
                 };
                 achievementsButton.LeftClick += (_, _) => achievementsWindow.Open();
