@@ -532,12 +532,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.client_address[0] not in ("127.0.0.1", "::1"):
                 raise ApiError(403, "forbidden")
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 16_384:
+            path = self.path.split("?")[0]
+            if not 0 < length <= (65_536 if path == "/achievements/sync" else 16_384):
                 raise ApiError(413, "请求过大或缺少内容")
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ApiError(400, "请求格式不正确")
-            path = self.path.split("?")[0]
             if path == "/internal/verify":
                 key = self.headers.get("X-Wod-Internal-Key", "")
                 if not key or not hmac.compare_digest(key, SECRETS.get("INTERNAL_KEY", "")):
@@ -572,6 +572,8 @@ def init_db():
     with db() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(Path(__file__).with_name("schema.sql").read_text())
+        if "tanks_produced" not in {row[1] for row in conn.execute("PRAGMA table_info(achievement_matches)")}:
+            conn.execute("ALTER TABLE achievement_matches ADD COLUMN tanks_produced INTEGER NOT NULL DEFAULT 0")
         if not conn.execute("SELECT 1 FROM security_migrations WHERE version=4").fetchone():
             # Legacy tokens and OTPs may already have leaked; require fresh authentication.
             conn.execute("DELETE FROM tokens")

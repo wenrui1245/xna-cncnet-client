@@ -6,8 +6,10 @@ import time
 
 DEFINITIONS = json.loads(Path(__file__).with_name("achievement_definitions.json").read_text(encoding="utf-8"))
 RECEIPT = re.compile(r"[0-9a-f]{32}\.[0-9]{1,2}\Z")
+EVENT_IDS = {item["id"] for item in DEFINITIONS if item.get("timing") == "Event"}
 MAP_ID = re.compile(r"[0-9a-f]{40}\Z")
-COUNTERS = ("ElapsedFrames", "UnitKills", "BuildingKills", "UnitLosses", "BuildingLosses", "AircraftKills", "CapturedYards", "OneBuilding", "Allies", "HumanAllies", "EnemyAI", "HardEnemyAI")
+COUNTERS = ("ElapsedFrames", "UnitKills", "BuildingKills", "UnitLosses", "BuildingLosses", "AircraftKills", "CapturedYards", "OneBuilding", "Allies", "HumanAllies", "EnemyAI", "HardEnemyAI",
+            "ChallengeHistory", "HeroOnly", "HeroKillPercent", "CombatLosses", "OtherPower", "PowerEnemyMask", "FriendlyFactoryKills", "EnemyEngineerRepairs", "EngineerYards", "LabsProduced", "IsPacific", "PacificHardAI", "OtherUnitsProduced", "TanksProduced", "BetrayedDefeated", "AlliedRestoredBase", "RebuiltMCV", "TanyaKillPercent", "MercrYardKills", "MaxBuffTypes")
 
 
 def integer(fields, key, minimum=0, maximum=1_000_000_000):
@@ -21,13 +23,20 @@ def integer(fields, key, minimum=0, maximum=1_000_000_000):
 
 
 def validate(fields):
-    if not isinstance(fields, dict) or len(fields) > 48 or any(not isinstance(k, str) or not isinstance(v, str) or len(v) > 256 for k, v in fields.items()):
+    if not isinstance(fields, dict) or len(fields) > 96 or any(not isinstance(k, str) or len(k) > 80 or not isinstance(v, str) or len(v) > 256 for k, v in fields.items()):
         raise ValueError("Invalid match record")
     receipt = fields.get("ID", "") + "." + fields.get("House", "")
     if not RECEIPT.fullmatch(receipt):
         raise ValueError("Invalid match identity")
+    event = fields.get("Event", "")
+    if fields.get("Result") == "Event":
+        if event not in EVENT_IDS or fields.get("Receipt") != receipt + ".event." + event:
+            raise ValueError("Invalid achievement event identity")
+        receipt = fields["Receipt"]
+    elif event or ("Receipt" in fields and fields["Receipt"] != receipt):
+        raise ValueError("Invalid match receipt")
     completed = integer(fields, "Timestamp", 1577836800, int(time.time()) + 300)
-    if fields.get("Mode") not in ("Skirmish", "Multiplayer", "Campaign") or fields.get("Result") not in ("Win", "Loss", "Abort", "Restart"):
+    if fields.get("Mode") not in ("Skirmish", "Multiplayer", "Campaign") or fields.get("Result") not in ("Win", "Loss", "Abort", "Restart", "Event"):
         raise ValueError("Invalid match outcome")
     data = {key: integer(fields, key) for key in COUNTERS}
     data.update(NetCash=integer(fields, "NetCash", -(2**53), 2**53),
@@ -38,7 +47,7 @@ def validate(fields):
     map_id = fields.get("MapID", "")
     if map_id and not MAP_ID.fullmatch(map_id):
         raise ValueError("Invalid map identity")
-    data.update(Mode=fields["Mode"], Result=fields["Result"], MapID=map_id, Timestamp=completed)
+    data.update(Mode=fields["Mode"], Result=fields["Result"], MapID=map_id, Timestamp=completed, Event=event)
     return receipt, data
 
 
@@ -49,13 +58,16 @@ def award(conn, account_id, key, timestamp):
 
 
 def matches(definition, data):
-    if data["Result"] not in ("Win", "Loss"):
+    if definition.get("timing", "End") == "Event":
+        if data["Result"] != "Event" or data["Event"] != definition["id"]:
+            return False
+    elif data["Result"] not in ("Win", "Loss"):
         return False
     if definition["result"] != "Any" and definition["result"] != data["Result"]:
         return False
     if definition["mode"] != "Any" and definition["mode"] != data["Mode"]:
         return False
-    if definition["hidden"]:
+    if definition["id"] == "DebugVictory":
         if not data["DebugMode"]:
             return False
     elif data["DebugMode"] or data["Participants"] < 2:
@@ -77,20 +89,20 @@ def sync(conn, account_id, body):
     acknowledged = []
     for receipt, data in checked:
         eligible = not data["DebugMode"] and data["Participants"] > 1 and data["Result"] in ("Win", "Loss")
-        inserted = conn.execute("INSERT OR IGNORE INTO achievement_matches(account_id,receipt,completed_at,mode,result,eligible,unit_kills,building_kills,side,map_id,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        inserted = conn.execute("INSERT OR IGNORE INTO achievement_matches(account_id,receipt,completed_at,mode,result,eligible,unit_kills,building_kills,side,map_id,tanks_produced,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                                 (account_id, receipt, data["Timestamp"], data["Mode"], data["Result"], int(eligible),
-                                 data["UnitKills"], data["BuildingKills"], data["Side"], data["MapID"], json.dumps(data, separators=(",", ":")))).rowcount
+                                 data["UnitKills"], data["BuildingKills"], data["Side"], data["MapID"], data["TanksProduced"], json.dumps(data, separators=(",", ":")))).rowcount
         if inserted:
             for definition in DEFINITIONS:
                 if not definition["progress"] and matches(definition, data):
                     award(conn, account_id, definition["id"], data["Timestamp"])
         acknowledged.append(receipt)
 
-    rows = conn.execute("SELECT count(*) AS n,coalesce(sum(unit_kills+building_kills),0) AS kills FROM achievement_matches WHERE account_id=? AND eligible=1", (account_id,)).fetchone()
+    rows = conn.execute("SELECT count(*) AS n,coalesce(sum(unit_kills+building_kills),0) AS kills,coalesce(sum(tanks_produced),0) AS tanks FROM achievement_matches WHERE account_id=? AND eligible=1", (account_id,)).fetchone()
     wins = conn.execute("SELECT count(*) FROM achievement_matches WHERE account_id=? AND eligible=1 AND mode='Skirmish' AND result='Win'", (account_id,)).fetchone()[0]
     map_dates = [row[0] for row in conn.execute("SELECT min(completed_at) FROM achievement_matches WHERE account_id=? AND eligible=1 AND result='Win' AND map_id!='' GROUP BY map_id ORDER BY min(completed_at)", (account_id,))]
     side_dates = [row[0] for row in conn.execute("SELECT min(completed_at) FROM achievement_matches WHERE account_id=? AND eligible=1 AND result='Win' AND side BETWEEN 0 AND 2 GROUP BY side ORDER BY min(completed_at)", (account_id,))]
-    progress = {"SkirmishWins": wins, "EligibleKills": rows["kills"], "UniqueMaps": len(map_dates), "UniqueSides": len(side_dates)}
+    progress = {"SkirmishWins": wins, "EligibleKills": rows["kills"], "EligibleTanks": rows["tanks"], "UniqueMaps": len(map_dates), "UniqueSides": len(side_dates)}
     for definition in DEFINITIONS:
         key = definition["progress"]
         target = definition["target"]
@@ -100,6 +112,11 @@ def sync(conn, account_id, body):
             timestamp = conn.execute("SELECT completed_at FROM achievement_matches WHERE account_id=? AND eligible=1 AND mode='Skirmish' AND result='Win' ORDER BY completed_at,receipt LIMIT 1 OFFSET ?", (account_id, target - 1)).fetchone()[0]
         elif key == "EligibleKills":
             timestamp = conn.execute("SELECT completed_at FROM (SELECT completed_at,sum(unit_kills+building_kills) OVER (ORDER BY completed_at,receipt ROWS UNBOUNDED PRECEDING) AS total FROM achievement_matches WHERE account_id=? AND eligible=1) WHERE total>=? ORDER BY completed_at LIMIT 1", (account_id, target)).fetchone()[0]
+        elif key == "EligibleTanks":
+            completed = conn.execute("SELECT completed_at FROM (SELECT completed_at,mode,result,sum(tanks_produced) OVER (ORDER BY completed_at,receipt ROWS UNBOUNDED PRECEDING) AS total FROM achievement_matches WHERE account_id=? AND eligible=1) WHERE total>=? AND mode='Skirmish' AND result='Win' ORDER BY completed_at LIMIT 1", (account_id, target)).fetchone()
+            if not completed:
+                continue
+            timestamp = completed[0]
         else:
             timestamp = (map_dates if key == "UniqueMaps" else side_dates)[target - 1]
         award(conn, account_id, definition["id"], timestamp)

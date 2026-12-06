@@ -8,7 +8,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "TenSkirmishWins",
@@ -25,7 +26,8 @@
     "result": "Win",
     "progress": "SkirmishWins",
     "target": 10,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "HundredSkirmishWins",
@@ -42,7 +44,8 @@
     "result": "Win",
     "progress": "SkirmishWins",
     "target": 100,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "FastSkirmishWin",
@@ -59,7 +62,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "HundredUnitKills",
@@ -76,7 +80,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "TwentyBuildingKills",
@@ -93,7 +98,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "ThousandKills",
@@ -110,7 +116,8 @@
     "result": "Any",
     "progress": "EligibleKills",
     "target": 1000,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "EliteCommander",
@@ -132,7 +139,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "NoBuildingLoss",
@@ -149,24 +157,26 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "RichAsNation",
     "name": "富可敌国",
-    "description": "获胜时净资金达到 50,000。借贷负担不计入净资金。",
+    "description": "获胜时净资金达到 500,000。借贷负担不计入净资金。",
     "conditions": [
       [
         "NetCash",
         "GE",
-        50000
+        500000
       ]
     ],
     "mode": "Any",
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "OneVersusThree",
@@ -188,7 +198,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "FactionMaster",
@@ -205,7 +216,8 @@
     "result": "Win",
     "progress": "UniqueSides",
     "target": 3,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "WorldConqueror",
@@ -222,12 +234,13 @@
     "result": "Win",
     "progress": "UniqueMaps",
     "target": 10,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "EngineerRaid",
     "name": "工程奇袭",
-    "description": "永久占领一座敌方建造厂并最终获胜。临时精神控制不计入。",
+    "description": "永久占领一座敌方建造厂并最终获胜。临时心灵控制不计入。",
     "conditions": [
       [
         "Flag.CapturedYards",
@@ -239,12 +252,13 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "AirSupremacy",
     "name": "空中霸主",
-    "description": "单局使用飞机或跳跃飞行单位消灭至少 50 个敌方非建筑单位并获胜。",
+    "description": "单局使用空军消灭至少 50 个敌方非建筑单位并获胜。",
     "conditions": [
       [
         "Flag.AircraftKills",
@@ -256,12 +270,13 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "LastStand",
     "name": "绝境翻盘",
-    "description": "发生建筑战斗损失后，曾经只剩一座建筑，最终赢得胜利。",
+    "description": "在遭遇战中，只剩一座建筑的情况下最终赢得胜利。",
     "conditions": [
       [
         "Flag.OneBuilding",
@@ -273,7 +288,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "ComradesInArms",
@@ -290,7 +306,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "GoDeeper",
@@ -317,7 +334,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "HellTerminator",
@@ -344,7 +362,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "SmartEnough",
@@ -366,7 +385,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "Surrounded",
@@ -388,7 +408,8 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": false
+    "hidden": false,
+    "timing": "End"
   },
   {
     "id": "DebugVictory",
@@ -405,6 +426,373 @@
     "result": "Win",
     "progress": "",
     "target": 0,
-    "hidden": true
+    "hidden": true,
+    "timing": "End"
+  },
+  {
+    "id": "LoveSoldiers",
+    "name": "爱兵如子",
+    "description": "单局自身非建筑单位的战斗损失不超过 5 个并获胜。",
+    "conditions": [
+      [
+        "UnitLosses",
+        "LE",
+        5
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "OneManArmy",
+    "name": "一人成军",
+    "description": "己方其他作战单位全部阵亡、只剩英雄作战单位时，英雄合计击杀占本人整局敌方非建筑单位击杀至少 50%，并取得胜利。后勤单位可以留存。",
+    "conditions": [
+      [
+        "Flag.ChallengeHistory",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.HeroOnly",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.HeroKillPercent",
+        "GE",
+        50
+      ],
+      [
+        "Flag.CombatLosses",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "QuickDefeat",
+    "name": "溃不成军",
+    "description": "开局 5 分钟游戏时间以内失败。",
+    "conditions": [
+      [
+        "ElapsedFrames",
+        "LE",
+        4500
+      ]
+    ],
+    "mode": "Any",
+    "result": "Loss",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "SpeedrunPowers",
+    "name": "速通五常",
+    "description": "使用美利坚合众国、欧罗巴联合体、东方联合阵线、苏维埃俄罗斯以外的国家，无盟友，在同一局内击败这四个国家的地狱级智能冷酷 AI。",
+    "conditions": [
+      [
+        "Flag.Allies",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.OtherPower",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.PowerEnemyMask",
+        "EQ",
+        15
+      ],
+      [
+        "Flag.HellAI",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.SmartAI",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "FriendlyFactoryFire",
+    "name": "痛击我的队友",
+    "description": "在遭遇战中摧毁盟友的任意生产建筑。",
+    "conditions": [
+      [
+        "Flag.FriendlyFactoryKills",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "EngineerRescue",
+    "name": "三天三夜",
+    "description": "敌方建筑生命值低于 10% 时，被敌方工程师修复。",
+    "conditions": [
+      [
+        "Flag.EnemyEngineerRepairs",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Any",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "EngineerCapture",
+    "name": "兵不厌诈",
+    "description": "在遭遇战中使用工程师占领敌方建造厂。",
+    "conditions": [
+      [
+        "Flag.EngineerYards",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "Barbarian",
+    "name": "野蛮人",
+    "description": "不建造作战实验室，赢下一场对局。",
+    "conditions": [
+      [
+        "Flag.ChallengeHistory",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.LabsProduced",
+        "EQ",
+        0
+      ]
+    ],
+    "mode": "Any",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "JudgmentDay",
+    "name": "裁决之日",
+    "description": "首次在遭遇战中使用西太平洋岛链以外的子阵营，击败西太平洋岛链的地狱级冷酷 AI。",
+    "conditions": [
+      [
+        "Flag.IsPacific",
+        "EQ",
+        0
+      ],
+      [
+        "Flag.PacificHardAI",
+        "GE",
+        1
+      ],
+      [
+        "Flag.HellAI",
+        "EQ",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "PeoplesWar",
+    "name": "人民战争",
+    "description": "只训练步兵和建造矿车，完成一场遭遇战。建筑建造不受限制，胜负结算均可。",
+    "conditions": [
+      [
+        "Flag.ChallengeHistory",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.OtherUnitsProduced",
+        "EQ",
+        0
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "SteelTorrent",
+    "name": "钢铁洪流",
+    "description": "在有效对局中累计建造 100 辆坦克后，赢得一场遭遇战。",
+    "conditions": [
+      [
+        "Total.EligibleTanks",
+        "GE",
+        100
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "EligibleTanks",
+    "target": 100,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "Backstab",
+    "name": "背刺",
+    "description": "在遭遇战中通过外交功能向盟友宣战，并击败该盟友取得最终胜利。",
+    "conditions": [
+      [
+        "Flag.BetrayedDefeated",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "BaseRestored",
+    "name": "断骨复愈",
+    "description": "失去建造厂后，在遭遇战中由队友帮助重新获得建造厂。",
+    "conditions": [
+      [
+        "Flag.AlliedRestoredBase",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "RebuildMCV",
+    "name": "重整旗鼓",
+    "description": "建造厂被敌人摧毁后，在遭遇战中重新制造一辆基地车。",
+    "conditions": [
+      [
+        "Flag.RebuiltMCV",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "AmericanSuperman",
+    "name": "美利坚超人",
+    "description": "在遭遇战中使用谭雅击杀至少 80% 的本人整局敌方非建筑单位击杀目标，并取得胜利。",
+    "conditions": [
+      [
+        "Flag.ChallengeHistory",
+        "EQ",
+        1
+      ],
+      [
+        "Flag.TanyaKillPercent",
+        "GE",
+        80
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Win",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "End"
+  },
+  {
+    "id": "RedLiberator",
+    "name": "人民解放军",
+    "description": "在遭遇战中使用赤先锋摧毁敌方一座建造厂。",
+    "conditions": [
+      [
+        "Flag.MercrYardKills",
+        "GE",
+        1
+      ]
+    ],
+    "mode": "Skirmish",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
+  },
+  {
+    "id": "BuffCocktail",
+    "name": "狂乱的鸡尾酒",
+    "description": "单次对局中，一个单位同时具有至少十种正在生效的 Phobos AE 或万花镜 kAE。相同效果叠层只计一种。",
+    "conditions": [
+      [
+        "Flag.MaxBuffTypes",
+        "GE",
+        10
+      ]
+    ],
+    "mode": "Any",
+    "result": "Any",
+    "progress": "",
+    "target": 0,
+    "hidden": false,
+    "timing": "Event"
   }
 ]

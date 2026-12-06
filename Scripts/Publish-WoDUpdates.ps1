@@ -48,6 +48,7 @@ try {
         $files.Add((Get-Item -LiteralPath (Join-Path $modRoot ('Resources\' + $name))))
     }
     $files.Add((Get-Item -LiteralPath (Join-Path $modRoot 'Patches\Kaleidoscope.dll')))
+    $files.Add((Get-Item -LiteralPath (Join-Path $modRoot 'Patches\Phobos.dll')))
     $versionLine = Get-Content -LiteralPath (Join-Path $modRoot 'version') | Where-Object { $_ -match '^Version=' } | Select-Object -First 1
     if (-not $versionLine) { throw 'The local version file has no game version.' }
     $now = [DateTimeOffset]::UtcNow

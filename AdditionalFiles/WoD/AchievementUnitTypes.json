@@ -1,0 +1,105 @@
+{
+  "HeroTypes": [
+    "TANY",
+    "BORIS",
+    "YURIX",
+    "TIANY",
+    "YING",
+    "CHITZ",
+    "KINGS",
+    "Rainear",
+    "CASILIO",
+    "OGQW",
+    "MKX"
+  ],
+  "HeroDescriptions": [
+    "Description:BORIS",
+    "Description:CHITZ",
+    "Description:Casilio",
+    "Description:KINGS",
+    "Description:MKX",
+    "Description:OGQW",
+    "Description:Rainear",
+    "Description:TANYA",
+    "Description:TIANY",
+    "Description:YING",
+    "Description:YURIX"
+  ],
+  "TankDescriptions": [
+    "Description:AHVYBOTA",
+    "Description:AHVYBOTB",
+    "Description:APOC",
+    "Description:APOCOLD",
+    "Description:Battlefortress",
+    "Description:CNMBT",
+    "Description:CNTNK",
+    "Description:DHB",
+    "Description:DROG",
+    "Description:Eradicator",
+    "Description:GUARD",
+    "Description:HOVER",
+    "Description:HTNK",
+    "Description:HTNKE",
+    "Description:HTNKE2",
+    "Description:HTNKE3",
+    "Description:HTTNK",
+    "Description:HXTKMS",
+    "Description:ITNK",
+    "Description:LTNK",
+    "Description:LTNKE",
+    "Description:MIND",
+    "Description:MTNK",
+    "Description:MTNKE",
+    "Description:QLTK",
+    "Description:RHT",
+    "Description:ROBO",
+    "Description:Ripper",
+    "Description:STNK",
+    "Description:SXMT",
+    "Description:SYCTK",
+    "Description:TNKD",
+    "Description:TTNK",
+    "Description:YRTNK",
+    "Description:YTNK"
+  ],
+  "TankTypes": [
+    "MTNK",
+    "HTNK",
+    "LTNK",
+    "TNKD",
+    "TTNK",
+    "MIND",
+    "ROBO",
+    "YTNK",
+    "APOC",
+    "BFRT"
+  ],
+  "ExcludedHeroes": [
+    "TIANY2"
+  ],
+  "TanyaTypes": [
+    "TANY"
+  ],
+  "RedVanguardTypes": [
+    "MERCR"
+  ],
+  "LogisticsTypes": [
+    "SLAV"
+  ],
+  "LabTypes": [
+    "GATECH",
+    "NATECH",
+    "YATECH",
+    "YBLAB",
+    "CNTECH"
+  ],
+  "PowerCountries": [
+    "Americans",
+    "British",
+    "China",
+    "Russians"
+  ],
+  "PacificCountries": [
+    "Alliance"
+  ]
+}

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS achievement_matches (
     account_id INTEGER NOT NULL REFERENCES accounts(id), receipt TEXT NOT NULL,
     completed_at INTEGER NOT NULL, mode TEXT NOT NULL, result TEXT NOT NULL,
     eligible INTEGER NOT NULL, unit_kills INTEGER NOT NULL, building_kills INTEGER NOT NULL,
-    side INTEGER NOT NULL, map_id TEXT NOT NULL, payload TEXT NOT NULL,
+    side INTEGER NOT NULL, map_id TEXT NOT NULL, tanks_produced INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL,
     PRIMARY KEY(account_id, receipt)
 );
 CREATE INDEX IF NOT EXISTS achievement_match_progress ON achievement_matches(account_id,eligible,result,mode,completed_at);

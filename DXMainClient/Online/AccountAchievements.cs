@@ -20,6 +20,8 @@ namespace DTAClient.Online
     internal static class AccountAchievements
     {
         private static readonly object sync = new object();
+        private static string MatchReceipt(Dictionary<string, string> fields) =>
+            fields.TryGetValue("Receipt", out string? receipt) ? receipt : fields["ID"] + "." + fields["House"];
         public static AchievementCatalog LoadCatalog()
         {
             string path = SafePath.CombineFilePath(ProgramConstants.GetResourcePath(), "Achievements.ini");
@@ -109,7 +111,7 @@ namespace DTAClient.Online
                     }
 
                     var pending = manager.ReadMatches().Where(fields => fields.ContainsKey("ID") && fields.ContainsKey("House") &&
-                        !acknowledged.Contains(fields["ID"] + "." + fields["House"])).ToList();
+                        !acknowledged.Contains(MatchReceipt(fields))).ToList();
                     // Bound requests per refresh to stay below the account API's rate limit.
                     for (int request = 0; request < 16; request++)
                     {
@@ -126,7 +128,7 @@ namespace DTAClient.Online
                             return true;
 
                         var ids = new HashSet<string>(data.GetProperty("acknowledged").EnumerateArray().Select(value => value.GetString() ?? string.Empty));
-                        if (batch.Any(fields => !ids.Contains(fields["ID"] + "." + fields["House"])))
+                        if (batch.Any(fields => !ids.Contains(MatchReceipt(fields))))
                             return false;
 
                         acknowledged.UnionWith(ids);

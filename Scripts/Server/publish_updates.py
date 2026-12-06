@@ -55,9 +55,11 @@ def main():
         if int(manifest["Security"]["Sequence"]) < current.getint("Security", "Sequence", fallback=0):
             raise ValueError("Refusing to publish an older release")
     shutil.copytree(stage / "Resources", public / "Resources", dirs_exist_ok=True)
-    if "Patches/Kaleidoscope.dll" in manifest["FileVersions"]:
-        (public / "Patches").mkdir(exist_ok=True)
-        shutil.copyfile(stage / "Patches/Kaleidoscope.dll", public / "Patches/Kaleidoscope.dll")
+    for name in ("Kaleidoscope.dll", "Phobos.dll"):
+        relative = "Patches/" + name
+        if relative in manifest["FileVersions"]:
+            (public / "Patches").mkdir(exist_ok=True)
+            shutil.copyfile(stage / relative, public / relative)
     if "Music Pack" in manifest["AddOns"] and (not (public / "thememd.mix").exists() or digest(public / "thememd.mix") != digest(stage / "thememd.mix")):
         shutil.copyfile(stage / "thememd.mix", public / "thememd.mix")
     for name in ("preupdateexec", "preupdateexec.sig", "updateexec", "updateexec.sig", "version.sig"):
