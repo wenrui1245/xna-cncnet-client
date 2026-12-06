@@ -51,7 +51,7 @@ add("BaseRestored", "断骨复愈", "失去建造厂后，在遭遇战中由队�
 add("RebuildMCV", "重整旗鼓", "建造厂被敌人摧毁后，在遭遇战中重新制造一辆基地车。", [("Flag.RebuiltMCV", "GE", 1)], mode="Skirmish", result="Any", timing="Event")
 add("AmericanSuperman", "美利坚超人", "在遭遇战中使用谭雅击杀至少 80% 的本人整局敌方非建筑单位击杀目标，并取得胜利。", [("Flag.TanyaKillPercent", "GE", 80)], mode="Skirmish")
 add("RedLiberator", "人民解放军", "在遭遇战中使用赤先锋摧毁敌方一座建造厂。", [("Flag.MercrYardKills", "GE", 1)], mode="Skirmish", result="Any", timing="Event")
-add("BuffCocktail", "狂乱的鸡尾酒", "单次对局中，一个单位同时具有至少十种正在生效的 Phobos AE 或万花镜 kAE。相同效果叠层只计一种。", [("Flag.MaxBuffTypes", "GE", 10)], result="Any", timing="Event")
+add("BuffCocktail", "狂乱的鸡尾酒", "单次对局中，一个单位同时具有至少十种正在生效的 BUFF。同种 BUFF 的叠层只计一种。", [("Flag.MaxBuffTypes", "GE", 10)], result="Any", timing="Event")
 
 
 def generate():
