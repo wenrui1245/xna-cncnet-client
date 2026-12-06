@@ -28,6 +28,11 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         private Rectangle sourceRectangle;
         private float progress;
         private bool closing;
+        private MapPreviewViewport? view;
+        private bool trackingDrag;
+        private bool dragged;
+        private Point dragStart;
+        private Vector2 dragOffset;
 
         public MapPreviewOverlay(WindowManager windowManager, XNAControl source) : base(windowManager)
         {
@@ -44,7 +49,10 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             sourceRectangle = previewRectangle;
             progress = 0f;
             closing = false;
+            trackingDrag = false;
+            dragged = false;
             ResizeToScreen();
+            view = new MapPreviewViewport(new Point(previewTexture.Width, previewTexture.Height), GetViewport());
             WindowManager.SelectedControl = null;
             Enable();
         }
@@ -57,6 +65,8 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             Disable();
             texture = null;
             progress = 0f;
+            view = null;
+            trackingDrag = false;
         }
 
         private void ResizeToScreen()
@@ -64,6 +74,9 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             ClientRectangle = new Rectangle(0, 0,
                 WindowManager.RenderResolutionX, WindowManager.RenderResolutionY);
         }
+
+        private Rectangle GetViewport() => new Rectangle(Margin, Margin,
+            Math.Max(1, Width - Margin * 2), Math.Max(1, Height - Margin * 2 - FooterHeight));
 
         public override void Update(GameTime gameTime)
         {
@@ -75,6 +88,12 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             }
 
             ResizeToScreen();
+            view?.Resize(GetViewport());
+
+            if (trackingDrag && WindowManager.HasFocus && !closing)
+                UpdateDrag();
+            if (!WindowManager.HasFocus)
+                trackingDrag = false;
 
             if (WindowManager.HasFocus && Keyboard.PressedKeys.Contains(Keys.Escape))
                 closing = true;
@@ -94,7 +113,56 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         public override void OnLeftClick(InputEventArgs inputEventArgs)
         {
             inputEventArgs.Handled = true;
-            closing = true;
+            if (trackingDrag)
+                UpdateDrag();
+
+            trackingDrag = false;
+            if (!dragged)
+                closing = true;
+        }
+
+        public override void OnMouseLeftDown(InputEventArgs inputEventArgs)
+        {
+            base.OnMouseLeftDown(inputEventArgs);
+            inputEventArgs.Handled = true;
+            dragStart = GetCursorPoint();
+            dragOffset = view?.Offset ?? Vector2.Zero;
+            dragged = false;
+            trackingDrag = !closing && progress >= 1f && view?.ImageBounds.Contains(dragStart) == true;
+        }
+
+        private void UpdateDrag()
+        {
+            Point cursor = GetCursorPoint();
+            var delta = new Vector2(cursor.X - dragStart.X, cursor.Y - dragStart.Y);
+            if (delta.LengthSquared() > 16f)
+                dragged = true;
+            if (dragged)
+                view?.SetOffset(dragOffset + delta);
+            if (!Cursor.LeftDown)
+                trackingDrag = false;
+        }
+
+        public override void OnMouseScrolled(InputEventArgs inputEventArgs)
+        {
+            inputEventArgs.Handled = true;
+            if (!closing && progress >= 1f)
+            {
+                view?.ZoomAt(GetCursorPoint(), Cursor.ScrollWheelValue);
+                // Rebase a drag if the wheel is used while holding the mouse button.
+                dragStart = GetCursorPoint();
+                dragOffset = view?.Offset ?? Vector2.Zero;
+            }
+        }
+
+        public override void OnMiddleClick(InputEventArgs inputEventArgs)
+        {
+            inputEventArgs.Handled = true;
+            if (!closing)
+            {
+                view?.Reset();
+                trackingDrag = false;
+            }
         }
 
         public override void OnRightClick(InputEventArgs inputEventArgs)
@@ -105,18 +173,13 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         public override void Draw(GameTime gameTime)
         {
-            if (texture == null || texture.IsDisposed)
+            if (texture == null || texture.IsDisposed || view == null)
                 return;
 
             float easedProgress = MathHelper.SmoothStep(0f, 1f, progress);
             FillControlArea(Color.Black * (0.8f * easedProgress));
 
-            float scale = Math.Min(Math.Max(1, Width - Margin * 2) / (float)texture.Width,
-                Math.Max(1, Height - Margin * 2 - FooterHeight) / (float)texture.Height);
-            int width = Math.Max(1, (int)(texture.Width * scale));
-            int height = Math.Max(1, (int)(texture.Height * scale));
-            var destination = new Rectangle((Width - width) / 2, (Height - FooterHeight - height) / 2,
-                width, height);
+            Rectangle destination = view.ImageBounds;
             var animatedRectangle = new Rectangle(
                 (int)MathHelper.Lerp(sourceRectangle.X, destination.X, easedProgress),
                 (int)MathHelper.Lerp(sourceRectangle.Y, destination.Y, easedProgress),
@@ -125,10 +188,12 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             Renderer.PushSettings(new SpriteBatchSettings(SpriteSortMode.Deferred, null,
                 SamplerState.LinearClamp, null, null, null));
-            DrawTexture(texture, animatedRectangle, Color.White);
+            if (view.TryGetDrawRectangles(animatedRectangle, out Rectangle textureRectangle, out Rectangle clippedDestination))
+                DrawTexture(texture, textureRectangle, clippedDestination, Color.White);
             Renderer.PopSettings();
 
-            string hint = "Click or press Esc to close".L10N("Client:Main:MapPreviewCloseHint");
+            string hint = string.Format("Scroll to zoom ({0:0}%) | Drag to pan | Middle-click to reset | Click / Esc to close"
+                .L10N("Client:Main:MapPreviewZoomHint"), view.Zoom * 100f);
             Vector2 hintSize = Renderer.GetTextDimensions(hint, 0);
 
             DrawStringWithShadow(hint, 0, new Vector2((Width - hintSize.X) / 2,
