@@ -35,6 +35,8 @@ namespace DTAClient.DXGUI.Generic
         private const float MEDIA_PLAYER_VOLUME_EXIT_FADE_STEP = 0.025f;
         private const double UPDATE_RE_CHECK_THRESHOLD = 30.0;
 
+        private XNAControl[] footerControls = Array.Empty<XNAControl>();
+
         /// <summary>
         /// Creates a new instance of the main menu.
         /// </summary>
@@ -315,6 +317,11 @@ namespace DTAClient.DXGUI.Generic
             ClientRectangle = new Rectangle((WindowManager.RenderResolutionX - Width) / 2,
                 (WindowManager.RenderResolutionY - Height) / 2,
                 Width, Height);
+
+            footerControls = Children.Where(control => control == lblUpdateStatus ||
+                control.Name == "lblPoweredBy" || control.Name == "btnCnCNetLogo" ||
+                control.Name == "btnAres" || control.Name == "btnPhobos").ToArray();
+            KeepFooterOnScreen();
 
             CnCNetPlayerCountTask.CnCNetGameCountUpdated += CnCNetInfoController_CnCNetGameCountUpdated;
             cncnetPlayerCountCancellationSource = new CancellationTokenSource();
@@ -1162,6 +1169,27 @@ namespace DTAClient.DXGUI.Generic
                 FadeMusic(gameTime);
 
             base.Update(gameTime);
+            KeepFooterOnScreen();
+        }
+
+        private void KeepFooterOnScreen()
+        {
+            if (footerControls.Length == 0)
+                return;
+
+            const int margin = 12;
+            int left = footerControls.Min(control => control.X) + X;
+            int bottom = footerControls.Max(control => control.Bottom) + Y;
+            int offsetX = Math.Max(0, margin - left);
+            int offsetY = Math.Min(0, WindowManager.RenderResolutionY - margin - bottom);
+            if (offsetX == 0 && offsetY == 0)
+                return;
+
+            foreach (XNAControl control in footerControls)
+            {
+                control.X += offsetX;
+                control.Y += offsetY;
+            }
         }
 
         public override void Draw(GameTime gameTime)

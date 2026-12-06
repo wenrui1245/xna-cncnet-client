@@ -18,6 +18,7 @@ using Microsoft.Xna.Framework;
 
 using Rampastring.Tools;
 using Rampastring.XNAUI;
+using Rampastring.XNAUI.XNAControls;
 
 namespace DTAClient.DXGUI.Multiplayer.GameLobby
 {
@@ -38,11 +39,22 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         TopBar topBar;
 
+        private XNALabel lblMapPreviewHint;
+
         public override void Initialize()
         {
             base.Initialize();
 
             MapPreviewBox.EnablePreviewZoom();
+
+            lblMapPreviewHint = new XNALabel(WindowManager)
+            {
+                Name = nameof(lblMapPreviewHint),
+                FontIndex = 0,
+                TextColor = new Color(180, 205, 215),
+                Text = "Click the map preview to enlarge it".L10N("Client:Main:MapPreviewEnlargeHint")
+            };
+            AddChild(lblMapPreviewHint);
 
             RandomSeed = random.Next();
 
@@ -69,6 +81,19 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             ddPlayerSides[0].SelectedIndexChanged += PlayerSideChanged;
 
             PlayerExtraOptionsPanel?.SetIsHost(true);
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            int left = Math.Max(lblMapName.Right, lblGameMode.Right) + 12;
+            int right = Math.Min(lblMapAuthor.X, lblMapSize.X) - 12;
+            lblMapPreviewHint.Visible = Map != null && right - left >= lblMapPreviewHint.Width;
+            lblMapPreviewHint.X = Math.Max(left, Math.Min(right - lblMapPreviewHint.Width,
+                MapPreviewBox.X + (MapPreviewBox.Width - lblMapPreviewHint.Width) / 2));
+            lblMapPreviewHint.Y = lblMapName.Y +
+                (Math.Max(lblGameMode.Bottom, lblMapSize.Bottom) - lblMapName.Y - lblMapPreviewHint.Height) / 2;
         }
 
         protected override void ToggleFavoriteMap()
