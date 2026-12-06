@@ -52,7 +52,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             "5. Your privacy\n" +
             "We only store what is needed to run the online service: your nickname, " +
-            "your e-mail address, an anonymous hardware fingerprint of your computer " +
+            "your e-mail address, a pseudonymous hardware fingerprint of your computer " +
             "(used only to enforce the one-account-per-machine rule) and your IP " +
             "address (used only for the guest trial time and anti-abuse). Nothing " +
             "is shared with third parties or used for any other purpose.\n\n" +
@@ -76,14 +76,15 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             "three times within one month will be banned permanently.\n\n" +
 
             "7. Good to know\n" +
-            "- If you enter a wrong verification code or password, the window will " +
-            "tell you exactly which one is wrong.\n" +
+            "- Security checks use a generic error. Check your password and code, " +
+            "or request a fresh code after the cooldown.\n" +
             "- If someone misbehaves in chat, contact the administrator (SoarCloud). " +
             "Rule-breaking accounts can be banned from the online service.\n" +
             "- Nobody from the team will ever ask for your password. Use a password " +
             "you don't use anywhere else.\n" +
-            "- Passwords cannot be changed yet - keep yours safe, otherwise you " +
-            "will not be able to rebind your account.";
+            "- Change your password and review sessions in the User Center. " +
+            "Forgotten passwords and device unbinding are available before login. " +
+            "Password changes and unbinding revoke your existing sessions.";
 
         private XNATextBlock textBlock;
         private HelpScrollPanel scrollPanel;

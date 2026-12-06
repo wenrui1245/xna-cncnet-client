@@ -158,10 +158,8 @@ public static class Updater
         new(new HttpClientHandler
         {
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-            SslProtocols = System.Security.Authentication.SslProtocols.Tls |
-                System.Security.Authentication.SslProtocols.Tls11 |
-                System.Security.Authentication.SslProtocols.Tls12 |
-                System.Security.Authentication.SslProtocols.Tls13,
+            AllowAutoRedirect = false,
+            SslProtocols = System.Security.Authentication.SslProtocols.Tls12,
         }), LazyThreadSafetyMode.ExecutionAndPublication);
 
     private static readonly Lazy<HttpClient> lazySharedHttpClient = new Lazy<HttpClient>(() =>
@@ -171,6 +169,7 @@ public static class Updater
         new(new SocketsHttpHandler
         {
             PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.All
         }), LazyThreadSafetyMode.ExecutionAndPublication);
 
@@ -488,14 +487,14 @@ public static class Updater
 
     internal static string GetUniqueIdForFile(string filePath)
     {
-        using var md = MD5.Create();
+        using var md = SHA256.Create();
         md.Initialize();
         using FileStream fs = SafePath.GetFile(GamePath, filePath).OpenRead();
         md.ComputeHash(fs);
-        var builder = new StringBuilder();
+        var builder = new StringBuilder("sha256:");
 
         foreach (byte num2 in md.Hash)
-            builder.Append(num2);
+            builder.Append(num2.ToString("x2"));
 
         md.Clear();
         return builder.ToString();
@@ -664,6 +663,7 @@ public static class Updater
                     try
                     {
                         Logger.Log("Updater: Trying to connect to update mirror " + updateMirrors[currentUpdateMirrorIndex].URL);
+                        SignedUpdates.RequireHttps(updateMirrors[currentUpdateMirrorIndex].URL);
 
                         FileStream fileStream = new FileStream(versionFile.FullName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
 
@@ -677,6 +677,8 @@ public static class Updater
                             }
                         }
 
+                        await SignedUpdates.VerifyDownloadedFileAsync(SharedHttpClient, versionFile.FullName,
+                            updateMirrors[currentUpdateMirrorIndex].URL + VERSION_FILE).ConfigureAwait(false);
                         break;
                     }
                     catch (Exception e)
@@ -695,6 +697,7 @@ public static class Updater
 
                 Logger.Log("Updater: Downloaded version information.");
                 var version = new IniFile(versionFile.FullName);
+                SignedUpdates.ValidateManifest(version, SafePath.CombineFilePath(GamePath, VERSION_FILE));
                 string versionString = version.GetStringValue("DTA", "Version", string.Empty);
                 string updaterVersionString = version.GetStringValue("DTA", "UpdaterVersion", "N/A");
                 string manualDownloadURLString = version.GetStringValue("DTA", "ManualDownloadURL", string.Empty);
@@ -703,6 +706,7 @@ public static class Updater
                 {
                     foreach (string key in version.GetSectionKeys("FileVersions"))
                     {
+                        SignedUpdates.ValidateRelativePath(key);
                         string[] tmp = version.GetStringValue("FileVersions", key, string.Empty).Split(',');
 
                         if (tmp.Length < 2)
@@ -763,7 +767,7 @@ public static class Updater
                 Logger.Log("Updater: Server game version is " + versionString + ", local version is " + GameVersion);
                 ServerGameVersion = versionString;
 
-                if (versionString == GameVersion)
+                if (versionString == GameVersion && !SignedUpdates.IsNewRelease(version, SafePath.CombineFilePath(GamePath, VERSION_FILE)))
                 {
                     VersionState = VersionState.UPTODATE;
                     versionFile.Delete();
@@ -819,6 +823,7 @@ public static class Updater
     /// </summary>
     private static async ValueTask ExecuteAfterUpdateScriptAsync()
     {
+        SignedUpdates.RequireHttps(updateMirrors[currentUpdateMirrorIndex].URL);
         Logger.Log("Updater: Downloading updateexec.");
         try
         {
@@ -842,6 +847,9 @@ public static class Updater
             return;
         }
 
+        await SignedUpdates.VerifyDownloadedFileAsync(SharedHttpClient,
+            SafePath.CombineFilePath(GamePath, "updateexec"),
+            updateMirrors[currentUpdateMirrorIndex].URL + "updateexec").ConfigureAwait(false);
         ExecuteScript("updateexec");
     }
 
@@ -851,6 +859,7 @@ public static class Updater
     /// <returns>True if succesful, otherwise false.</returns>
     private static async ValueTask<bool> ExecutePreUpdateScriptAsync()
     {
+        SignedUpdates.RequireHttps(updateMirrors[currentUpdateMirrorIndex].URL);
         Logger.Log("Updater: Downloading preupdateexec.");
         try
         {
@@ -874,6 +883,9 @@ public static class Updater
             return false;
         }
 
+        await SignedUpdates.VerifyDownloadedFileAsync(SharedHttpClient,
+            SafePath.CombineFilePath(GamePath, "preupdateexec"),
+            updateMirrors[currentUpdateMirrorIndex].URL + "preupdateexec").ConfigureAwait(false);
         ExecuteScript("preupdateexec");
         return true;
     }
@@ -1514,6 +1526,8 @@ public static class Updater
     /// <returns>Error message if something went wrong, otherwise null.</returns>
     private static async ValueTask<string> DownloadFileAsync(UpdaterFileInfo fileInfo)
     {
+        SignedUpdates.ValidateRelativePath(fileInfo.Filename);
+        SignedUpdates.RequireHttps(updateMirrors[currentUpdateMirrorIndex].URL);
         Logger.Log("Updater: Initializing download of file " + fileInfo.Filename);
 
         UpdateDownloadProgress(0);
@@ -1711,9 +1725,6 @@ public static class Updater
     /// <returns>Null if the file is intact, otherwise the actual file identifier.</returns>
     private static string CheckFileIdentifiers(string fileInfoFilename, string localFilename, string fileInfoIdentifier)
     {
-        if (ContainsAnyMask(fileInfoFilename))
-            return null;
-        
         string identifier;  identifier = GetUniqueIdForFile(localFilename);
         return fileInfoIdentifier == identifier ? null : identifier;
     }

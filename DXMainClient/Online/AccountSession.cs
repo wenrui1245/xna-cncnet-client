@@ -39,6 +39,8 @@ namespace DTAClient.Online
         /// <summary>Whether the current session belongs to an administrator.</summary>
         public static bool IsAdmin { get; private set; }
 
+        public static bool IsRemembered { get; private set; }
+
         /// <summary>The masked e-mail address of the current account (e.g. 3***6@qq.com).</summary>
         public static string MaskedEmail { get; private set; } = string.Empty;
 
@@ -65,20 +67,22 @@ namespace DTAClient.Online
             Kind = ParseKind(UserINISettings.Instance.AccountKind.Value);
             MaskedEmail = UserINISettings.Instance.AccountMaskedEmail.Value ?? string.Empty;
             IsAdmin = false; // refreshed from the server via /session/info after auto-login
+            IsRemembered = !string.IsNullOrEmpty(Token);
         }
 
         /// <summary>
         /// Stores a session and persists it into UserINISettings.
         /// </summary>
-        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null)
+        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null, bool remember = true)
         {
             Token = token ?? string.Empty;
             Nickname = nickname ?? string.Empty;
             Kind = kind;
             IsAdmin = isAdmin;
             MaskedEmail = maskedEmail ?? string.Empty;
+            IsRemembered = remember && kind == AccountKind.User;
 
-            UserINISettings.Instance.AccountToken.Value = EncryptStoredToken(Token);
+            UserINISettings.Instance.AccountToken.Value = IsRemembered ? EncryptStoredToken(Token) : string.Empty;
             UserINISettings.Instance.AccountNickname.Value = Nickname;
             UserINISettings.Instance.AccountKind.Value = KindToString(kind);
             UserINISettings.Instance.AccountMaskedEmail.Value = MaskedEmail;
@@ -124,7 +128,7 @@ namespace DTAClient.Online
                 return string.Empty;
 
             if (!stored.StartsWith(ENCRYPTED_TOKEN_PREFIX, StringComparison.Ordinal))
-                return stored; // legacy plaintext value
+                return string.Empty; // Invalidate credentials saved before secure storage was introduced.
 
             try
             {

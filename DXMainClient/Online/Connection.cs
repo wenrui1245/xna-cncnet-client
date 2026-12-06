@@ -7,7 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -54,7 +56,7 @@ namespace DTAClient.Online
                 {
                     // fallback to the hardcoded servers list
                     serversList = [
-                        "irc.gamesurge.net|GameSurge|6667,6660,6666,6668,6669",
+                        "1.13.193.56|War of Dawn Official|7000,8088",
                     ];
                 }
 
@@ -78,7 +80,7 @@ namespace DTAClient.Online
         private List<QueuedMessage> MessageQueue = new List<QueuedMessage>();
         private TimeSpan MessageQueueDelay;
 
-        private NetworkStream serverStream;
+        private Stream serverStream;
         private TcpClient tcpClient;
 
         volatile int reconnectCount = 0;
@@ -185,11 +187,33 @@ namespace DTAClient.Online
                         if (!client.Connected)
                         {
                             Logger.Log("Connecting to " + server.Host + " port " + server.Ports[i] + " timed out!");
+                            client.Dispose();
                             continue; // Start all over again, using the next port
                         }
 
                         Logger.Log("Succesfully connected to " + server.Host + " on port " + server.Ports[i]);
                         client.EndConnect(result);
+
+                        // Authenticate the server before sending credentials or announcing a connection.
+                        // SslStream performs normal certificate chain and hostname validation.
+                        var secureStream = new SslStream(client.GetStream(), false);
+                        try
+                        {
+                            secureStream.ReadTimeout = 10000;
+                            secureStream.WriteTimeout = 10000;
+                            secureStream.AuthenticateAsClient(ClientConfiguration.Instance.IrcTlsServerName,
+                                null, SslProtocols.Tls12, false);
+                        }
+                        catch
+                        {
+                            secureStream.Dispose();
+                            client.Dispose();
+                            throw;
+                        }
+
+                        tcpClient = client;
+                        serverStream = secureStream;
+                        serverStream.ReadTimeout = 1000;
 
                         _isConnected = true;
                         _attemptingConnection = false;
@@ -198,10 +222,6 @@ namespace DTAClient.Online
 
                         Thread sendQueueHandler = new Thread(RunSendQueue);
                         sendQueueHandler.Start();
-
-                        tcpClient = client;
-                        serverStream = tcpClient.GetStream();
-                        serverStream.ReadTimeout = 1000;
 
                         currentConnectedServerIP = server.Host;
                         HandleComm();
@@ -721,9 +741,8 @@ namespace DTAClient.Online
                             }
                             else if (capSubCommand == "NAK")
                             {
-                                // Server refused SASL; fall back to plain registration.
-                                Logger.Log("CAP REQ sasl was NAK'd; falling back to plain registration.");
-                                Register();
+                                Logger.Log("The server refused required SASL authentication.");
+                                disconnect = true;
                             }
                         }
                         break;
@@ -1054,7 +1073,7 @@ namespace DTAClient.Online
         /// </summary>
         private void SendSaslPlain()
         {
-            string payload = "\0" + ProgramConstants.PLAYERNAME + "\0" + AccountSession.Token;
+            string payload = "\0" + ProgramConstants.PLAYERNAME + "\0" + AccountSession.Token + "." + HwidUtil.GetHwid();
             SendMessage("AUTHENTICATE " + Convert.ToBase64String(Encoding.UTF8.GetBytes(payload)));
         }
 

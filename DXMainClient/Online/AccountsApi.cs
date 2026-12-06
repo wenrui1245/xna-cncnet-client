@@ -87,7 +87,7 @@ namespace DTAClient.Online
         /// </summary>
         public static string BaseUrl { get; } = LoadBaseUrl();
 
-        private const string DefaultBaseUrl = "http://1.13.193.56:8080/api";
+        private const string DefaultBaseUrl = "https://1.13.193.56/api";
 
         private static string LoadBaseUrl()
         {
@@ -98,8 +98,9 @@ namespace DTAClient.Online
 
                 string url = clientDefinitionsIni.GetStringValue("Settings", "AccountApiBaseUrl", string.Empty)?.Trim();
 
-                if (!string.IsNullOrEmpty(url))
-                    return url;
+                if (Uri.TryCreate(url, UriKind.Absolute, out var endpoint) &&
+                    endpoint.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(endpoint.UserInfo))
+                    return url.TrimEnd('/');
             }
             catch (Exception ex)
             {
@@ -210,6 +211,30 @@ namespace DTAClient.Online
                 ["code"] = code,
             });
 
+        public static ApiResult ResetPasswordInit(string account)
+            => Post("/password/reset/init", new Dictionary<string, string> { ["account"] = account });
+
+        public static ApiResult ResetPasswordConfirm(string account, string code, string newPassword)
+            => Post("/password/reset/confirm", new Dictionary<string, string>
+            {
+                ["account"] = account, ["code"] = code, ["newPassword"] = newPassword,
+            });
+
+        public static ApiResult ChangePassword(string token, string password, string newPassword)
+            => Post("/password/change", new Dictionary<string, string>
+            {
+                ["token"] = token, ["password"] = password, ["newPassword"] = newPassword,
+            });
+
+        public static ApiResult Logout(string token)
+            => Post("/logout", new Dictionary<string, string> { ["token"] = token });
+
+        public static ApiResult ListSessions(string token)
+            => Post("/session/list", new Dictionary<string, string> { ["token"] = token });
+
+        public static ApiResult RevokeAllSessions(string token)
+            => Post("/session/revoke-all", new Dictionary<string, string> { ["token"] = token });
+
         public static ApiResult Rename(string token, string newName)
             => Post("/rename", new Dictionary<string, string>
             {
@@ -237,7 +262,12 @@ namespace DTAClient.Online
         public static ApiResult GetBannedWords() => Get("/bannedwords");
 
         private static ApiResult Post(string path, Dictionary<string, string> body)
-            => Request("POST", path, JsonSerializer.Serialize(body));
+        {
+            if (body.ContainsKey("token"))
+                body["hwid"] = HwidUtil.GetHwid();
+
+            return Request("POST", path, JsonSerializer.Serialize(body));
+        }
 
         private static ApiResult Get(string path)
             => Request("GET", path, null);
@@ -248,6 +278,7 @@ namespace DTAClient.Online
             {
                 var request = (HttpWebRequest)WebRequest.Create(BaseUrl + path);
                 request.Method = method;
+                request.AllowAutoRedirect = false;
                 request.Timeout = TimeoutMs;
                 request.ReadWriteTimeout = TimeoutMs;
                 request.ContentType = "application/json; charset=utf-8";

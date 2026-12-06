@@ -62,3 +62,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Server scripts and systemd configuration are executed on Linux.
+/Scripts/Server/* text eol=lf

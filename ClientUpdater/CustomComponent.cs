@@ -165,10 +165,8 @@ public class CustomComponent
             progressMessageHandler = new(new HttpClientHandler
             {
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-                SslProtocols = System.Security.Authentication.SslProtocols.Tls |
-                    System.Security.Authentication.SslProtocols.Tls11 |
-                    System.Security.Authentication.SslProtocols.Tls12 |
-                    System.Security.Authentication.SslProtocols.Tls13,
+                AllowAutoRedirect = false,
+                SslProtocols = System.Security.Authentication.SslProtocols.Tls12,
             });
 
             using var httpClient = new HttpClient(progressMessageHandler, true);
@@ -176,6 +174,7 @@ public class CustomComponent
             progressMessageHandler = new(new SocketsHttpHandler
             {
                 PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+                AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All
             });
 
@@ -189,6 +188,8 @@ public class CustomComponent
             currentDownloadPercentage = -1;
             string uniqueIdForFile;
             string uriString = Updater.CurrentUpdateServerURL + Updater.VERSION_FILE;
+            SignedUpdates.RequireHttps(uriString);
+            SignedUpdates.ValidateRelativePath(LocalPath);
             string finalFileName = SafePath.CombineFilePath(Updater.GamePath, LocalPath);
             string finalFileNameTemp = FormattableString.Invariant($"{finalFileName}_u");
             string versionFileName = SafePath.CombineFilePath(Updater.GamePath, FormattableString.Invariant($"{Updater.VERSION_FILE}_cc"));
@@ -211,7 +212,9 @@ public class CustomComponent
                 }
             }
 
+            await SignedUpdates.VerifyDownloadedFileAsync(httpClient, versionFileName, uriString).ConfigureAwait(false);
             var version = new IniFile(versionFileName);
+            SignedUpdates.ValidateManifest(version, SafePath.CombineFilePath(Updater.GamePath, Updater.VERSION_FILE));
             string[] tmp = version.GetStringListValue("AddOns", ININame, string.Empty);
             Updater.GetArchiveInfo(version, LocalPath, out string archiveID, out int archiveSize);
             UpdaterFileInfo info = Updater.CreateFileInfo(finalFileName, tmp[0], Conversions.IntFromString(tmp[1], 0), archiveID, archiveSize);
@@ -219,6 +222,7 @@ public class CustomComponent
             Logger.Log("CustomComponent: Version info parsed. Proceeding to download component.");
             int num = 0;
             Uri downloadUri = GetDownloadUri(DownloadPath, info);
+            SignedUpdates.RequireHttps(downloadUri.AbsoluteUri);
             string downloadFileName = FormattableString.Invariant($"{GetArchivePath(finalFileName, info)}_u");
             Logger.Log("CustomComponent: Download URL for custom component " + GUIName + ": " + downloadUri.AbsoluteUri);
 

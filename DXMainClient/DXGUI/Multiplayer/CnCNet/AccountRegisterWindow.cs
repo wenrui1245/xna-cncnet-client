@@ -113,13 +113,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblPass = new XNALabel(WindowManager);
             lblPass.Name = "lblPass";
             lblPass.ClientRectangle = new Rectangle(12, y, 0, 0);
-            lblPass.Text = "Password (min. 6 characters):".L10N("Client:Main:WoDRegPass");
+            lblPass.Text = "Password (min. 12 characters):".L10N("Client:Main:WoDRegPass");
             AddChild(lblPass);
 
             tbPass = new XNAPasswordBox(WindowManager);
             tbPass.Name = "tbPass";
             tbPass.ClientRectangle = new Rectangle(12, lblPass.Bottom + 2, 200, 19);
-            tbPass.MaximumTextLength = 64;
+            tbPass.MaximumTextLength = 128;
             AddChild(tbPass);
 
             y = tbPass.Bottom + 8;
@@ -133,7 +133,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbPass2 = new XNAPasswordBox(WindowManager);
             tbPass2.Name = "tbPass2";
             tbPass2.ClientRectangle = new Rectangle(12, lblPass2.Bottom + 2, 200, 19);
-            tbPass2.MaximumTextLength = 64;
+            tbPass2.MaximumTextLength = 128;
             AddChild(tbPass2);
 
             y = tbPass2.Bottom + 8;
@@ -399,6 +399,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             if (pass != pass2)
             {
                 SetStatus("The passwords do not match.".L10N("Client:Main:WoDRegPassMismatch"), true);
+                return;
+            }
+
+            if (pass.Length < 12)
+            {
+                SetStatus("Use a password of at least 12 characters and enter it twice.".L10N("Client:Main:WoDSecurityPasswordHint"), true);
                 return;
             }
 

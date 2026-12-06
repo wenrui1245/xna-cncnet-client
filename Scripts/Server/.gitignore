@@ -1,0 +1,6 @@
+__pycache__/
+*.db*
+*.pem
+*.key
+secrets.json
+irc-auth.json

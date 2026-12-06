@@ -1,0 +1,32 @@
+[Unit]
+Description=War of Dawn accounts API
+After=network.target
+
+[Service]
+Type=simple
+User=wod-api
+Group=wod-api
+WorkingDirectory=/opt/wod-api
+ExecStart=/usr/bin/python3 /opt/wod-api/accounts_api.py
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+LoadCredential=secrets.json:/etc/wod-api/secrets.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=wod-api
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wod-api
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=512M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

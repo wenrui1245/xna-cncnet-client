@@ -37,6 +37,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private XNAClientButton btnHelp;
         private AccountHelpWindow helpWindow;
+        private AccountSecurityWindow securityWindow;
+        private XNAClientButton btnUnbind;
+        private XNAClientButton btnReset;
 
         /// <summary>Raised when a session is ready and the IRC connection should start.</summary>
         public event EventHandler Cancelled;
@@ -51,7 +54,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public override void Initialize()
         {
             Name = "CnCNetLoginWindow";
-            ClientRectangle = new Rectangle(0, 0, 320, 330);
+            ClientRectangle = new Rectangle(0, 0, 360, 380);
             BackgroundTexture = AssetLoader.LoadTextureUncached("logindialogbg.png");
 
             lblTitle = new XNALabel(WindowManager);
@@ -60,7 +63,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblTitle.Text = "WAR OF DAWN".L10N("Client:Main:WoDTitle");
             AddChild(lblTitle);
             lblTitle.CenterOnParent();
-            lblTitle.ClientRectangle = new Rectangle(lblTitle.X, 12, lblTitle.Width, lblTitle.Height);
+            lblTitle.ClientRectangle = new Rectangle(12, 12, lblTitle.Width, lblTitle.Height);
 
             lblStatus = new XNALabel(WindowManager);
             lblStatus.Name = "lblStatus";
@@ -78,7 +81,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbAccount = new XNATextBox(WindowManager);
             tbAccount.Name = "tbAccount";
             tbAccount.ClientRectangle = new Rectangle(12, lblAccount.Bottom + 2, 240, 19);
-            tbAccount.MaximumTextLength = ClientConfiguration.Instance.MaxNameLength;
+            tbAccount.MaximumTextLength = 254;
             tbAccount.IMEDisabled = true;
             AddChild(tbAccount);
 
@@ -91,7 +94,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbPassword = new XNAPasswordBox(WindowManager);
             tbPassword.Name = "tbPassword";
             tbPassword.ClientRectangle = new Rectangle(12, lblPassword.Bottom + 2, 240, 19);
-            tbPassword.MaximumTextLength = 64;
+            tbPassword.MaximumTextLength = 128;
             tbPassword.IMEDisabled = true;
             AddChild(tbPassword);
 
@@ -147,6 +150,22 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, helpWindow);
             helpWindow.Disable();
 
+            securityWindow = new AccountSecurityWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, securityWindow);
+            securityWindow.Disable();
+
+            btnUnbind = new XNAClientButton(WindowManager);
+            btnUnbind.ClientRectangle = new Rectangle(12, btnRegister.Bottom + 10, 160, 23);
+            btnUnbind.Text = "Change computer".L10N("Client:Main:WoDSecurityUnbind");
+            btnUnbind.LeftClick += (s, e) => securityWindow.Open(AccountSecurityMode.Unbind, tbAccount.Text);
+            AddChild(btnUnbind);
+
+            btnReset = new XNAClientButton(WindowManager);
+            btnReset.ClientRectangle = new Rectangle(Width - 172, btnUnbind.Y, 160, 23);
+            btnReset.Text = "Forgot password".L10N("Client:Main:WoDSecurityReset");
+            btnReset.LeftClick += (s, e) => securityWindow.Open(AccountSecurityMode.ResetPassword, tbAccount.Text);
+            AddChild(btnReset);
+
             base.Initialize();
 
             CenterOnParent();
@@ -154,7 +173,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void BtnCancel_LeftClick(object sender, EventArgs e)
         {
-            Cancelled?.Invoke(this, EventArgs.Empty);
+            // War of Dawn: without an account session the client has nothing
+            // else to offer, so cancelling the login exits the client
+            // (same behaviour as the guest trial ended window's Exit button).
+            Environment.Exit(0);
         }
 
         private void BtnRegister_LeftClick(object sender, EventArgs e)
@@ -174,6 +196,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnLogin.Enabled = !value;
             btnGuest.Enabled = !value;
             btnRegister.Enabled = !value;
+            btnUnbind.Enabled = !value;
+            btnReset.Enabled = !value;
+            tbAccount.Enabled = !value;
+            tbPassword.Enabled = !value;
         }
 
         private void BtnLogin_LeftClick(object sender, EventArgs e)
@@ -265,14 +291,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
-            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail);
-
-            if (!remember)
-            {
-                // Keep the token for this run only; don't persist it.
-                UserINISettings.Instance.AccountToken.Value = string.Empty;
-                UserINISettings.Instance.SaveSettings();
-            }
+            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail, remember);
 
             ProgramConstants.PLAYERNAME = nickname;
             UserINISettings.Instance.PlayerName.Value = nickname;
@@ -370,9 +389,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string maskedEmail = result.GetString("email_masked");
 
             if (kind == "guest")
-                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.Guest, false, maskedEmail);
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.Guest, false, maskedEmail, false);
             else
-                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail);
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail, AccountSession.IsRemembered);
 
             ProgramConstants.PLAYERNAME = AccountSession.Nickname;
             UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;

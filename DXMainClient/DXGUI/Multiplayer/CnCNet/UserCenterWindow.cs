@@ -49,6 +49,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private XNAClientButton btnHelp;
         private AccountHelpWindow helpWindow;
+        private AccountSecurityWindow securityWindow;
 
         // 60-second cooldown for requesting a new verification code.
         private XNATimerControl cooldownTimer;
@@ -140,7 +141,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbUnbindPass = new XNAPasswordBox(WindowManager);
             tbUnbindPass.Name = "tbUnbindPass";
             tbUnbindPass.ClientRectangle = new Rectangle(12, lblUnbindPass.Bottom + 4, 220, 19);
-            tbUnbindPass.MaximumTextLength = 64;
+            tbUnbindPass.MaximumTextLength = 128;
             AddChild(tbUnbindPass);
 
             y = tbUnbindPass.Bottom + 8;
@@ -183,7 +184,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnLogout.Name = "btnLogout";
             btnLogout.ClientRectangle = new Rectangle(12, Height - 62, 133, 23);
             btnLogout.Text = "LOG OUT".L10N("Client:Main:WoDLogout");
-            btnLogout.LeftClick += (s, e) => LogoutRequested?.Invoke(this, EventArgs.Empty);
+            btnLogout.LeftClick += (s, e) => Logout();
             AddChild(btnLogout);
 
             btnClose = new XNAClientButton(WindowManager);
@@ -205,6 +206,27 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             helpWindow = new AccountHelpWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, helpWindow);
             helpWindow.Disable();
+
+            securityWindow = new AccountSecurityWindow(WindowManager);
+            DarkeningPanel.AddAndInitializeWithControl(WindowManager, securityWindow);
+            securityWindow.Disable();
+            var btnChangePassword = new XNAClientButton(WindowManager);
+            btnChangePassword.ClientRectangle = new Rectangle(12, 434, 160, 23);
+            btnChangePassword.Text = "Change password".L10N("Client:Main:WoDSecurityChange");
+            btnChangePassword.LeftClick += (s, e) => securityWindow.Open(AccountSecurityMode.ChangePassword, AccountSession.Nickname);
+            AddChild(btnChangePassword);
+            var btnSessions = new XNAClientButton(WindowManager);
+            btnSessions.ClientRectangle = new Rectangle(Width - 172, 434, 160, 23);
+            btnSessions.Text = "Active sessions".L10N("Client:Main:WoDSecuritySessions");
+            btnSessions.LeftClick += (s, e) => securityWindow.Open(AccountSecurityMode.Sessions, AccountSession.Nickname);
+            AddChild(btnSessions);
+            EnabledChanged += (s, e) =>
+            {
+                bool show = AccountSession.Kind == AccountKind.User;
+                btnChangePassword.Visible = btnSessions.Visible = show;
+                if (!show)
+                    securityWindow.Disable();
+            };
 
             // 1-second timer that drives the send-code cooldown countdown.
             cooldownTimer = new XNATimerControl(WindowManager);
@@ -386,16 +408,35 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 tbUnbindCode.Text = string.Empty;
                 SetStatus(string.Empty, false);
                 SetUnbindResult("解绑成功！下次登录将绑定当前电脑。".L10N("Client:Main:WoDUnbindSuccess"), true);
+                Disable();
+                AccountSession.ClearSession();
                 return;
             }
 
-            string errorType = result.GetString("errorType");
-            if (errorType == "password")
-                SetUnbindResult("解绑失败！请填写正确的密码。".L10N("Client:Main:WoDUnbindFailPassword"), false);
-            else if (errorType == "code")
-                SetUnbindResult("解绑失败！请填写正确的验证码。".L10N("Client:Main:WoDUnbindFailCode"), false);
-            else
-                SetUnbindResult("解绑失败！请填写正确的验证码。".L10N("Client:Main:WoDUnbindFailCode"), false);
+            SetUnbindResult(result.Error ?? "Verification failed.", false);
+        }
+
+        private void Logout()
+        {
+            if (busy)
+                return;
+
+            string token = AccountSession.Token;
+            SetBusy(true);
+            btnLogout.Enabled = false;
+            new Thread(() =>
+            {
+                var result = AccountsApi.Logout(token);
+                WindowManager.AddCallback(new Action(() =>
+                {
+                    SetBusy(false);
+                    btnLogout.Enabled = true;
+                    if (result.Ok || result.StatusCode == 401)
+                        LogoutRequested?.Invoke(this, EventArgs.Empty);
+                    else
+                        SetStatus(result.Error ?? "Logout failed.", true);
+                }));
+            }) { IsBackground = true, Name = "WoDLogout" }.Start();
         }
 
         private void SetUnbindResult(string text, bool success)

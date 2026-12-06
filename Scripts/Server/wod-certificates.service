@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the War of Dawn IP TLS certificate
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/wod-certbot/bin/certbot renew --cert-name wod-ip --no-random-sleep-on-renew --deploy-hook /usr/local/sbin/wod-refresh-certificates

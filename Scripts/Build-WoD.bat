@@ -72,28 +72,20 @@ if /i "%MODE%"=="xna" goto done
 echo.
 echo === [4/5] WindowsGL net8.0-windows ===
 dotnet publish "%REPO%\DXMainClient\DXMainClient.csproj" --graph -c WindowsGLRelease -f net8.0-windows -o "%REPO%\Compiled\Resources\BinariesNET8\OpenGL" -property:SatelliteResourceLanguages=en
-if errorlevel 1 goto net8_warn
-if /i "%MODE%"=="net8" goto done
+if errorlevel 1 goto fail
 
 echo.
 echo === [5/5] UniversalGL net8.0 ===
 dotnet publish "%REPO%\DXMainClient\DXMainClient.csproj" --graph -c UniversalGLRelease -f net8.0 -o "%REPO%\Compiled\Resources\BinariesNET8\UniversalGL" -property:SatelliteResourceLanguages=en
-if errorlevel 1 goto net8_warn
+if errorlevel 1 goto fail
 
 goto done
-
-:net8_warn
-echo.
-echo [WARNING] A net8 target failed to build (this is a known issue with the
-echo common-assemblies move target; net8 binaries are optional - the mod runs
-echo on the net48 executables). Continuing with net48 results.
 
 :done
 echo.
 echo === Build finished. Output: %REPO%\Compiled\Resources ===
 
 if /i "%MODE%"=="deploy" goto deploy
-if /i "%MODE%"=="net8" exit /b 1
 exit /b 0
 
 :deploy
