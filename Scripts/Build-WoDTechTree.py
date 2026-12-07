@@ -36,6 +36,8 @@ PROTOCOL_IDS = {"WOD.PROTOCOL.RESOURCEDEVELOPMENT": "RESD",
 PROTOCOL_MILESTONES = {"T1XY": 1, "T2XY": 2}
 PROTOCOL_COOLDOWNS = {"BZJZ", "BZJZ2"}
 CONSTRUCTION_YARDS = {base for _, _, base, _ in FACTIONS}
+# These entries currently lack an English string in the mod's language table.
+ENGLISH_NAME_FALLBACKS = {"NAMISL2": "Nuclear Silo Upgrade: ICBM"}
 OPENING_PROTOCOL_EFFECTS = {
     "RESD": [
         "One of the three opening Allied protocols. Provides funds and unlocks the Ore Generator.",
@@ -310,7 +312,7 @@ class Catalog:
         variants = [next((table[k].splitlines()[0].strip() for k in keys if table.get(k)), "")
                     for table in self.languages]
         reference = self.dictionary.get(code, (None, None))[0]
-        english = variants[0] or fields.get("NAME") or reference or code
+        english = variants[0] or ENGLISH_NAME_FALLBACKS.get(code) or fields.get("NAME") or reference or code
         csf_name = next((self.csf[k].strip().splitlines()[0].strip() for k in keys if self.csf.get(k, "").strip()), "")
         simplified = variants[1] or csf_name or reference or fields.get("$NAME") or english
         return [english, simplified, variants[2] or traditional(simplified)]
