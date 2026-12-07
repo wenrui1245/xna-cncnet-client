@@ -565,7 +565,7 @@ class Catalog:
         print(f"{country}: " + ", ".join(f"{stage}={sum(e['Tier'] == stage for e in entries)}" for stage in range(1, 5)))
         return entries
 
-    def build(self, promo):
+    def build(self, promo, clover):
         poster = Image.open(promo).convert("RGBA")
         scale = poster.width / 1000
         groups = []
@@ -593,6 +593,9 @@ class Catalog:
                 flag_items.append({"Names": labels, "Flag": flag_index,
                                    "Entries": self.roster(country, faction, base)})
             groups.append({"Names": name, "Logo": self.identities.add(logo.crop(mask.getbbox())), "Countries": flag_items})
+        with Image.open(clover) as emblem:
+            groups.append({"Names": ["Four-leaf Clover Legion", "四叶草联合军团", "四葉草聯合軍團"],
+                           "Logo": self.identities.add(emblem.convert("RGBA")), "Countries": []})
         return {"Factions": groups, "Objects": self.objects}
 
 
@@ -602,12 +605,14 @@ def main():
     parser.add_argument("dictionary", type=Path)
     parser.add_argument("poster", type=Path)
     parser.add_argument("--output", default=Path(__file__).resolve().parents[1] / "DXMainClient/TechTreeAssets", type=Path)
+    parser.add_argument("--clover-logo", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "DXMainClient/TechTreeAssets/clover-insignia.png")
     args = parser.parse_args()
     with ExitStack() as stack:
         atlas = Atlas(80, 60, 16)
         identities = Atlas(192, 112, 4)
         catalog = Catalog(args.mod, args.dictionary, Cameos(args.mod, stack), atlas, identities)
-        result = catalog.build(args.poster)
+        result = catalog.build(args.poster, args.clover_logo)
         args.output.mkdir(parents=True, exist_ok=True)
         (args.output / "tree.json").write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         atlas.save(args.output / "icons.png")

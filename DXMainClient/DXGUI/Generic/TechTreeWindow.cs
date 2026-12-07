@@ -25,7 +25,8 @@ internal sealed class TechTreeWindow : XNAWindow
     private static readonly Color Surface = new(12, 26, 38);
     private static readonly Color PrimaryText = new(222, 235, 243);
     private static readonly Color Secondary = new(148, 174, 193);
-    private static readonly Color[] FactionColors = [new(94, 193, 253), new(255, 121, 111), new(211, 152, 250)];
+    private static readonly Color[] FactionColors =
+        [new(94, 193, 253), new(255, 121, 111), new(211, 152, 250), new(122, 234, 187)];
 
     private readonly Action returnToExtras;
     private readonly List<HitTarget> targets = new();
@@ -60,6 +61,7 @@ internal sealed class TechTreeWindow : XNAWindow
     }
 
     private TechTreeFaction Faction => catalog.Factions[factionIndex];
+    private bool FactionAvailable => Faction.Countries.Length > 0;
     private TechTreeCountry Country => Faction.Countries[countryIndex];
     private Color Accent => FactionColors[factionIndex];
     private int Columns => Math.Max(1, (unitPanel.Width - Gap) / 114);
@@ -152,7 +154,7 @@ internal sealed class TechTreeWindow : XNAWindow
     private void ShowOverview(bool active)
     {
         overviewMode = active;
-        if (overviewMode)
+        if (overviewMode && FactionAvailable)
             overview.Enable();
         else
             overview.Disable();
@@ -160,7 +162,8 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void SelectTier()
     {
-        tierEntries = Country.Entries.Where(entry => entry.Tier == tier)
+        IEnumerable<TechTreeEntry> entries = FactionAvailable ? Country.Entries : [];
+        tierEntries = entries.Where(entry => entry.Tier == tier)
             .OrderBy(entry => catalog.Objects[entry.Id].Category switch
             {
                 "License" or "Protocol" => 0,
@@ -213,7 +216,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     public override void OnMouseScrolled(InputEventArgs e)
     {
-        if (overviewMode)
+        if (overviewMode || !FactionAvailable)
             return;
 
         Point pointer = GetCursorPoint();
@@ -245,6 +248,7 @@ internal sealed class TechTreeWindow : XNAWindow
                     overviewCountry = -1;
                     SelectTier();
                     UpdateOverview();
+                    ShowOverview(overviewMode);
                     break;
                 case Target.Country:
                     overviewCountry = target.Index;
@@ -299,9 +303,15 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawRectangle(new Rectangle(0, 0, Width, Height), Accent * 0.58f);
         DrawStringWithShadow("Tech Tree".L10N("Client:TechTree:Title"), 1, new Vector2(16, 15), PrimaryText);
         FillRectangle(new Rectangle(16, 47, Width - 32, 1), Accent * 0.38f);
-        DrawViewSwitcher(pointer);
         DrawNavigation(pointer);
         DrawFactionBanner();
+        if (!FactionAvailable)
+        {
+            DrawUnavailable();
+            return;
+        }
+
+        DrawViewSwitcher(pointer);
         if (overviewMode)
         {
             DrawOverviewGroups(pointer);
@@ -330,18 +340,24 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void DrawNavigation(Point pointer)
     {
+        const int top = 67;
+        const int factionStep = 55;
         FillRectangle(new Rectangle(16, 58, RailWidth, Height - 74), Surface);
         for (int i = 0; i < catalog.Factions.Length; i++)
         {
             TechTreeFaction faction = catalog.Factions[i];
-            var bounds = new Rectangle(24, 67 + i * 55, RailWidth - 16, 50);
+            var bounds = new Rectangle(24, top + i * factionStep, RailWidth - 16, 50);
             DrawChoice(bounds, Target.Faction, i, factionIndex == i, pointer, FactionColors[i]);
             DrawIdentity(faction.Logo, new Rectangle(bounds.X + 2, bounds.Y + 4, 71, 42));
             DrawLabel(Label(faction.Names), 0, bounds.X + 75, bounds.Y + 17, bounds.Width - 80, PrimaryText);
         }
 
-        DrawStringWithShadow("Subfactions".L10N("Client:TechTree:Subfactions"), 0, new Vector2(24, 244), Secondary);
-        int y = 267;
+        if (!FactionAvailable)
+            return;
+
+        int headingY = top + catalog.Factions.Length * factionStep + 12;
+        DrawStringWithShadow("Subfactions".L10N("Client:TechTree:Subfactions"), 0, new Vector2(24, headingY), Secondary);
+        int y = headingY + 23;
         if (overviewMode)
         {
             var bounds = new Rectangle(24, y, RailWidth - 16, 40);
@@ -368,7 +384,11 @@ internal sealed class TechTreeWindow : XNAWindow
         FillRectangle(banner, Surface);
         FillRectangle(new Rectangle(x, banner.Y, 3, banner.Height), Accent);
         DrawIdentity(Faction.Logo, new Rectangle(x + 8, 61, 92, 54));
-        if (overviewMode && overviewCountry < 0)
+        if (!FactionAvailable)
+        {
+            DrawLabel(Label(Faction.Names), 1, x + 111, 78, banner.Width - 124, PrimaryText);
+        }
+        else if (overviewMode && overviewCountry < 0)
         {
             DrawLabel(Label(Faction.Names), 1, x + 111, 71, banner.Width - 124, PrimaryText);
             DrawLabel(WholeFactionLabel, 0, x + 111, 94, banner.Width - 124, Secondary);
@@ -379,6 +399,16 @@ internal sealed class TechTreeWindow : XNAWindow
             DrawLabel(Label(Country.Names), 1, x + 203, 71, banner.Width - 216, PrimaryText);
             DrawLabel(Label(Faction.Names), 0, x + 203, 94, banner.Width - 216, Secondary);
         }
+    }
+
+    private void DrawUnavailable()
+    {
+        var bounds = new Rectangle(sourcePanel.X, 130, unitPanel.Right - sourcePanel.X, Height - 146);
+        FillRectangle(bounds, Surface);
+        string status = "Not yet available".L10N("Client:TechTree:NotAvailable");
+        Vector2 size = Renderer.GetTextDimensions(status, 1);
+        DrawStringWithShadow(status, 1,
+            new Vector2(bounds.Center.X - size.X / 2, bounds.Center.Y - size.Y / 2), Accent);
     }
 
     private void DrawTiers(Point pointer)
