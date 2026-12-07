@@ -17,17 +17,17 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
 {
     private const int Margin = 14;
     private const int HeaderBottom = 86;
+    private static readonly Color PanelColor = new(8, 19, 26);
     private static readonly Color TooltipText = new(131, 232, 237);
     private readonly TechTreeObject item;
     private readonly int language;
     private readonly Texture2D icons;
     private readonly Point openedFrom;
-    private RenderTarget2D? motionSurface;
     private readonly string cost = "";
     private readonly string buildTime = "";
     private readonly string? power;
 
-    public TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language, Texture2D icons,
+    private TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language, Texture2D icons,
         Point openedFrom) : base(manager)
     {
         this.item = item;
@@ -44,7 +44,12 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
         }
     }
 
-    protected override bool LockInputDuringOpening => true;
+    public static void Show(WindowManager manager, TechTreeObject item, int language, Texture2D icons, Point origin)
+    {
+        var panel = new DetailsBackdrop(manager);
+        manager.AddAndInitializeControl(panel);
+        panel.AddChild(new TechTreeDetailsWindow(manager, item, language, icons, origin));
+    }
 
     private int HeaderTextX => item.Icon < 0 ? Margin : Margin + TechTreePackage.IconWidth + 14;
 
@@ -53,9 +58,6 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
         Name = nameof(TechTreeDetailsWindow);
         ClientRectangle = new Rectangle(0, 0, Math.Min(620, WindowManager.RenderResolutionX - 32),
             Math.Min(456, WindowManager.RenderResolutionY - 36));
-        BackgroundTexture = AssetLoader.CreateTexture(new Color(8, 19, 26), 1, 1);
-        PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
-
         var heading = new XNALabel(WindowManager)
         {
             Name = "lblTechTreeDetailsName",
@@ -91,57 +93,13 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
         CenterOnParent();
         Point center = GetWindowRectangle().Center;
         var direction = new Vector2(openedFrom.X - center.X, openedFrom.Y - center.Y);
-        UseWindowMotion(Vector2.Clamp(direction * 0.10f, new Vector2(-13), new Vector2(13)), 160f, 140f);
+        UseWindowMotion(Vector2.Clamp(direction * 0.08f, new Vector2(-12), new Vector2(12)), 165f, 140f);
         StartOpeningMotion();
     }
 
+    protected override void DrawPanel() => FillControlArea(PanelColor);
+
     public override void Draw(GameTime gameTime)
-    {
-        if (MotionProgress >= 1f)
-        {
-            DrawContents(gameTime);
-            return;
-        }
-
-        var viewport = WindowManager.GraphicsDevice.Viewport;
-        if (motionSurface == null || motionSurface.Width != viewport.Width || motionSurface.Height != viewport.Height)
-        {
-            motionSurface?.Dispose();
-            motionSurface = new RenderTarget2D(WindowManager.GraphicsDevice, viewport.Width, viewport.Height,
-                false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-        }
-
-        Renderer.PushRenderTarget(motionSurface);
-        try
-        {
-            WindowManager.GraphicsDevice.Clear(Color.Transparent);
-            DrawContents(gameTime);
-        }
-        finally
-        {
-            Renderer.PopRenderTarget();
-        }
-
-        Rectangle source = RenderRectangle();
-        float scale = MathHelper.Lerp(0.97f, 1f, MotionProgress);
-        int width = (int)Math.Round(source.Width * scale);
-        int height = (int)Math.Round(source.Height * scale);
-        var destination = new Rectangle(source.X + (source.Width - width) / 2,
-            source.Y + (source.Height - height) / 2, width, height);
-        var settings = Renderer.GetCurrentSettings();
-        Renderer.PushSettings(new SpriteBatchSettings(settings.SpriteSortMode, settings.BlendState, SamplerState.LinearClamp,
-            settings.DepthStencilState, settings.RasterizerState, settings.Effect));
-        try
-        {
-            Renderer.DrawTexture(motionSurface, source, destination, Color.White);
-        }
-        finally
-        {
-            Renderer.PopSettings();
-        }
-    }
-
-    private void DrawContents(GameTime gameTime)
     {
         base.Draw(gameTime);
         FillRectangle(new Rectangle(Margin, HeaderBottom, Width - Margin * 2, 1), TooltipText * 0.32f);
@@ -208,28 +166,43 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
 
     private void Close()
     {
-        if (Parent is DarkeningPanel panel)
+        if (Parent is DetailsBackdrop panel)
         {
             CloseWithMotion(() =>
             {
                 WindowManager.RemoveControl(panel);
                 panel.Kill();
-                panel.BackgroundTexture?.Dispose();
             });
         }
     }
 
-    public override void Kill()
+    private sealed class DetailsBackdrop : DarkeningPanel
     {
-        motionSurface?.Dispose();
-        BackgroundTexture?.Dispose();
-        base.Kill();
+        public DetailsBackdrop(WindowManager manager) : base(manager)
+        {
+        }
+
+        public override void Kill()
+        {
+            base.Kill();
+            RenderTarget?.Dispose();
+            RenderTarget = null;
+            BackgroundTexture?.Dispose();
+            BackgroundTexture = null;
+        }
     }
 
     private sealed class DetailsScrollPanel : XNAScrollPanel
     {
         public DetailsScrollPanel(WindowManager manager) : base(manager)
         {
+        }
+
+        public override void Kill()
+        {
+            base.Kill();
+            RenderTarget?.Dispose();
+            RenderTarget = null;
         }
 
         public void SetText(string text)

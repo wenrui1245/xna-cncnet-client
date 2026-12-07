@@ -460,8 +460,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void OpenDetails(TechTreeEntry entry)
     {
-        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language, icons, Cursor.Location);
-        DarkeningPanel.AddAndInitializeWithControl(WindowManager, details);
+        TechTreeDetailsWindow.Show(WindowManager, catalog.Objects[entry.Id], language, icons, Cursor.Location);
     }
 
     public override void Update(GameTime gameTime)

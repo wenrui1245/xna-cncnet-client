@@ -37,9 +37,6 @@ namespace ClientGUI
             }
         }
 
-        protected float MotionProgress => motion?.Progress ?? 1f;
-        protected virtual bool LockInputDuringOpening => false;
-
         protected void UseWindowMotion(Vector2 offset, float openMilliseconds = 220f, float closeMilliseconds = 150f)
         {
             if (string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
@@ -71,7 +68,7 @@ namespace ClientGUI
 
         private void UpdateMotionInput()
         {
-            if (motion?.Active == true && (LockInputDuringOpening || motion.Closing))
+            if (motion?.Closing == true)
             {
                 inputBeforeMotion ??= InputEnabled;
                 InputEnabled = false;
