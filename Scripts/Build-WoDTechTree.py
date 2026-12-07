@@ -317,6 +317,32 @@ class Catalog:
         simplified = variants[1] or csf_name or reference or fields.get("$NAME") or english
         return [english, simplified, variants[2] or traditional(simplified)]
 
+    def descriptions(self, code, fields):
+        keys = (fields.get("UIDESCRIPTION", "").upper(), "DESCRIPTION:" + code)
+
+        def lookup(table):
+            return next((table[key].strip() for key in keys if table.get(key, "").strip()), "")
+
+        descriptions = [lookup(table) for table in self.languages]
+        descriptions[1] = descriptions[1] or lookup(self.csf)
+        descriptions[2] = descriptions[2] or traditional(descriptions[1])
+        return descriptions
+
+    def production(self, fields, category):
+        if category in ("Protocol", "License", "Superweapon"):
+            return None
+
+        general = self.rules["GENERAL"]
+        cost = int(float(fields.get("COST", "0")))
+        has_power = category == "Building" or general.get("UNITPOWERDRAIN", "no").lower() in ("yes", "true", "1")
+        power = int(fields.get("POWER", "0")) if has_power else 0
+        # Match the tooltip's base time at full power with a single factory.
+        frames = int(cost * float(general["BUILDSPEED"]) * (900 / 1000))
+        frames = int(frames * float(fields.get("BUILDTIMEMULTIPLIER", "1")))
+        if category == "Building" and fields.get("WALL", "no").lower() in ("yes", "true", "1"):
+            frames = int(frames * float(general.get("WALLBUILDSPEEDCOEFFICIENT", "0.5")))
+        return {"Cost": cost, "Power": power, "BuildFrames": max(54, frames)}
+
     def object(self, code):
         if code in self.objects:
             return
@@ -350,6 +376,11 @@ class Catalog:
         if icon is None and code not in LICENSES:
             self.missing_icons.add(code)
         self.objects[code] = {"Names": self.names(code, fields), "Category": category, "Icon": self.atlas.add(icon)}
+        descriptions = self.descriptions(code, fields)
+        if any(descriptions):
+            self.objects[code]["Description"] = descriptions
+        if production := self.production(fields, category):
+            self.objects[code]["Production"] = production
         if category == "Building" and fields.get("BUILDCAT", "").lower() == "combat":
             self.objects[code]["IsDefense"] = True
         if code in OPENING_PROTOCOL_EFFECTS:
@@ -416,7 +447,12 @@ class Catalog:
         return grants
 
     def append_entry(self, entries, code, stage, sources, requirements, blockers=(), stolen=(), granted_by=()):
-        requirements = [group for group in requirements if group]
+        # Placement variants can resolve to the same prerequisite after the displayed IDs are mapped.
+        grouped = {}
+        for group in requirements:
+            if group:
+                grouped.setdefault(frozenset(group), group)
+        requirements = list(grouped.values())
         for obj in sorted({code, *sources, *blockers, *stolen, *granted_by,
                            *(item for group in requirements for item in group)}):
             self.object(obj)

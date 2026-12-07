@@ -95,6 +95,7 @@ internal sealed class TechTreeWindow : XNAWindow
             : locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
         overview = new TechTreeOverview(WindowManager, language);
+        overview.EntryActivated += OpenDetails;
         AddChild(overview);
         closeButton = new XNAClientButton(WindowManager)
         {
@@ -156,7 +157,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
         try
         {
-            var package = TechTreePackage.Read(dialog.FileName);
+            var package = TechTreePackage.Read(dialog.FileName, builtInCatalog);
             ApplyPackage(package, install: true);
             installedStamp = GetInstalledStamp();
             importFailed = false;
@@ -209,7 +210,7 @@ internal sealed class TechTreeWindow : XNAWindow
             if (stamp == null)
                 UseTree(builtInCatalog, builtInIcons, builtInIdentities);
             else
-                ApplyPackage(TechTreePackage.Read(InstalledPath), install: false);
+                ApplyPackage(TechTreePackage.Read(InstalledPath, builtInCatalog), install: false);
         }
         catch (Exception ex) when (IsPackageError(ex))
         {
@@ -436,6 +437,7 @@ internal sealed class TechTreeWindow : XNAWindow
                     break;
                 case Target.Unit:
                     unitIndex = target.Index;
+                    OpenDetails(displayedEntries[unitIndex]);
                     break;
                 case Target.View:
                     ShowOverview(target.Index == 0);
@@ -451,6 +453,12 @@ internal sealed class TechTreeWindow : XNAWindow
             e.Handled = true;
             return;
         }
+    }
+
+    private void OpenDetails(TechTreeEntry entry)
+    {
+        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language);
+        DarkeningPanel.AddAndInitializeWithControl(WindowManager, details);
     }
 
     public override void Update(GameTime gameTime)

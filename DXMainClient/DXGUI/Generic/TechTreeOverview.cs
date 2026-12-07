@@ -56,6 +56,8 @@ internal sealed class TechTreeOverview : XNAControl
         scrollBar = new XNAScrollBar(manager);
     }
 
+    public event Action<TechTreeEntry>? EntryActivated;
+
     public IReadOnlyList<Variant> SelectionVariants => selectedCard?.Variants ?? [];
     public int SelectedVariant => selectedVariant;
     public Variant? Selection => selectedCard?.Variants[selectedVariant];
@@ -274,6 +276,7 @@ internal sealed class TechTreeOverview : XNAControl
 
                     view.selectedCard = section.Cards[i];
                     view.selectedVariant = 0;
+                    view.EntryActivated?.Invoke(view.selectedCard.Variants[0].Entry);
                     break;
                 }
 

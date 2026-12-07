@@ -24,13 +24,13 @@ internal sealed record TechTreePackage(TechTreeCatalog Catalog, byte[] Icons, by
     private const string CatalogFile = "tree-v1.json";
     private const string IconsFile = "icons.png";
     private const string IdentitiesFile = "identities.png";
-    private const int MaxCatalogBytes = 2 * 1024 * 1024;
+    private const int MaxCatalogBytes = 4 * 1024 * 1024;
     private const int MaxAtlasBytes = 16 * 1024 * 1024;
 
     public static string InstalledPath(string resources) =>
         Path.Combine(resources, "TechTree", InstalledFile);
 
-    public static TechTreePackage Read(string path)
+    public static TechTreePackage Read(string path, TechTreeCatalog? builtIn = null)
     {
         using var file = File.OpenRead(path);
         Require(file.Length <= MaxCatalogBytes + 2L * MaxAtlasBytes + 4096, "The package is too large.");
@@ -43,6 +43,7 @@ internal sealed record TechTreePackage(TechTreeCatalog Catalog, byte[] Icons, by
         var package = new TechTreePackage(catalog, ReadEntry(archive, IconsFile, MaxAtlasBytes),
             ReadEntry(archive, IdentitiesFile, MaxAtlasBytes));
         package.Validate();
+        catalog.Normalize(builtIn);
         return package;
     }
 
@@ -93,7 +94,9 @@ internal sealed record TechTreePackage(TechTreeCatalog Catalog, byte[] Icons, by
                 ValidNames(item.Names) && item.Category is "Building" or "Infantry" or "Vehicle" or "Naval" or
                     "Aircraft" or "Protocol" or "License" or "Superweapon" &&
                 item.Icon >= -1 && item.Icon < iconSlots &&
-                (item.ProtocolEffect == null || ValidNames(item.ProtocolEffect, allowEmpty: true)),
+                (item.ProtocolEffect == null || ValidText(item.ProtocolEffect, 1000)) &&
+                (item.Description == null || ValidText(item.Description, 4096)) &&
+                (item.Production == null || item.Production.BuildFrames >= 0),
                 "Invalid tech tree object: " + pair.Key);
         }
 
@@ -128,9 +131,11 @@ internal sealed record TechTreePackage(TechTreeCatalog Catalog, byte[] Icons, by
     private bool ValidLinks(string[]? ids) => ids is { Length: <= 64 } && ids.All(HasObject) &&
         ids.Distinct(StringComparer.Ordinal).Count() == ids.Length;
 
-    private static bool ValidNames(string[]? names, bool allowEmpty = false) =>
-        names is { Length: 3 } && names.All(name => name != null &&
-            name.Length <= (allowEmpty ? 1000 : 120) && (allowEmpty || !string.IsNullOrWhiteSpace(name)));
+    private static bool ValidNames(string[]? names) =>
+        ValidText(names, 120) && names!.All(name => !string.IsNullOrWhiteSpace(name));
+
+    private static bool ValidText(string[]? values, int maxLength) =>
+        values is { Length: 3 } && values.All(value => value != null && value.Length <= maxLength);
 
     private static int ReadAtlasSlots(byte[] png, int width, int tileHeight, int maxRows)
     {
