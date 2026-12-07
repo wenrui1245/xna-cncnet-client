@@ -1,13 +1,12 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 
 using ClientCore.Extensions;
-using ClientCore.I18N;
 using ClientGUI;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
@@ -16,45 +15,66 @@ namespace DTAClient.DXGUI.Generic;
 
 internal sealed class TechTreeDetailsWindow : XNAWindow
 {
+    private const int Margin = 14;
+    private const int HeaderBottom = 86;
+    private static readonly Color TooltipText = new(131, 232, 237);
     private readonly TechTreeObject item;
     private readonly int language;
+    private readonly Texture2D icons;
+    private readonly string cost = "";
+    private readonly string buildTime = "";
+    private readonly string? power;
 
-    public TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language) : base(manager)
+    public TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language, Texture2D icons) : base(manager)
     {
         this.item = item;
         this.language = language;
+        this.icons = icons;
+        if (item.Production is { } stats)
+        {
+            cost = (stats.Cost < 0 ? "+$" : "$") + Math.Abs((long)stats.Cost).ToString(CultureInfo.InvariantCulture);
+            int seconds = stats.BuildFrames / 15;
+            buildTime = FormattableString.Invariant($"{seconds / 60:00}:{seconds % 60:00}");
+            if (stats.Power != 0)
+                power = stats.Power.ToString("+0;-0", CultureInfo.InvariantCulture);
+        }
     }
+
+    private int HeaderTextX => item.Icon < 0 ? Margin : Margin + TechTreePackage.IconWidth + 14;
 
     public override void Initialize()
     {
         Name = nameof(TechTreeDetailsWindow);
         ClientRectangle = new Rectangle(0, 0, Math.Min(620, WindowManager.RenderResolutionX - 32),
             Math.Min(456, WindowManager.RenderResolutionY - 36));
-        BackgroundTexture = AssetLoader.CreateTexture(new Color(12, 26, 38), 1, 1);
+        BackgroundTexture = AssetLoader.CreateTexture(new Color(8, 19, 26), 1, 1);
         PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
 
         var heading = new XNALabel(WindowManager)
         {
             Name = "lblTechTreeDetailsName",
             FontIndex = 1,
-            Text = Renderer.GetStringWithLimitedWidth(item.Names[language], 1, Width - 28),
-            ClientRectangle = new Rectangle(14, 13, 0, 0)
+            Text = Renderer.GetStringWithLimitedWidth(item.Names[language], 1, Width - HeaderTextX - Margin),
+            TextColor = TooltipText,
+            ClientRectangle = new Rectangle(HeaderTextX, 21, 0, 0)
         };
         AddChild(heading);
 
         var scroll = new DetailsScrollPanel(WindowManager)
         {
             Name = "techTreeDetailsScroll",
-            ClientRectangle = new Rectangle(14, 45, Width - 28, Height - 90),
+            ClientRectangle = new Rectangle(Margin, HeaderBottom + 7, Width - Margin * 2, Height - HeaderBottom - 52),
             AllowScroll = (false, true)
         };
         AddChild(scroll);
-        scroll.SetText(DetailsText());
+        scroll.SetText(GameDescription());
 
         var back = new XNAClientButton(WindowManager)
         {
             Name = "btnTechTreeDetailsBack",
             Text = "Back".L10N("Client:TechTree:Back"),
+            IdleTexture = AssetLoader.LoadTextureUncached("133pxbtn.png"),
+            HoverTexture = AssetLoader.LoadTextureUncached("133pxbtn_c.png"),
             ClientRectangle = new Rectangle((Width - UIDesignConstants.BUTTON_WIDTH_133) / 2,
                 Height - 33, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT)
         };
@@ -65,31 +85,61 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
         CenterOnParent();
     }
 
-    private string DetailsText()
+    public override void Draw(GameTime gameTime)
     {
-        var lines = new List<string>();
-        if (item.Production is { } stats)
+        base.Draw(gameTime);
+        FillRectangle(new Rectangle(Margin, HeaderBottom, Width - Margin * 2, 1), TooltipText * 0.32f);
+        if (item.Icon >= 0)
         {
-            CultureInfo culture = Translation.Instance.Culture;
-            int seconds = stats.BuildFrames / 15;
-            lines.Add("Cost".L10N("Client:TechTree:DetailCost") + "  " + stats.Cost.ToString("N0", culture));
-            lines.Add(stats.Power > 0
-                ? "Power output".L10N("Client:TechTree:DetailPowerOutput") + "  +" + stats.Power.ToString("N0", culture)
-                : "Power use".L10N("Client:TechTree:DetailPowerUse") + "  " + (-(long)stats.Power).ToString("N0", culture));
-            lines.Add("Base build time".L10N("Client:TechTree:DetailBuildTime") + "  " +
-                string.Format(culture, "{0}:{1:00}", seconds / 60, seconds % 60));
-            lines.Add("One factory, full power, game time.".L10N("Client:TechTree:DetailTimeBasis"));
-            lines.Add("");
+            int slot = item.Icon;
+            const int width = TechTreePackage.IconWidth;
+            const int height = TechTreePackage.IconHeight;
+            var bounds = new Rectangle(Margin, 13, width, height);
+            var source = new Rectangle(slot % TechTreePackage.IconColumns * width,
+                slot / TechTreePackage.IconColumns * height, width, height);
+            DrawTexture(icons, source, bounds, Color.White);
+            DrawRectangle(bounds, TooltipText * 0.45f);
         }
 
+        if (item.Production != null)
+            DrawProductionStats();
+    }
+
+    private void DrawProductionStats()
+    {
+        const int y = 49;
+        const int gap = 14;
+        int x = HeaderTextX;
+        DrawStringWithShadow(cost, 0, new Vector2(x, y), TooltipText);
+        x += (int)Math.Ceiling(Renderer.GetTextDimensions(cost, 0).X) + gap;
+
+        Vector2 clockCenter = new(x + 5, y + 8);
+        Point origin = GetRenderPoint();
+        Renderer.DrawCircle(new Vector2(origin.X, origin.Y) + clockCenter, 4.5f, TooltipText, 12);
+        DrawLine(clockCenter - new Vector2(0, 3), clockCenter, TooltipText);
+        DrawLine(clockCenter, clockCenter + new Vector2(2, 1), TooltipText);
+        FillRectangle(new Rectangle(x + 4, y + 1, 3, 1), TooltipText);
+        x += 13;
+        DrawStringWithShadow(buildTime, 0, new Vector2(x, y), TooltipText);
+
+        if (power != null)
+        {
+            x += (int)Math.Ceiling(Renderer.GetTextDimensions(buildTime, 0).X) + gap;
+            DrawLine(new Vector2(x + 7, y + 2), new Vector2(x + 2, y + 9), TooltipText);
+            DrawLine(new Vector2(x + 2, y + 9), new Vector2(x + 7, y + 9), TooltipText);
+            DrawLine(new Vector2(x + 7, y + 9), new Vector2(x + 3, y + 15), TooltipText);
+            DrawStringWithShadow(power, 0, new Vector2(x + 12, y), TooltipText);
+        }
+    }
+
+    private string GameDescription()
+    {
         string? description = item.Description?[language];
         if (string.IsNullOrWhiteSpace(description))
             description = item.ProtocolEffect?[language];
-        lines.Add("Game description".L10N("Client:TechTree:DetailDescription"));
-        lines.Add(string.IsNullOrWhiteSpace(description)
+        return string.IsNullOrWhiteSpace(description)
             ? "No game description is available.".L10N("Client:TechTree:DetailNoDescription")
-            : description!);
-        return string.Join("\n", lines);
+            : description!;
     }
 
     public override void Update(GameTime gameTime)
@@ -131,6 +181,7 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
                 Name = "techTreeDetailsText",
                 ClientRectangle = new Rectangle(4, 4, Width - 34, 26),
                 DrawBorders = false,
+                TextColor = TooltipText,
                 Alpha = 0.0f
             };
             block.Text = Renderer.GetSafeString(text, block.FontIndex);

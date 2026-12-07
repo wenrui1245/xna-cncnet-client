@@ -109,6 +109,7 @@ internal sealed class TechTreeWindow : XNAWindow
         importButton = new XNAClientButton(WindowManager)
         {
             Name = "btnTechTreeImport",
+            ClientRectangle = new Rectangle(0, 0, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT),
             Text = "Import tree".L10N("Client:TechTree:Import")
         };
         importButton.LeftClick += (_, _) => ImportPackage();
@@ -117,7 +118,8 @@ internal sealed class TechTreeWindow : XNAWindow
         restoreButton = new XNAClientButton(WindowManager)
         {
             Name = "btnTechTreeRestore",
-            Text = "Restore built-in tree".L10N("Client:TechTree:Restore")
+            ClientRectangle = new Rectangle(0, 0, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT),
+            Text = "Restore default".L10N("Client:TechTree:Restore")
         };
         restoreButton.LeftClick += (_, _) => ConfirmRestore();
         AddChild(restoreButton);
@@ -174,7 +176,7 @@ internal sealed class TechTreeWindow : XNAWindow
     private void ConfirmRestore()
     {
         var dialog = XNAMessageBox.ShowYesNoDialog(WindowManager,
-            "Restore built-in tree".L10N("Client:TechTree:Restore"),
+            "Restore default".L10N("Client:TechTree:Restore"),
             "Remove the installed custom tech tree and show the built-in tree?".L10N("Client:TechTree:RestoreConfirm"));
         dialog.YesClickedAction = _ =>
         {
@@ -186,7 +188,7 @@ internal sealed class TechTreeWindow : XNAWindow
             catch (Exception ex) when (IsPackageError(ex))
             {
                 Logger.Log("Could not remove custom tech tree: " + ex);
-                XNAMessageBox.Show(WindowManager, "Restore built-in tree".L10N("Client:TechTree:Restore"), ex.Message);
+                XNAMessageBox.Show(WindowManager, "Restore default".L10N("Client:TechTree:Restore"), ex.Message);
             }
         };
     }
@@ -457,7 +459,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void OpenDetails(TechTreeEntry entry)
     {
-        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language);
+        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language, icons);
         DarkeningPanel.AddAndInitializeWithControl(WindowManager, details);
     }
 
