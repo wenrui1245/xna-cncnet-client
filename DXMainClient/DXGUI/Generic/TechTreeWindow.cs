@@ -139,9 +139,10 @@ internal sealed class TechTreeWindow : XNAWindow
             .OrderBy(entry => catalog.Objects[entry.Id].Category switch
             {
                 "License" or "Protocol" => 0,
-                "Building" => 1,
-                "Infantry" => 2,
-                _ => 3
+                "Superweapon" => 1,
+                "Building" => 2,
+                "Infantry" => 3,
+                _ => 4
             })
             .ThenBy(entry => ObjectName(entry.Id), StringComparer.CurrentCulture)
             .ToArray();
@@ -163,7 +164,9 @@ internal sealed class TechTreeWindow : XNAWindow
             {
                 // A protocol can grant access to a building that still requires a later tech tier.
                 TechTreeEntry[] unlocks = Country.Entries
-                    .Where(entry => entry.Needs.Any(group => group.Contains(source)))
+                    .Where(entry => entry.Id != source && (entry.Sources.Contains(source) ||
+                        entry.GrantedBy?.Contains(source) == true ||
+                        entry.Needs.Any(group => group.Length == 1 && group[0] == source)))
                     .OrderBy(entry => entry.Tier)
                     .ThenBy(entry => ObjectName(entry.Id), StringComparer.CurrentCulture)
                     .ToArray();
@@ -386,11 +389,6 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawLabel(Label(unit.Names) + "  ·  " + CategoryName(unit.Category), 1, x, bounds.Y + 9, width, PrimaryText);
 
         int y = bounds.Y + 34;
-        string[]? protocolEffect = unit.ProtocolEffect ??
-            (branchIndex > 0 ? catalog.Objects[branches[branchIndex - 1]].ProtocolEffect : null);
-        if (protocolEffect != null)
-            DrawDetailLine(null, Label(protocolEffect), x, width, ref y, bounds.Bottom);
-
         if (entry.Stolen.Length > 0)
             DrawDetailLine("Infiltrate".L10N("Client:TechTree:Infiltrate"), string.Join(" + ", entry.Stolen.Select(ObjectName)), x, width, ref y, bounds.Bottom);
         if (entry.Needs.Length > 0)
@@ -401,11 +399,22 @@ internal sealed class TechTreeWindow : XNAWindow
             DrawDetailLine("Requires".L10N("Client:TechTree:Requires"), string.Join(" + ", groups), x, width, ref y, bounds.Bottom);
         }
 
+        if (entry.GrantedBy is { Length: > 0 })
+        {
+            DrawDetailLine("Also granted by".L10N("Client:TechTree:GrantedBy"),
+                string.Join(" / ", entry.GrantedBy.Select(ObjectName)), x, width, ref y, bounds.Bottom);
+        }
+
         if (entry.Blocks.Length > 0)
         {
             DrawDetailLine("Unavailable with".L10N("Client:TechTree:BlockedBy"),
                 string.Join(" / ", entry.Blocks.Select(ObjectName).Distinct()), x, width, ref y, bounds.Bottom);
         }
+
+        string[]? protocolEffect = unit.ProtocolEffect ??
+            (branchIndex > 0 ? catalog.Objects[branches[branchIndex - 1]].ProtocolEffect : null);
+        if (protocolEffect != null)
+            DrawDetailLine(null, Label(protocolEffect), x, width, ref y, bounds.Bottom);
     }
 
     private void DrawDetailLine(string? title, string value, int x, int width, ref int y, int bottom)
@@ -430,6 +439,7 @@ internal sealed class TechTreeWindow : XNAWindow
         "Naval" => "Naval unit".L10N("Client:TechTree:Naval"),
         "License" => "License".L10N("Client:TechTree:License"),
         "Protocol" => "Protocol".L10N("Client:TechTree:Protocol"),
+        "Superweapon" => "Superweapon".L10N("Client:TechTree:Superweapon"),
         _ => "Vehicle".L10N("Client:TechTree:Vehicle")
     };
 

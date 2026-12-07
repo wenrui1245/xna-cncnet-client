@@ -30,9 +30,12 @@ CATEGORIES = {"BUILDINGTYPES": "Building", "INFANTRYTYPES": "Infantry",
               "VEHICLETYPES": "Vehicle", "AIRCRAFTTYPES": "Aircraft"}
 STOLEN_LABS = ("GATECH", "NATECH", "YATECH")
 LICENSES = {"GATECHUP": "TECHUP1", "GATECHUP2": "TECHUP2"}
-PROTOCOLS = {"RESD": ("WOD.PROTOCOL.RESOURCEDEVELOPMENT", 1),
-             "DATOUUPJZ": ("WOD.PROTOCOL.CRYFOTREES", 3),
-             "TIMES": ("WOD.PROTOCOL.BALLISTICDETECTION", 3)}
+PROTOCOL_IDS = {"WOD.PROTOCOL.RESOURCEDEVELOPMENT": "RESD",
+                "WOD.PROTOCOL.CRYFOTREES": "DATOUUPJZ",
+                "WOD.PROTOCOL.BALLISTICDETECTION": "TIMES"}
+PROTOCOL_MILESTONES = {"T1XY": 1, "T2XY": 2}
+PROTOCOL_COOLDOWNS = {"BZJZ", "BZJZ2"}
+CONSTRUCTION_YARDS = {base for _, _, base, _ in FACTIONS}
 OPENING_PROTOCOL_EFFECTS = {
     "RESD": [
         "One of the three opening Allied protocols. Provides funds and unlocks the Ore Generator.",
@@ -261,6 +264,15 @@ class Catalog:
         self.art = load_ini(root, "artmd.ini")
         self.categories = {code.upper(): category for section, category in CATEGORIES.items()
                            for code in self.rules[section].values()}
+        protocol_sections = [value.upper() for value in self.rules.get("PROTOCOLTYPES", {}).values()]
+        self.protocols = {PROTOCOL_IDS.get(section, section): self.rules[section] for section in protocol_sections}
+        self.protocol_availability = {code: self.rules.get(fields.get("PROTOCOL.AVAILABILITY.SUPERWEAPON", "").upper(), {})
+                                      for code, fields in self.protocols.items()}
+        self.superweapons = {value.upper() for value in self.rules["SUPERWEAPONTYPES"].values()}
+        self.protocol_tiers = {
+            code: 1 + max((PROTOCOL_MILESTONES.get(atom, 0) for atom in csv(fields.get("SW.AUXBUILDINGS", ""))), default=0)
+            for code, fields in self.protocol_availability.items()
+        }
         self.languages = [strings(root / "Resources" / "Translations" / language / "stringtable01.llf")
                           for language in ("en", "zh-Hans", "zh-hant")]
         self.csf = read_csf(root / "ra2md.csf")
@@ -287,7 +299,6 @@ class Catalog:
                 if match := re.search(r"解锁[^\n]{0,10}T([123])(?:科技|单位)", description):
                     self.tech_gates[code] = int(match[1])
         self.tech_gates.update({"GATECHUP": 2, "GATECHUP2": 3, "CAEMPT": 2})
-        self.tech_gates.update({code: tier for code, (_, tier) in PROTOCOLS.items()})
         # The electric route lacks a T3 lab. Keep the dictionary's explicit late electric units in T3.
         self.electric_late = {code for code, (_, tier) in self.dictionary.items()
                               if tier == "T3" and "CAEMPT" in csv(self.rules.get(code, {}).get("PREREQUISITE", ""))}
@@ -311,10 +322,14 @@ class Catalog:
             fields = self.rules[LICENSES[code]]
             artwork = {"CAMEOPCX": fields["SIDEBARPCX"]}
             category = "License"
-        elif code in PROTOCOLS:
-            fields = self.rules[PROTOCOLS[code][0]]
+        elif code in self.protocols:
+            fields = self.protocols[code]
             artwork = {"CAMEOPCX": fields["ICON"]}
             category = "Protocol"
+        elif code in self.superweapons:
+            fields = self.rules[code]
+            artwork = {"CAMEOPCX": fields.get("SIDEBARPCX", "")}
+            category = "Superweapon"
         else:
             fields = self.rules[code]
             artwork = self.art.get(fields.get("IMAGE", code).upper(), self.art.get(code, {}))
@@ -335,6 +350,21 @@ class Catalog:
         self.objects[code] = {"Names": self.names(code, fields), "Category": category, "Icon": self.atlas.add(icon)}
         if code in OPENING_PROTOCOL_EFFECTS:
             self.objects[code]["ProtocolEffect"] = OPENING_PROTOCOL_EFFECTS[code]
+        elif category == "Protocol":
+            key = fields.get("UIDESCRIPTION", "").upper()
+            descriptions = [self.protocol_effect(table.get(key, "")) for table in self.languages]
+            descriptions[1] = descriptions[1] or self.protocol_effect(self.csf.get(key, ""))
+            descriptions[2] = descriptions[2] or traditional(descriptions[1])
+            if descriptions[1]:
+                self.objects[code]["ProtocolEffect"] = descriptions
+
+    @staticmethod
+    def protocol_effect(description):
+        lines = [line.strip() for line in description.splitlines() if line.strip()]
+        for index, line in enumerate(lines):
+            if match := re.match(r"^(?:协议效果|協議效果|效|Effect|Protocol Effect)\s*[:：]\s*(.*)$", line, re.I):
+                return " ".join(part for part in [match[1], *lines[index + 1:]] if part)
+        return " ".join(line for line in lines if "专属协议" not in line and not line.startswith(("类型", "Type:")))
 
     def can_own(self, code, country, faction):
         fields = self.rules.get(code, {})
@@ -366,13 +396,89 @@ class Catalog:
                 kinds.append(i)
         return list(dict.fromkeys(STOLEN_LABS[i] for i in kinds if i < len(STOLEN_LABS)))
 
+    def countries_protocols(self, country):
+        return {code: fields for code, fields in self.protocols.items()
+                if country in csv(fields.get("PROTOCOL.COUNTRIES", country))}
+
+    def protocol_grants(self, protocols):
+        grants = defaultdict(list)
+        for code, fields in protocols.items():
+            for effect in csv(fields.get("PROTOCOL.EFFECTS", "")):
+                properties = self.rules[effect]
+                target = properties.get("PROTOCOL.TARGET", "").upper()
+                if target and properties.get("PROTOCOL.EFFECT", "").lower() in ("limbobuilding", "building"):
+                    if code not in grants[target]:
+                        grants[target].append(code)
+        return grants
+
+    def append_entry(self, entries, code, stage, sources, requirements, blockers=(), stolen=(), granted_by=()):
+        requirements = [group for group in requirements if group]
+        for obj in sorted({code, *sources, *blockers, *stolen, *granted_by,
+                           *(item for group in requirements for item in group)}):
+            self.object(obj)
+        entry = {"Id": code, "Tier": stage, "Sources": list(dict.fromkeys(sources)),
+                 "Needs": requirements, "Blocks": list(dict.fromkeys(blockers)), "Stolen": list(stolen)}
+        if granted_by:
+            entry["GrantedBy"] = list(granted_by)
+        entries.append(entry)
+
+    def weapon_entries(self, entries, country, faction, available, tiers, visible):
+        providers = defaultdict(list)
+        for building in sorted(available):
+            if self.categories.get(building) == "Building":
+                for key in ("SUPERWEAPON", "SUPERWEAPON2", "SUPERWEAPONS"):
+                    for weapon in csv(self.rules[building].get(key, "")):
+                        if building not in providers[weapon]:
+                            providers[weapon].append(building)
+
+        for code in sorted(self.superweapons):
+            fields = self.rules.get(code, {})
+            if not fields.get("UINAME") or not fields.get("SIDEBARPCX"):
+                continue
+            if any(fields.get(flag, "").lower() in ("no", "false", "0")
+                   for flag in ("SW.ALLOWPLAYER", "SW.SHOWCAMEO")):
+                continue
+            members = {country, faction}
+            required = set(csv(fields.get("SW.REQUIREDHOUSES", "")))
+            forbidden = set(csv(fields.get("SW.FORBIDDENHOUSES", "")))
+            if (required and not members & required) or members & forbidden:
+                continue
+            tech_level = fields.get("SW.TECHLEVEL", "0")
+            if tech_level.isdigit() and int(tech_level) > 10:
+                continue
+            always = fields.get("SW.ALWAYSGRANTED", "").lower() in ("yes", "true", "1")
+            buildings = providers[code]
+            if not buildings and not always:
+                continue
+            aux = csv(fields.get("SW.AUXBUILDINGS", fields.get("AUXBUILDING", "")))
+            aux_technos = csv(fields.get("SW.AUXTECHNOS", ""))
+            aux_available = [code for code in aux if code in available]
+            technos_available = [code for code in aux_technos if code in tiers]
+            if (aux and not aux_available) or (aux_technos and not technos_available):
+                continue
+            prereq_groups = [group for group in ([] if always else [buildings]) + [aux_available, technos_available] if group]
+            requirements = [visible(group) for group in prereq_groups]
+            requirements = [list(group) for group in dict.fromkeys(tuple(group) for group in requirements) if group]
+            sources = [obj for group in requirements for obj in group]
+            blockers = visible([obj for obj in csv(fields.get("SW.NEGBUILDINGS", "")) if obj in available] +
+                               [obj for obj in csv(fields.get("SW.NEGTECHNOS", "")) if obj in tiers])
+            stage = max((min(tiers[value] for value in group) for group in prereq_groups), default=1)
+            if code in LICENSES.values():
+                # These two superweapons are the purchasable licenses already shown in the tree.
+                continue
+            self.append_entry(entries, code, stage, sources, requirements, blockers)
+
     def roster(self, country, faction, base):
         candidates = {code for code in self.categories if self.can_own(code, country, faction)}
+        protocols = self.countries_protocols(country)
+        grants = self.protocol_grants(protocols)
+        tech_gates = self.tech_gates | {code: self.protocol_tiers[code] for code in protocols}
+        tech_gates.update({target: min(self.protocol_tiers[code] for code in options)
+                           for target, options in grants.items() if target not in tech_gates})
         available = {base}
         if faction == "GDI":
             available.update(LICENSES)
-        available.update(code for code, (section, _) in PROTOCOLS.items()
-                         if country in csv(self.rules[section].get("PROTOCOL.COUNTRIES", "")))
+        available.update(grants)
 
         # Reachability excludes campaign/AI-only objects whose prerequisites cannot be obtained in a normal lobby game.
         products = set()
@@ -391,10 +497,13 @@ class Catalog:
                 break
             available, products = next_available, next_products
 
-        tiers = {code: self.tech_gates.get(code, 1) for code in available | products}
+        placements = {form: code for code in sorted(products)
+                      for form in self.forms[code] if form in available and form not in products}
+        tiers = {code: tech_gates.get(placements.get(code, code), 1) for code in available | products}
         prereqs = {code: self.requirements(code, available) or [] for code in tiers}
         while True:
-            updated = {code: tiers[code] if code in self.tech_gates or code == base else
+            updated = {code: tiers[placements[code]] if code in placements else
+                       tiers[code] if code in tech_gates or code == base else
                        max((min(tiers[item] for item in group) for group in prereqs[code]), default=1)
                        for code in tiers}
             if updated == tiers:
@@ -402,10 +511,23 @@ class Catalog:
             tiers = updated
 
         entries = []
-        placements = {form: code for code in sorted(products)
-                      for form in self.forms[code] if form in available and form not in products}
-        for code in sorted(products | {base} | (available & (set(LICENSES) | set(PROTOCOLS)))):
-            requirements = [] if code == base or code in OPENING_PROTOCOL_EFFECTS else self.requirements(code, available) or []
+
+        def visible(group):
+            if any(code in CONSTRUCTION_YARDS for code in group):
+                return []
+            ids = []
+            for code in group:
+                code = placements.get(code, code)
+                if code in PROTOCOL_COOLDOWNS:
+                    continue
+                if code in grants and code not in products and code not in LICENSES:
+                    ids.extend(grants[code])
+                else:
+                    ids.append(code)
+            return list(dict.fromkeys(ids))
+
+        for code in sorted((products | (available & LICENSES.keys())) - CONSTRUCTION_YARDS):
+            requirements = self.requirements(code, available) or []
             if code == "GATECHUP2":
                 requirements = [["GATECHUP"]]
             for needed in csv(self.rules[code].get("POWERSUPBUILDING", "")):
@@ -419,21 +541,25 @@ class Catalog:
             stage = 4 if stolen else 3 if code in self.electric_late else tiers[code]
             if stolen:
                 sources = stolen
-            elif code in self.tech_gates:
+            elif code in tech_gates:
                 sources = [code]
             else:
                 sources = [item for group in requirements for item in group if tiers[item] == stage]
                 if code in self.electric_late and not sources:
                     sources = [item for group in requirements for item in group if item in {"CAUP", "CAEMPT"}]
-                preferred = [item for item in sources if item in self.tech_gates]
-                sources = preferred or [item for item in sources if item != base] or [base]
-            sources = list(dict.fromkeys(placements.get(item, item) for item in sources))
-            requirements = [list(dict.fromkeys(placements.get(item, item) for item in group)) for group in requirements]
-            blockers = list(dict.fromkeys(placements.get(item, item) for item in blockers))
-            for obj in sorted({code, *sources, *blockers, *(item for group in requirements for item in group)}):
-                self.object(obj)
-            entries.append({"Id": code, "Tier": stage, "Sources": sources,
-                            "Needs": requirements, "Blocks": blockers, "Stolen": stolen})
+                preferred = [item for item in sources if item in tech_gates]
+                sources = preferred or sources
+            source_ids = [obj for source in sources for obj in visible([source])]
+            self.append_entry(entries, code, stage, source_ids, [visible(group) for group in requirements],
+                              visible(blockers), stolen, grants.get(code, []) if code in LICENSES else [])
+        for code in sorted(protocols):
+            availability = self.protocol_availability[code]
+            aux = csv(availability.get("SW.AUXBUILDINGS", ""))
+            blockers = csv(availability.get("SW.NEGBUILDINGS", ""))
+            self.append_entry(entries, code, self.protocol_tiers[code], [code],
+                              [visible([obj for obj in aux if obj in available])],
+                              [obj for obj in visible([obj for obj in blockers if obj in available]) if obj != code])
+        self.weapon_entries(entries, country, faction, available, tiers, visible)
         print(f"{country}: " + ", ".join(f"{stage}={sum(e['Tier'] == stage for e in entries)}" for stage in range(1, 5)))
         return entries
 
