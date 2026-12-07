@@ -8,8 +8,8 @@ setting, East and West Germany are merged into Germany with Berlin as its capita
 
 `country-ids.txt` lists the area IDs in atlas order, starting at 1. `countries.tsv` stores
 area labels, capitals or administrative seats, and their coordinates in the same order.
-Labels are available in English, Simplified Chinese and Traditional Chinese. Each visible
-capital has a persistent name and star, with short leader lines where labels need room.
+Labels are available in English, Simplified Chinese and Traditional Chinese. Capital stars
+stay visible on the globe. Hovering over a country reveals its capital name.
 
 China's land and island shapes use region data derived from Tianditu, with coastal island
 detail from the national 1:1,000,000 dataset. The maritime dashes are rendered over the ocean

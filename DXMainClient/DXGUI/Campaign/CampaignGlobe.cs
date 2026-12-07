@@ -35,7 +35,7 @@ internal sealed class CampaignGlobe : XNAControl
     private Color[] highlightPixels = Array.Empty<Color>();
     private byte[] visibleCountries = Array.Empty<byte>();
     private readonly List<Pin> pins = new();
-    private readonly List<CapitalLabel> capitals = new();
+    private readonly List<CapitalMarker> capitals = new();
     private readonly List<Vector2> chinaIslandSymbols = new();
     private IReadOnlyList<CampaignSite> sites = Array.Empty<CampaignSite>();
     private MapLevel[] mapLevels = Array.Empty<MapLevel>();
@@ -58,7 +58,7 @@ internal sealed class CampaignGlobe : XNAControl
 
     private sealed record MapLevel(Rgba32[] Pixels, int Width, int Height);
     private readonly record struct Pin(CampaignSite Site, Vector2 Anchor, Vector2 Position);
-    private readonly record struct CapitalLabel(CampaignCountry Country, Vector2 Star, Rectangle Label);
+    private readonly record struct CapitalMarker(byte CountryId, Vector2 Position);
 
     public CampaignGlobe(WindowManager windowManager) : base(windowManager)
     {
@@ -316,8 +316,7 @@ internal sealed class CampaignGlobe : XNAControl
         renderedViewport = viewport;
         surfaceDirty = false;
         highlightDirty = true;
-        ProjectPins();
-        LayoutCapitals(viewport);
+        ProjectGeographyMarkers(viewport);
     }
 
     private static float GridDistance(float angle) => Math.Abs(angle - (float)Math.Round(angle / GridInterval) * GridInterval);
@@ -433,7 +432,7 @@ internal sealed class CampaignGlobe : XNAControl
         DrawTexture(highlight!, viewport, Color.White);
     }
 
-    private void LayoutCapitals(Rectangle viewport)
+    private void ProjectGeographyMarkers(Rectangle viewport)
     {
         capitals.Clear();
         chinaIslandSymbols.Clear();
@@ -445,66 +444,14 @@ internal sealed class CampaignGlobe : XNAControl
             if (Project(island.Latitude, island.Longitude, out Vector2 point) && viewport.Contains((int)point.X, (int)point.Y))
                 chinaIslandSymbols.Add(point);
 
-        var visible = new List<(CampaignCountry Country, Vector2 Star)>();
-        var occupied = new List<Rectangle>();
         foreach (CampaignCountry country in geography.Countries)
         {
-            if (!Project(country.Latitude, country.Longitude, out Vector2 position)
-                || !viewport.Contains((int)position.X, (int)position.Y))
-                continue;
-
-            visible.Add((country, position));
-            occupied.Add(new Rectangle((int)position.X - 5, (int)position.Y - 5, 11, 11));
-        }
-
-        foreach (Pin pin in pins)
-            occupied.Add(new Rectangle((int)pin.Position.X - 6, (int)pin.Position.Y - 6, 13, 13));
-
-        foreach (var entry in visible)
-        {
-            Vector2 size = Renderer.GetTextDimensions(entry.Country.Capital, 0);
-            int width = Math.Min(viewport.Width, (int)Math.Ceiling(size.X) + 4);
-            int height = Math.Min(viewport.Height, (int)Math.Ceiling(size.Y) + 2);
-            Rectangle label = FindLabelSpace(viewport, entry.Star, width, height, occupied);
-            capitals.Add(new CapitalLabel(entry.Country, entry.Star, label));
-            occupied.Add(label);
-        }
-    }
-
-    private static Rectangle FindLabelSpace(Rectangle bounds, Vector2 anchor, int width, int height, List<Rectangle> occupied)
-    {
-        Rectangle best = Rectangle.Empty;
-        int smallestOverlap = int.MaxValue;
-        for (int ring = 0; ring < 9; ring++)
-        {
-            for (int direction = 0; direction < 12; direction++)
+            if (Project(country.Latitude, country.Longitude, out Vector2 position) &&
+                viewport.Contains((int)position.X, (int)position.Y))
             {
-                double angle = direction * Math.PI / 6;
-                int x = (int)(anchor.X + Math.Cos(angle) * (width / 2f + 8 + ring * 14) - width / 2f);
-                int y = (int)(anchor.Y + Math.Sin(angle) * (height / 2f + 8 + ring * 12) - height / 2f);
-                var area = new Rectangle(Math.Max(bounds.Left, Math.Min(bounds.Right - width, x)),
-                    Math.Max(bounds.Top, Math.Min(bounds.Bottom - height, y)), width, height);
-                int overlap = 0;
-                foreach (Rectangle used in occupied)
-                {
-                    Rectangle intersection = Rectangle.Intersect(used, area);
-                    overlap += intersection.Width * intersection.Height;
-                    if (overlap >= smallestOverlap)
-                        break;
-                }
-
-                if (overlap == 0)
-                    return area;
-
-                if (overlap < smallestOverlap)
-                {
-                    smallestOverlap = overlap;
-                    best = area;
-                }
+                capitals.Add(new CapitalMarker(country.Id, position));
             }
         }
-
-        return best;
     }
 
     private Texture2D CreateCapitalStar()
@@ -548,10 +495,25 @@ internal sealed class CampaignGlobe : XNAControl
         return texture;
     }
 
-    private void DrawCountryToolTip(string text, Point pointer)
+    private void DrawCountryLabels(CampaignCountry country, Point pointer, Vector2? capital, Rectangle viewport)
     {
         int font = ClientConfiguration.Instance.ToolTipFontIndex;
         int margin = Math.Max(6, ClientConfiguration.Instance.ToolTipMargin);
+        string text = country.Name;
+        Rectangle toolTip = GetCountryToolTipBounds(text, pointer, font, margin);
+        if (capital is not Vector2 star || !TryDrawCapitalName(country.Capital, star, viewport, toolTip))
+        {
+            text += "\n" + country.Capital;
+            toolTip = GetCountryToolTipBounds(text, pointer, font, margin);
+        }
+
+        FillRectangle(toolTip, UISettings.ActiveSettings.BackgroundColor);
+        DrawRectangle(toolTip, Amber);
+        DrawStringWithShadow(text, font, new Vector2(toolTip.X + margin, toolTip.Y + margin), Color.White);
+    }
+
+    private Rectangle GetCountryToolTipBounds(string text, Point pointer, int font, int margin)
+    {
         Vector2 size = Renderer.GetTextDimensions(text, font);
         int width = (int)Math.Ceiling(size.X) + margin * 2;
         int height = (int)Math.Ceiling(size.Y) + margin * 2;
@@ -560,10 +522,30 @@ internal sealed class CampaignGlobe : XNAControl
         if (y < 3)
             y = Math.Min(Height - height - 3, pointer.Y + 17);
 
-        var bounds = new Rectangle(x, y, width, height);
-        FillRectangle(bounds, UISettings.ActiveSettings.BackgroundColor);
-        DrawRectangle(bounds, Amber);
-        DrawStringWithShadow(text, font, new Vector2(x + margin, y + margin), Color.White);
+        return new Rectangle(x, y, width, height);
+    }
+
+    private bool TryDrawCapitalName(string name, Vector2 star, Rectangle viewport, Rectangle toolTip)
+    {
+        const int margin = 3;
+        const int starGap = 9;
+        Vector2 size = Renderer.GetTextDimensions(name, 0);
+        int width = (int)Math.Ceiling(size.X) + margin * 2;
+        int height = (int)Math.Ceiling(size.Y) + margin * 2;
+        if (height > viewport.Height)
+            return false;
+
+        int y = Math.Max(viewport.Top, Math.Min(viewport.Bottom - height, (int)star.Y - height / 2));
+        var label = new Rectangle((int)star.X + starGap, y, width, height);
+        if (label.Right > viewport.Right || label.Intersects(toolTip))
+            label.X = (int)star.X - starGap - width;
+        if (label.Left < viewport.Left || label.Intersects(toolTip))
+            return false;
+
+        FillRectangle(label, Panel);
+        DrawStringWithShadow(name, 0, new Vector2(label.X + margin, label.Y + margin), Amber);
+
+        return true;
     }
 
     public override void Draw(GameTime gameTime)
@@ -586,17 +568,18 @@ internal sealed class CampaignGlobe : XNAControl
         foreach (Vector2 island in chinaIslandSymbols)
             FillRectangle(new Rectangle((int)island.X, (int)island.Y, 2, 2), country?.Id == CampaignGeography.China ? Amber : Cyan * 0.7f);
 
-        foreach (CapitalLabel capital in capitals)
+        Vector2? hoveredCapital = null;
+        foreach (CapitalMarker capital in capitals)
         {
-            Color color = capital.Country == country ? Amber : new Color(255, 239, 193);
-            if (!capital.Label.Contains((int)capital.Star.X, (int)capital.Star.Y))
-                DrawLine(capital.Star, new Vector2(MathHelper.Clamp(capital.Star.X, capital.Label.Left, capital.Label.Right),
-                    MathHelper.Clamp(capital.Star.Y, capital.Label.Top, capital.Label.Bottom)), color * 0.36f);
-            DrawTexture(capitalStar!, new Rectangle((int)capital.Star.X - 5, (int)capital.Star.Y - 5, 11, 11), color);
-            DrawStringWithShadow(capital.Country.Capital, 0, new Vector2(capital.Label.X + 2, capital.Label.Y + 1), color);
+            bool isHovered = capital.CountryId == country?.Id;
+            if (isHovered)
+                hoveredCapital = capital.Position;
+
+            var star = new Rectangle((int)capital.Position.X - 5, (int)capital.Position.Y - 5, 11, 11);
+            DrawTexture(capitalStar!, star, isHovered ? Amber : new Color(255, 239, 193));
         }
 
-        CampaignSite? hovered = IsActive && !pressing ? HitTest(GetCursorPoint()) : null;
+        CampaignSite? hovered = IsActive && !pressing ? HitTest(pointer) : null;
         if (!IsActive || pressing)
             ProjectPins();
 
@@ -617,7 +600,7 @@ internal sealed class CampaignGlobe : XNAControl
         DrawStringWithShadow("Scroll to zoom · Drag to rotate · Click a marker".L10N("Client:CampaignGlobe:Hint"),
             0, new Vector2(12, Height - 23), Cyan);
         if (country != null)
-            DrawCountryToolTip(country.Name, pointer);
+            DrawCountryLabels(country, pointer, hoveredCapital, viewport);
 
         base.Draw(gameTime);
     }
