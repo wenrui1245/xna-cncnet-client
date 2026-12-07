@@ -156,6 +156,22 @@ internal sealed class TechTreeWindow : XNAWindow
     {
         displayedEntries = branchIndex == 0 ? tierEntries :
             tierEntries.Where(entry => entry.Sources.Contains(branches[branchIndex - 1])).ToArray();
+        if (branchIndex > 0)
+        {
+            string source = branches[branchIndex - 1];
+            if (catalog.Objects[source].Category == "Protocol")
+            {
+                // A protocol can grant access to a building that still requires a later tech tier.
+                TechTreeEntry[] unlocks = Country.Entries
+                    .Where(entry => entry.Needs.Any(group => group.Contains(source)))
+                    .OrderBy(entry => entry.Tier)
+                    .ThenBy(entry => ObjectName(entry.Id), StringComparer.CurrentCulture)
+                    .ToArray();
+                if (unlocks.Length > 0)
+                    displayedEntries = unlocks;
+            }
+        }
+
         gridScroll = 0;
         unitIndex = 0;
     }
@@ -332,12 +348,16 @@ internal sealed class TechTreeWindow : XNAWindow
         for (int i = 0; i < Rows * columns && pageStart + i < displayedEntries.Length; i++)
         {
             int index = pageStart + i;
-            TechTreeObject unit = catalog.Objects[displayedEntries[index].Id];
+            TechTreeEntry entry = displayedEntries[index];
+            TechTreeObject unit = catalog.Objects[entry.Id];
             var bounds = new Rectangle(unitPanel.X + 5 + i % columns * cellWidth,
                 unitPanel.Y + 5 + i / columns * UnitRowHeight, cellWidth - 4, UnitRowHeight - 5);
             DrawChoice(bounds, Target.Unit, index, unitIndex == index, pointer, Accent);
             DrawIcon(unit.Icon, new Rectangle(bounds.Center.X - 40, bounds.Y + 3, 80, 60));
             string name = Label(unit.Names);
+            if (entry.Tier != tier)
+                name += " · T" + entry.Tier;
+
             var lines = Renderer.GetFixedTextLines(name, 0, bounds.Width - 8);
             for (int line = 0; line < Math.Min(2, lines.Count); line++)
             {
@@ -366,6 +386,11 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawLabel(Label(unit.Names) + "  ·  " + CategoryName(unit.Category), 1, x, bounds.Y + 9, width, PrimaryText);
 
         int y = bounds.Y + 34;
+        string[]? protocolEffect = unit.ProtocolEffect ??
+            (branchIndex > 0 ? catalog.Objects[branches[branchIndex - 1]].ProtocolEffect : null);
+        if (protocolEffect != null)
+            DrawDetailLine(null, Label(protocolEffect), x, width, ref y, bounds.Bottom);
+
         if (entry.Stolen.Length > 0)
             DrawDetailLine("Infiltrate".L10N("Client:TechTree:Infiltrate"), string.Join(" + ", entry.Stolen.Select(ObjectName)), x, width, ref y, bounds.Bottom);
         if (entry.Needs.Length > 0)
@@ -383,10 +408,11 @@ internal sealed class TechTreeWindow : XNAWindow
         }
     }
 
-    private void DrawDetailLine(string title, string value, int x, int width, ref int y, int bottom)
+    private void DrawDetailLine(string? title, string value, int x, int width, ref int y, int bottom)
     {
-        int lineHeight = (int)Math.Ceiling(Renderer.GetTextDimensions(title, 0).Y) + 2;
-        foreach (string line in Renderer.GetFixedTextLines(title + "  " + value, 0, width))
+        int lineHeight = (int)Math.Ceiling(Renderer.GetTextDimensions(title ?? value, 0).Y) + 2;
+        string text = title == null ? value : title + "  " + value;
+        foreach (string line in Renderer.GetFixedTextLines(text, 0, width))
         {
             if (y + lineHeight > bottom)
                 break;

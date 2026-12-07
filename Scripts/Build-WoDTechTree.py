@@ -33,6 +33,13 @@ LICENSES = {"GATECHUP": "TECHUP1", "GATECHUP2": "TECHUP2"}
 PROTOCOLS = {"RESD": ("WOD.PROTOCOL.RESOURCEDEVELOPMENT", 1),
              "DATOUUPJZ": ("WOD.PROTOCOL.CRYFOTREES", 3),
              "TIMES": ("WOD.PROTOCOL.BALLISTICDETECTION", 3)}
+OPENING_PROTOCOL_EFFECTS = {
+    "RESD": [
+        "One of the three opening Allied protocols. Provides funds and unlocks the Ore Generator.",
+        "盟军初始三项协议之一。提供资金并解锁矿石产生器。",
+        "盟軍初始三項協議之一。提供資金並解鎖礦石產生器。",
+    ],
+}
 FLAG_CROPS = {
     "AMERICANS": (266, 61, 420, 137), "ALLIANCE": (266, 61, 420, 137), "BRITISH": (266, 60, 420, 136),
     "CONFEDERATION": (266, 62, 420, 136), "RUSSIANS": (266, 62, 420, 136), "CHINA": (266, 62, 420, 136),
@@ -326,6 +333,8 @@ class Catalog:
         if icon is None and code not in LICENSES:
             self.missing_icons.add(code)
         self.objects[code] = {"Names": self.names(code, fields), "Category": category, "Icon": self.atlas.add(icon)}
+        if code in OPENING_PROTOCOL_EFFECTS:
+            self.objects[code]["ProtocolEffect"] = OPENING_PROTOCOL_EFFECTS[code]
 
     def can_own(self, code, country, faction):
         fields = self.rules.get(code, {})
@@ -396,7 +405,7 @@ class Catalog:
         placements = {form: code for code in sorted(products)
                       for form in self.forms[code] if form in available and form not in products}
         for code in sorted(products | {base} | (available & (set(LICENSES) | set(PROTOCOLS)))):
-            requirements = [] if code == base else self.requirements(code, available) or []
+            requirements = [] if code == base or code in OPENING_PROTOCOL_EFFECTS else self.requirements(code, available) or []
             if code == "GATECHUP2":
                 requirements = [["GATECHUP"]]
             for needed in csv(self.rules[code].get("POWERSUPBUILDING", "")):

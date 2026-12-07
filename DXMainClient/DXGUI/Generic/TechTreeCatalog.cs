@@ -24,5 +24,5 @@ internal sealed record TechTreeCatalog(TechTreeFaction[] Factions, Dictionary<st
 
 internal sealed record TechTreeFaction(string[] Names, int Logo, TechTreeCountry[] Countries);
 internal sealed record TechTreeCountry(string[] Names, int Flag, TechTreeEntry[] Entries);
-internal sealed record TechTreeObject(string[] Names, string Category, int Icon);
+internal sealed record TechTreeObject(string[] Names, string Category, int Icon, string[]? ProtocolEffect = null);
 internal sealed record TechTreeEntry(string Id, int Tier, string[] Sources, string[][] Needs, string[] Blocks, string[] Stolen);
