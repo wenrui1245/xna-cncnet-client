@@ -7,12 +7,14 @@ using Rampastring.XNAUI;
 using Rampastring.Tools;
 using System;
 using System.Diagnostics;
+using System.Linq;
 
 namespace DTAClient.DXGUI.Generic
 {
     public class ExtrasWindow : XNAWindow
     {
         private StatisticsWindow statisticsWindow;
+        private TechTreeWindow techTreeWindow;
 
         public ExtrasWindow(WindowManager windowManager, StatisticsWindow statisticsWindow) : base(windowManager)
         {
@@ -56,7 +58,48 @@ namespace DTAClient.DXGUI.Generic
 
             base.Initialize();
 
+            if (string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
+                AddTechTreeButton(btnExStatistics, btnExCancel);
+
             CenterOnParent();
+        }
+
+        private void AddTechTreeButton(XNAClientButton template, XNAClientButton cancel)
+        {
+            int gap = Math.Max(12, template.Height / 3);
+            int bottom = Children.OfType<XNAClientButton>()
+                .Where(button => button.Visible && button != cancel)
+                .Select(button => button.Bottom).DefaultIfEmpty(template.Bottom).Max();
+            var button = new XNAClientButton(WindowManager)
+            {
+                Name = "btnExTechTree",
+                Text = "Tech Tree".L10N("Client:TechTree:Title"),
+                IdleTexture = template.IdleTexture,
+                HoverTexture = template.HoverTexture,
+                HoverSoundEffect = template.HoverSoundEffect,
+                FontIndex = template.FontIndex,
+                TextColorIdle = template.TextColorIdle,
+                TextColorHover = template.TextColorHover,
+                ClientRectangle = new Rectangle(template.X, bottom + gap, template.Width, template.Height)
+            };
+            if (cancel.Visible && cancel.ClientRectangle.Intersects(button.ClientRectangle))
+                cancel.Y = button.Bottom + gap;
+
+            Height = Math.Max(Height, Math.Max(button.Bottom, cancel.Bottom) + 12);
+            button.LeftClick += BtnExTechTree_LeftClick;
+            AddChild(button);
+        }
+
+        private void BtnExTechTree_LeftClick(object sender, EventArgs e)
+        {
+            if (techTreeWindow == null)
+            {
+                techTreeWindow = new TechTreeWindow(WindowManager, Enable);
+                DarkeningPanel.AddAndInitializeWithControl(WindowManager, techTreeWindow);
+            }
+
+            Disable();
+            techTreeWindow.Open();
         }
 
         private void BtnExStatistics_LeftClick(object sender, EventArgs e)

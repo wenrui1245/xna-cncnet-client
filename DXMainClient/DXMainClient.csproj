@@ -38,6 +38,7 @@
     <EmbeddedResource Include="Icons\*.png" />
     <EmbeddedResource Include="CampaignAssets\world.png;CampaignAssets\moon.jpg" />
     <EmbeddedResource Include="CampaignAssets\countries.png;CampaignAssets\countries.tsv;CampaignAssets\country-ids.txt" />
+    <EmbeddedResource Include="TechTreeAssets\tree.json;TechTreeAssets\icons.png;TechTreeAssets\identities.png" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="clienticon.ico" />
