@@ -7,6 +7,10 @@ technology. Tech tiers come from tech-building descriptions and progression.
 The registration workbook is a reference for names and the late electromagnetic
 branch. The client uses the INI TechLevel only to filter unavailable entries.
 
+The default overview arranges faction-wide or subfaction entries by category.
+The defense section uses the game's Combat construction tab. Exclusive entries
+show their country flags. The unlock view retains the tech-tier and source filters.
+
 Construction yards are treated as starting infrastructure when resolving
 dependencies and are omitted from the view. Protocol choices come from
 `ProtocolTypes` and their availability weapons. Superweapons show the player

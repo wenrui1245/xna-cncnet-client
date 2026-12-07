@@ -311,7 +311,7 @@ class Catalog:
                     for table in self.languages]
         reference = self.dictionary.get(code, (None, None))[0]
         english = variants[0] or fields.get("NAME") or reference or code
-        csf_name = next((self.csf[k].strip() for k in keys if self.csf.get(k)), "")
+        csf_name = next((self.csf[k].strip().splitlines()[0].strip() for k in keys if self.csf.get(k, "").strip()), "")
         simplified = variants[1] or csf_name or reference or fields.get("$NAME") or english
         return [english, simplified, variants[2] or traditional(simplified)]
 
@@ -348,6 +348,8 @@ class Catalog:
         if icon is None and code not in LICENSES:
             self.missing_icons.add(code)
         self.objects[code] = {"Names": self.names(code, fields), "Category": category, "Icon": self.atlas.add(icon)}
+        if category == "Building" and fields.get("BUILDCAT", "").lower() == "combat":
+            self.objects[code]["IsDefense"] = True
         if code in OPENING_PROTOCOL_EFFECTS:
             self.objects[code]["ProtocolEffect"] = OPENING_PROTOCOL_EFFECTS[code]
         elif category == "Protocol":

@@ -32,10 +32,13 @@ internal sealed class TechTreeWindow : XNAWindow
     private TechTreeCatalog catalog = null!;
     private Texture2D icons = null!;
     private Texture2D identities = null!;
+    private TechTreeOverview overview = null!;
     private XNAClientButton closeButton = null!;
     private int language;
     private int factionIndex;
     private int countryIndex;
+    private int overviewCountry = -1;
+    private bool overviewMode = true;
     private int tier = 1;
     private int branchIndex;
     private int branchScroll;
@@ -44,10 +47,11 @@ internal sealed class TechTreeWindow : XNAWindow
     private string[] branches = [];
     private TechTreeEntry[] tierEntries = [];
     private TechTreeEntry[] displayedEntries = [];
+    private TechTreeOverview.Group[] overviewGroups = [];
     private Rectangle sourcePanel;
     private Rectangle unitPanel;
 
-    private enum Target { Faction, Country, Tier, Branch, Unit }
+    private enum Target { Faction, Country, Tier, Branch, Unit, View, OverviewGroup, OverviewVariant }
     private readonly record struct HitTarget(Rectangle Bounds, Target Kind, int Index);
 
     public TechTreeWindow(WindowManager windowManager, Action returnToExtras) : base(windowManager)
@@ -72,6 +76,8 @@ internal sealed class TechTreeWindow : XNAWindow
         language = locale.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase) ? 2
             : locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
+        overview = new TechTreeOverview(WindowManager, catalog, icons, identities, language);
+        AddChild(overview);
         closeButton = new XNAClientButton(WindowManager)
         {
             Name = "btnTechTreeClose",
@@ -86,6 +92,7 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawBorders = false;
         Layout();
         SelectTier();
+        UpdateOverview();
         WindowManager.RenderResolutionChanged += OnResolutionChanged;
     }
 
@@ -96,6 +103,7 @@ internal sealed class TechTreeWindow : XNAWindow
         WindowManager.AddControl(modal);
         WindowManager.ReorderControls();
         Layout();
+        ShowOverview(true);
         Enable();
     }
 
@@ -126,12 +134,29 @@ internal sealed class TechTreeWindow : XNAWindow
         int bodyHeight = Math.Max(128, Height - 306);
         sourcePanel = new Rectangle(bodyX, 170, sourceWidth, bodyHeight);
         unitPanel = new Rectangle(sourcePanel.Right + 10, 170, bodyWidth - sourceWidth - 10, bodyHeight);
+        overview.SetViewport(new Rectangle(bodyX, 170, bodyWidth, bodyHeight));
         ClampScroll();
     }
 
     private int RailWidth => Math.Min(204, Width / 4);
     private string Label(string[] names) => names[language];
     private string ObjectName(string id) => Label(catalog.Objects[id].Names);
+    private static string WholeFactionLabel => "All subfactions".L10N("Client:TechTree:AllSubfactions");
+
+    private void UpdateOverview()
+    {
+        overview.SetScope(Faction, overviewCountry, Accent);
+        overviewGroups = overview.Groups.ToArray();
+    }
+
+    private void ShowOverview(bool active)
+    {
+        overviewMode = active;
+        if (overviewMode)
+            overview.Enable();
+        else
+            overview.Disable();
+    }
 
     private void SelectTier()
     {
@@ -188,6 +213,9 @@ internal sealed class TechTreeWindow : XNAWindow
 
     public override void OnMouseScrolled(InputEventArgs e)
     {
+        if (overviewMode)
+            return;
+
         Point pointer = GetCursorPoint();
         int step = -Math.Sign(Cursor.ScrollWheelValue);
         if (sourcePanel.Contains(pointer))
@@ -214,11 +242,19 @@ internal sealed class TechTreeWindow : XNAWindow
                 case Target.Faction:
                     factionIndex = target.Index;
                     countryIndex = 0;
+                    overviewCountry = -1;
                     SelectTier();
+                    UpdateOverview();
                     break;
                 case Target.Country:
-                    countryIndex = target.Index;
-                    SelectTier();
+                    overviewCountry = target.Index;
+                    if (target.Index >= 0)
+                    {
+                        countryIndex = target.Index;
+                        SelectTier();
+                    }
+
+                    UpdateOverview();
                     break;
                 case Target.Tier:
                     tier = target.Index;
@@ -230,6 +266,15 @@ internal sealed class TechTreeWindow : XNAWindow
                     break;
                 case Target.Unit:
                     unitIndex = target.Index;
+                    break;
+                case Target.View:
+                    ShowOverview(target.Index == 0);
+                    break;
+                case Target.OverviewGroup:
+                    overview.JumpTo((TechTreeOverview.Group)target.Index);
+                    break;
+                case Target.OverviewVariant:
+                    overview.SelectVariant(target.Index);
                     break;
             }
 
@@ -254,11 +299,33 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawRectangle(new Rectangle(0, 0, Width, Height), Accent * 0.58f);
         DrawStringWithShadow("Tech Tree".L10N("Client:TechTree:Title"), 1, new Vector2(16, 15), PrimaryText);
         FillRectangle(new Rectangle(16, 47, Width - 32, 1), Accent * 0.38f);
+        DrawViewSwitcher(pointer);
         DrawNavigation(pointer);
-        DrawTiers(pointer);
-        DrawSources(pointer);
-        DrawUnits(pointer);
-        DrawDetails();
+        DrawFactionBanner();
+        if (overviewMode)
+        {
+            DrawOverviewGroups(pointer);
+        }
+        else
+        {
+            DrawTiers(pointer);
+            DrawSources(pointer);
+            DrawUnits(pointer);
+        }
+
+        DrawDetails(pointer);
+    }
+
+    private void DrawViewSwitcher(Point pointer)
+    {
+        int x = sourcePanel.X;
+        int width = Math.Min(132, (closeButton.X - x - 16) / 2);
+        var overviewBounds = new Rectangle(x, 10, width, 30);
+        var unlockBounds = new Rectangle(overviewBounds.Right + Gap, 10, width, 30);
+        DrawChoice(overviewBounds, Target.View, 0, overviewMode, pointer, Accent);
+        DrawChoice(unlockBounds, Target.View, 1, !overviewMode, pointer, Accent);
+        DrawTabLabel("Overview".L10N("Client:TechTree:Overview"), overviewBounds);
+        DrawTabLabel("By unlock".L10N("Client:TechTree:ByUnlock"), unlockBounds);
     }
 
     private void DrawNavigation(Point pointer)
@@ -274,17 +341,26 @@ internal sealed class TechTreeWindow : XNAWindow
         }
 
         DrawStringWithShadow("Subfactions".L10N("Client:TechTree:Subfactions"), 0, new Vector2(24, 244), Secondary);
+        int y = 267;
+        if (overviewMode)
+        {
+            var bounds = new Rectangle(24, y, RailWidth - 16, 40);
+            DrawChoice(bounds, Target.Country, -1, overviewCountry < 0, pointer, Accent);
+            DrawTabLabel(WholeFactionLabel, bounds);
+            y += 45;
+        }
+
         for (int i = 0; i < Faction.Countries.Length; i++)
         {
             TechTreeCountry country = Faction.Countries[i];
-            var bounds = new Rectangle(24, 267 + i * 51, RailWidth - 16, 46);
-            DrawChoice(bounds, Target.Country, i, countryIndex == i, pointer, Accent);
+            var bounds = new Rectangle(24, y + i * 51, RailWidth - 16, 46);
+            DrawChoice(bounds, Target.Country, i, (overviewMode ? overviewCountry : countryIndex) == i, pointer, Accent);
             DrawIdentity(country.Flag, new Rectangle(bounds.X + 4, bounds.Y + 6, 60, 35));
             DrawLabel(Label(country.Names), 0, bounds.X + 66, bounds.Y + 14, bounds.Width - 68, PrimaryText);
         }
     }
 
-    private void DrawTiers(Point pointer)
+    private void DrawFactionBanner()
     {
         int x = sourcePanel.X;
         int totalWidth = unitPanel.Right - x;
@@ -292,19 +368,53 @@ internal sealed class TechTreeWindow : XNAWindow
         FillRectangle(banner, Surface);
         FillRectangle(new Rectangle(x, banner.Y, 3, banner.Height), Accent);
         DrawIdentity(Faction.Logo, new Rectangle(x + 8, 61, 92, 54));
-        DrawIdentity(Country.Flag, new Rectangle(x + 105, 65, 88, 51));
-        DrawLabel(Label(Country.Names), 1, x + 203, 71, banner.Width - 216, PrimaryText);
-        DrawLabel(Label(Faction.Names), 0, x + 203, 94, banner.Width - 216, Secondary);
+        if (overviewMode && overviewCountry < 0)
+        {
+            DrawLabel(Label(Faction.Names), 1, x + 111, 71, banner.Width - 124, PrimaryText);
+            DrawLabel(WholeFactionLabel, 0, x + 111, 94, banner.Width - 124, Secondary);
+        }
+        else
+        {
+            DrawIdentity(Country.Flag, new Rectangle(x + 105, 65, 88, 51));
+            DrawLabel(Label(Country.Names), 1, x + 203, 71, banner.Width - 216, PrimaryText);
+            DrawLabel(Label(Faction.Names), 0, x + 203, 94, banner.Width - 216, Secondary);
+        }
+    }
 
+    private void DrawTiers(Point pointer)
+    {
+        int x = sourcePanel.X;
+        int totalWidth = unitPanel.Right - x;
         int tabWidth = (totalWidth - Gap * 3) / 4;
         for (int i = 1; i <= 4; i++)
         {
             string label = i == 4 ? "Infiltration".L10N("Client:TechTree:Infiltration") : "T" + i;
             var bounds = new Rectangle(x + (i - 1) * (tabWidth + Gap), 130, tabWidth, 32);
             DrawChoice(bounds, Target.Tier, i, tier == i, pointer, Accent);
-            int textWidth = (int)Renderer.GetTextDimensions(label, 0).X;
-            DrawLabel(label, 0, bounds.X + Math.Max(5, (tabWidth - textWidth) / 2), bounds.Y + 8, tabWidth - 10, PrimaryText);
+            DrawTabLabel(label, bounds);
         }
+    }
+
+    private void DrawOverviewGroups(Point pointer)
+    {
+        int x = overview.X;
+        int width = overview.Width;
+        for (int i = 0; i < overviewGroups.Length; i++)
+        {
+            TechTreeOverview.Group group = overviewGroups[i];
+            int left = x + i * width / overviewGroups.Length;
+            int right = x + (i + 1) * width / overviewGroups.Length;
+            var bounds = new Rectangle(left, 130, right - left - 4, 32);
+            DrawChoice(bounds, Target.OverviewGroup, (int)group, false, pointer, Accent);
+            DrawTabLabel(TechTreeOverview.GroupName(group), bounds);
+        }
+    }
+
+    private void DrawTabLabel(string label, Rectangle bounds)
+    {
+        int textWidth = (int)Renderer.GetTextDimensions(label, 0).X;
+        int y = bounds.Y + (bounds.Height - (int)Renderer.GetTextDimensions(label, 0).Y) / 2;
+        DrawLabel(label, 0, bounds.X + Math.Max(5, (bounds.Width - textWidth) / 2), y, bounds.Width - 10, PrimaryText);
     }
 
     private void DrawSources(Point pointer)
@@ -373,20 +483,29 @@ internal sealed class TechTreeWindow : XNAWindow
         DrawScroll(unitPanel, gridScroll, Rows, (displayedEntries.Length + columns - 1) / columns, 5);
     }
 
-    private void DrawDetails()
+    private void DrawDetails(Point pointer)
     {
         var bounds = new Rectangle(sourcePanel.X, sourcePanel.Bottom + 10, unitPanel.Right - sourcePanel.X,
             Height - sourcePanel.Bottom - 26);
         FillRectangle(bounds, Surface);
-        if (displayedEntries.Length == 0)
+        TechTreeOverview.Variant? variant = overviewMode ? overview.Selection : null;
+        TechTreeEntry? entry = overviewMode ? variant?.Entry : displayedEntries.Length == 0 ? null : displayedEntries[unitIndex];
+        if (entry == null)
             return;
 
-        TechTreeEntry entry = displayedEntries[unitIndex];
         TechTreeObject unit = catalog.Objects[entry.Id];
         DrawIcon(unit.Icon, new Rectangle(bounds.X + 3, bounds.Y + 7, 80, 60));
         int x = bounds.X + 88;
         int width = bounds.Width - 99;
-        DrawLabel(Label(unit.Names) + "  ·  " + CategoryName(unit.Category), 1, x, bounds.Y + 9, width, PrimaryText);
+        string title = Label(unit.Names) + "  ·  " + CategoryName(unit.Category);
+        int flagsWidth = 0;
+        if (variant.HasValue && overviewCountry < 0)
+        {
+            title += "  ·  " + Label(variant.Value.Country.Names);
+            flagsWidth = DrawDetailFlags(bounds, pointer);
+        }
+
+        DrawLabel(title, 1, x, bounds.Y + 9, width - flagsWidth, PrimaryText);
 
         int y = bounds.Y + 34;
         if (entry.Stolen.Length > 0)
@@ -412,9 +531,23 @@ internal sealed class TechTreeWindow : XNAWindow
         }
 
         string[]? protocolEffect = unit.ProtocolEffect ??
-            (branchIndex > 0 ? catalog.Objects[branches[branchIndex - 1]].ProtocolEffect : null);
+            (!overviewMode && branchIndex > 0 ? catalog.Objects[branches[branchIndex - 1]].ProtocolEffect : null);
         if (protocolEffect != null)
             DrawDetailLine(null, Label(protocolEffect), x, width, ref y, bounds.Bottom);
+    }
+
+    private int DrawDetailFlags(Rectangle bounds, Point pointer)
+    {
+        IReadOnlyList<TechTreeOverview.Variant> variants = overview.SelectionVariants;
+        const int width = 40;
+        for (int i = 0; i < variants.Count; i++)
+        {
+            var flag = new Rectangle(bounds.Right - 6 - (variants.Count - i) * (width + 3), bounds.Y + 5, width, 25);
+            DrawChoice(flag, Target.OverviewVariant, i, overview.SelectedVariant == i, pointer, Accent);
+            DrawIdentity(variants[i].Country.Flag, flag);
+        }
+
+        return variants.Count * (width + 3);
     }
 
     private void DrawDetailLine(string? title, string value, int x, int width, ref int y, int bottom)
