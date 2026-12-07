@@ -23,6 +23,9 @@ internal sealed class CampaignGlobe : XNAControl
 {
     private const float MaximumZoom = 4f;
     private const float GridInterval = MathHelper.Pi / 12;
+    private const float IntroDuration = 0.78f;
+    private const float ScanStart = 0.07f;
+    private const float ScanDuration = 0.58f;
     private static readonly Color Cyan = new(114, 232, 255);
     private static readonly Color Amber = new(255, 205, 106);
     private static readonly Color PreviewMarker = new(157, 170, 183);
@@ -59,6 +62,7 @@ internal sealed class CampaignGlobe : XNAControl
     private (float Longitude, float Latitude, float Zoom, Vector2 Offset) earthView;
     private bool viewingMoon;
     private bool surfaceDirty = true;
+    private float introElapsed = IntroDuration;
     private bool pressing;
     private bool pressingBodyToggle;
     private bool dragging;
@@ -88,6 +92,8 @@ internal sealed class CampaignGlobe : XNAControl
         }
     }
     private float Radius => BaseRadius * zoom;
+    private bool IntroPlaying => introElapsed < IntroDuration;
+    private float ScanProgress => MathHelper.Clamp((introElapsed - ScanStart) / ScanDuration, 0f, 1f);
     private string BodyToggleText => viewingMoon
         ? "Return to Earth".L10N("Client:CampaignGlobe:ReturnToEarth") : lunarSite?.Name ?? string.Empty;
 
@@ -123,6 +129,12 @@ internal sealed class CampaignGlobe : XNAControl
         var full = new MapLevel(map, image.Width, image.Height);
         var half = Downsample(full);
         return [full, half, Downsample(half)];
+    }
+
+    public void PlayIntro()
+    {
+        introElapsed = 0f;
+        pressing = dragging = false;
     }
 
     public void SetSites(IReadOnlyList<CampaignMarker> locations)
@@ -176,6 +188,9 @@ internal sealed class CampaignGlobe : XNAControl
 
     public override void Update(GameTime gameTime)
     {
+        if (IntroPlaying)
+            introElapsed = Math.Min(IntroDuration, introElapsed + (float)gameTime.ElapsedGameTime.TotalSeconds);
+
         base.Update(gameTime);
 
         // WindowManager dispatches OnLeftClick after this update, on button release.
@@ -188,6 +203,7 @@ internal sealed class CampaignGlobe : XNAControl
 
     public override void OnMouseLeftDown(InputEventArgs e)
     {
+        introElapsed = IntroDuration;
         dragStart = previousCursor = GetCursorPoint();
         pressingBodyToggle = BodyToggleBounds.Contains(dragStart);
         pressing = pressingBodyToggle || (Viewport.Contains(dragStart) &&
@@ -222,6 +238,7 @@ internal sealed class CampaignGlobe : XNAControl
     public override void OnMiddleClick(InputEventArgs e)
     {
         e.Handled = true;
+        introElapsed = IntroDuration;
         zoom = 1f;
         zoomOffset = Vector2.Zero;
         if (SelectedSite != null)
@@ -237,6 +254,7 @@ internal sealed class CampaignGlobe : XNAControl
             return;
 
         e.Handled = true;
+        introElapsed = IntroDuration;
         float nextZoom = MathHelper.Clamp(zoom * (float)Math.Pow(1.25, Cursor.ScrollWheelValue / 3f), 1f, MaximumZoom);
         if (nextZoom == zoom)
             return;
@@ -742,6 +760,48 @@ internal sealed class CampaignGlobe : XNAControl
             bounds.Y + (bounds.Height - textHeight) / 2f), color);
     }
 
+    private static Vector2 FromCenter(Vector2 position, Vector2 center, float scale) =>
+        center + (position - center) * scale;
+
+    private float ScanVisibility(Vector2 position, Vector2 center)
+    {
+        if (!IntroPlaying)
+            return 1f;
+
+        Vector2 delta = position - center;
+        float angle = MathHelper.WrapAngle((float)Math.Atan2(delta.Y, delta.X) + MathHelper.PiOver2);
+        if (angle < 0f)
+            angle += MathHelper.TwoPi;
+        float reveal = (ScanProgress * MathHelper.TwoPi - angle) / 0.22f;
+        return MathHelper.Clamp(reveal + Math.Max(0f, (introElapsed - ScanStart - ScanDuration) / 0.11f), 0f, 1f);
+    }
+
+    private void DrawRadar(Vector2 center, float scale)
+    {
+        if (!IntroPlaying || introElapsed <= ScanStart)
+            return;
+
+        float radius = BaseRadius * scale;
+        float fade = MathHelper.Clamp((IntroDuration - introElapsed) / 0.16f, 0f, 1f);
+        Point origin = GetRenderPoint();
+        var renderCenter = center + new Vector2(origin.X, origin.Y);
+        Renderer.DrawCircle(renderCenter, radius * 0.92f, Cyan * (fade * 0.34f), 54);
+        Renderer.DrawCircle(renderCenter, radius * 0.56f, Cyan * (fade * 0.16f), 42);
+
+        float swept = ScanProgress * MathHelper.TwoPi;
+        for (int i = 12; i >= 0; i--)
+        {
+            float ray = swept - i * 0.032f;
+            if (ray < 0f)
+                continue;
+
+            float angle = ray - MathHelper.PiOver2;
+            var direction = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
+            float brightness = i == 0 ? 0.85f : (13 - i) / 104f;
+            DrawLine(center, center + direction * (radius * 0.92f), Cyan * (fade * brightness), i == 0 ? 2 : 1);
+        }
+    }
+
     public override void Draw(GameTime gameTime)
     {
         Rectangle viewport = Viewport;
@@ -754,17 +814,30 @@ internal sealed class CampaignGlobe : XNAControl
         DrawStringWithShadow(title, 1, new Vector2(12, 8), Cyan);
         string zoomText = zoom.ToString("P0");
         DrawStringWithShadow(zoomText, 0, new Vector2(Width - 12 - Renderer.GetTextDimensions(zoomText, 0).X, 8), Cyan);
-        DrawTexture(globe!, viewport, Color.White);
+        Point middle = viewport.Center;
+        var radarCenter = new Vector2(middle.X, middle.Y);
+        float settling = 1f - Math.Min(1f, introElapsed / 0.28f);
+        float introScale = 1f + 0.06f * settling * settling * settling;
+        int sourceWidth = Math.Max(1, (int)Math.Round(viewport.Width / introScale));
+        int sourceHeight = Math.Max(1, (int)Math.Round(viewport.Height / introScale));
+        var surfaceSource = new Rectangle((viewport.Width - sourceWidth) / 2, (viewport.Height - sourceHeight) / 2,
+            sourceWidth, sourceHeight);
+        DrawTexture(globe!, surfaceSource, viewport, Color.White);
 
         Point pointer = GetCursorPoint();
         Rectangle bodyToggle = BodyToggleBounds;
         bool hoveringToggle = IsActive && bodyToggle.Contains(pointer);
-        bool canHoverGlobe = IsActive && !pressing && !hoveringToggle;
+        bool canHoverGlobe = IsActive && !IntroPlaying && !pressing && !hoveringToggle;
         CampaignCountry? country = canHoverGlobe && !viewingMoon ? CountryAt(viewport, pointer) : null;
         DrawCountryHighlight(viewport, country?.Id ?? 0);
 
         foreach (Vector2 island in chinaIslandSymbols)
-            FillRectangle(new Rectangle((int)island.X, (int)island.Y, 2, 2), country?.Id == CampaignGeography.China ? Amber : Cyan * 0.7f);
+        {
+            Vector2 position = FromCenter(island, radarCenter, introScale);
+            var bounds = new Rectangle((int)position.X, (int)position.Y, 2, 2);
+            if (viewport.Contains(bounds))
+                FillRectangle(bounds, country?.Id == CampaignGeography.China ? Amber : Cyan * (0.7f * ScanVisibility(island, radarCenter)));
+        }
 
         Vector2? hoveredCapital = null;
         foreach (CapitalMarker capital in capitals)
@@ -773,26 +846,35 @@ internal sealed class CampaignGlobe : XNAControl
             if (isHovered)
                 hoveredCapital = capital.Position;
 
-            var star = new Rectangle((int)capital.Position.X - 5, (int)capital.Position.Y - 5, 11, 11);
-            DrawTexture(capitalStar!, star, isHovered ? Amber : new Color(255, 239, 193));
+            Vector2 position = FromCenter(capital.Position, radarCenter, introScale);
+            var star = new Rectangle((int)position.X - 5, (int)position.Y - 5, 11, 11);
+            if (!IntroPlaying || viewport.Contains(star))
+                DrawTexture(capitalStar!, star, isHovered ? Amber : new Color(255, 239, 193) * ScanVisibility(capital.Position, radarCenter));
         }
 
         CampaignSite? hovered = canHoverGlobe ? HitTest(pointer) : null;
         if (!canHoverGlobe)
             ProjectPins();
 
+        DrawRadar(radarCenter, introScale);
         foreach (Pin pin in pins)
         {
+            Vector2 position = FromCenter(pin.Position, radarCenter, introScale);
+            Vector2 anchor = FromCenter(pin.Anchor, radarCenter, introScale);
+            if (IntroPlaying && !viewport.Contains(new Rectangle((int)position.X - 6, (int)position.Y - 6, 12, 12)))
+                continue;
+
             CampaignSite pinSite = pin.Marker.Site;
             Color color = pinSite == hovered || pinSite == SelectedSite
                 ? Amber : pin.Marker.Launchable ? Cyan : PreviewMarker;
-            DrawLine(pin.Anchor, pin.Position, color * 0.6f);
+            color *= ScanVisibility(pin.Position, radarCenter);
+            DrawLine(anchor, position, color * 0.6f);
             var horizontal = new Vector2(6, 0);
             var vertical = new Vector2(0, 6);
-            DrawLine(pin.Position - vertical, pin.Position + horizontal, color, 2);
-            DrawLine(pin.Position + horizontal, pin.Position + vertical, color, 2);
-            DrawLine(pin.Position + vertical, pin.Position - horizontal, color, 2);
-            DrawLine(pin.Position - horizontal, pin.Position - vertical, color, 2);
+            DrawLine(position - vertical, position + horizontal, color, 2);
+            DrawLine(position + horizontal, position + vertical, color, 2);
+            DrawLine(position + vertical, position - horizontal, color, 2);
+            DrawLine(position - horizontal, position - vertical, color, 2);
         }
 
         string site = hovered?.Name ?? SelectedSite?.Name ?? string.Empty;

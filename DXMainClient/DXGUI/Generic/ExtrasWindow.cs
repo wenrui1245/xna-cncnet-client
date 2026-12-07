@@ -1,4 +1,4 @@
-﻿using ClientCore;
+using ClientCore;
 using ClientGUI;
 using DTAClient.Domain;
 using ClientCore.Extensions;
@@ -62,6 +62,7 @@ namespace DTAClient.DXGUI.Generic
                 AddTechTreeButton(btnExStatistics, btnExCancel);
 
             CenterOnParent();
+            UseWindowMotion(new Vector2(0, 14), 170f);
         }
 
         private void AddTechTreeButton(XNAClientButton template, XNAClientButton cancel)
@@ -132,7 +133,7 @@ namespace DTAClient.DXGUI.Generic
 
         private void BtnExCancel_LeftClick(object sender, EventArgs e)
         {
-            Disable();
+            CloseWithMotion();
         }
     }
 }

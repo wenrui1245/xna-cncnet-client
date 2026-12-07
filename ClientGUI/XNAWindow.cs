@@ -1,4 +1,5 @@
-﻿using ClientCore;
+using ClientCore;
+using Microsoft.Xna.Framework;
 using Rampastring.Tools;
 using System;
 using System.Collections.Generic;
@@ -16,6 +17,9 @@ namespace ClientGUI
         private const string GENERIC_WINDOW_SECTION = "GenericWindow";
         private const string EXTRA_CONTROLS = "ExtraControls";
 
+        private WindowTransition motion;
+        private bool? inputBeforeMotion;
+
         public XNAWindow(WindowManager windowManager) : base(windowManager)
         {
         }
@@ -31,6 +35,88 @@ namespace ClientGUI
             {
                 return 1.0f;
             }
+        }
+
+        protected float MotionProgress => motion?.Progress ?? 1f;
+        protected virtual bool LockInputDuringOpening => false;
+
+        protected void UseWindowMotion(Vector2 offset, float openMilliseconds = 220f, float closeMilliseconds = 150f)
+        {
+            if (string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
+                motion = new WindowTransition(this, offset, openMilliseconds, closeMilliseconds);
+        }
+
+        protected void StartOpeningMotion()
+        {
+            motion?.Open();
+            UpdateMotionInput();
+            UpdateMotionBackdrop();
+        }
+
+        protected void CloseWithMotion(Action afterClose = null)
+        {
+            void Finish()
+            {
+                Disable();
+                afterClose?.Invoke();
+            }
+
+            if (motion == null || !Visible)
+                Finish();
+            else
+                motion.Close(Finish);
+
+            UpdateMotionInput();
+        }
+
+        private void UpdateMotionInput()
+        {
+            if (motion?.Active == true && (LockInputDuringOpening || motion.Closing))
+            {
+                inputBeforeMotion ??= InputEnabled;
+                InputEnabled = false;
+            }
+            else if (inputBeforeMotion.HasValue)
+            {
+                InputEnabled = inputBeforeMotion.Value;
+                inputBeforeMotion = null;
+            }
+        }
+
+        private void UpdateMotionBackdrop()
+        {
+            if (motion != null && Visible && Parent is DarkeningPanel panel && panel.Children.Count <= 1)
+            {
+                // Keep the backdrop visible until the animated window is ready to close.
+                panel.AlphaRate = 0f;
+                panel.Alpha = MathHelper.Lerp(0.02f, 1f, motion.Progress);
+            }
+        }
+
+        protected override void OnVisibleChanged(object sender, EventArgs args)
+        {
+            base.OnVisibleChanged(sender, args);
+            if (!Initialized)
+                return;
+
+            if (Visible)
+                StartOpeningMotion();
+            else
+            {
+                motion?.Stop();
+                UpdateMotionInput();
+            }
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            bool wasMoving = motion?.Active == true;
+            motion?.Update(gameTime);
+            UpdateMotionInput();
+            if (wasMoving)
+                UpdateMotionBackdrop();
+            if (Enabled)
+                base.Update(gameTime);
         }
 
         protected virtual void SetAttributesFromIni()

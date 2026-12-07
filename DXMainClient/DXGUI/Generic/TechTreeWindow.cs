@@ -129,6 +129,7 @@ internal sealed class TechTreeWindow : XNAWindow
         PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
         DrawBorders = false;
         Layout();
+        UseWindowMotion(new Vector2(20, 0));
         SelectTier();
         UpdateOverview();
         WindowManager.RenderResolutionChanged += OnResolutionChanged;
@@ -144,6 +145,7 @@ internal sealed class TechTreeWindow : XNAWindow
         RefreshPackage();
         ShowOverview(true);
         Enable();
+        StartOpeningMotion();
     }
 
 #if WINFORMS
@@ -271,8 +273,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void Close()
     {
-        Disable();
-        returnToExtras();
+        CloseWithMotion(returnToExtras);
     }
 
     private void OnResolutionChanged(object? sender, EventArgs e)
@@ -459,7 +460,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void OpenDetails(TechTreeEntry entry)
     {
-        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language, icons);
+        var details = new TechTreeDetailsWindow(WindowManager, catalog.Objects[entry.Id], language, icons, Cursor.Location);
         DarkeningPanel.AddAndInitializeWithControl(WindowManager, details);
     }
 

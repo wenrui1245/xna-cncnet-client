@@ -21,15 +21,19 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
     private readonly TechTreeObject item;
     private readonly int language;
     private readonly Texture2D icons;
+    private readonly Point openedFrom;
+    private RenderTarget2D? motionSurface;
     private readonly string cost = "";
     private readonly string buildTime = "";
     private readonly string? power;
 
-    public TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language, Texture2D icons) : base(manager)
+    public TechTreeDetailsWindow(WindowManager manager, TechTreeObject item, int language, Texture2D icons,
+        Point openedFrom) : base(manager)
     {
         this.item = item;
         this.language = language;
         this.icons = icons;
+        this.openedFrom = openedFrom;
         if (item.Production is { } stats)
         {
             cost = (stats.Cost < 0 ? "+$" : "$") + Math.Abs((long)stats.Cost).ToString(CultureInfo.InvariantCulture);
@@ -39,6 +43,8 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
                 power = stats.Power.ToString("+0;-0", CultureInfo.InvariantCulture);
         }
     }
+
+    protected override bool LockInputDuringOpening => true;
 
     private int HeaderTextX => item.Icon < 0 ? Margin : Margin + TechTreePackage.IconWidth + 14;
 
@@ -83,9 +89,59 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
 
         base.Initialize();
         CenterOnParent();
+        Point center = GetWindowRectangle().Center;
+        var direction = new Vector2(openedFrom.X - center.X, openedFrom.Y - center.Y);
+        UseWindowMotion(Vector2.Clamp(direction * 0.10f, new Vector2(-13), new Vector2(13)), 160f, 140f);
+        StartOpeningMotion();
     }
 
     public override void Draw(GameTime gameTime)
+    {
+        if (MotionProgress >= 1f)
+        {
+            DrawContents(gameTime);
+            return;
+        }
+
+        var viewport = WindowManager.GraphicsDevice.Viewport;
+        if (motionSurface == null || motionSurface.Width != viewport.Width || motionSurface.Height != viewport.Height)
+        {
+            motionSurface?.Dispose();
+            motionSurface = new RenderTarget2D(WindowManager.GraphicsDevice, viewport.Width, viewport.Height,
+                false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        }
+
+        Renderer.PushRenderTarget(motionSurface);
+        try
+        {
+            WindowManager.GraphicsDevice.Clear(Color.Transparent);
+            DrawContents(gameTime);
+        }
+        finally
+        {
+            Renderer.PopRenderTarget();
+        }
+
+        Rectangle source = RenderRectangle();
+        float scale = MathHelper.Lerp(0.97f, 1f, MotionProgress);
+        int width = (int)Math.Round(source.Width * scale);
+        int height = (int)Math.Round(source.Height * scale);
+        var destination = new Rectangle(source.X + (source.Width - width) / 2,
+            source.Y + (source.Height - height) / 2, width, height);
+        var settings = Renderer.GetCurrentSettings();
+        Renderer.PushSettings(new SpriteBatchSettings(settings.SpriteSortMode, settings.BlendState, SamplerState.LinearClamp,
+            settings.DepthStencilState, settings.RasterizerState, settings.Effect));
+        try
+        {
+            Renderer.DrawTexture(motionSurface, source, destination, Color.White);
+        }
+        finally
+        {
+            Renderer.PopSettings();
+        }
+    }
+
+    private void DrawContents(GameTime gameTime)
     {
         base.Draw(gameTime);
         FillRectangle(new Rectangle(Margin, HeaderBottom, Width - Margin * 2, 1), TooltipText * 0.32f);
@@ -145,10 +201,8 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
     public override void Update(GameTime gameTime)
     {
         if (Parent?.IsActive == true && Keyboard.PressedKeys.Contains(Keys.Escape))
-        {
             Close();
-            return;
-        }
+
         base.Update(gameTime);
     }
 
@@ -156,14 +210,18 @@ internal sealed class TechTreeDetailsWindow : XNAWindow
     {
         if (Parent is DarkeningPanel panel)
         {
-            WindowManager.RemoveControl(panel);
-            panel.Kill();
-            panel.BackgroundTexture?.Dispose();
+            CloseWithMotion(() =>
+            {
+                WindowManager.RemoveControl(panel);
+                panel.Kill();
+                panel.BackgroundTexture?.Dispose();
+            });
         }
     }
 
     public override void Kill()
     {
+        motionSurface?.Dispose();
         BackgroundTexture?.Dispose();
         base.Kill();
     }

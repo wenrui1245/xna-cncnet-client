@@ -394,6 +394,7 @@ namespace DTAClient.DXGUI.Campaign
                 };
 
                 layoutCampaignGlobe();
+                UseWindowMotion(new Vector2(20, 0));
                 WindowManager.RenderResolutionChanged += CampaignGlobe_ResolutionChanged;
             }
 
@@ -523,15 +524,22 @@ namespace DTAClient.DXGUI.Campaign
             return renderTarget;
         }
 
+        protected override void OnVisibleChanged(object sender, EventArgs e)
+        {
+            base.OnVisibleChanged(sender, e);
+            if (Visible)
+                campaignGlobe?.PlayIntro();
+        }
+
         private void BtnCancel_LeftClick(object sender, EventArgs e)
         {
             SaveSettings();
-            Disable();
+            CloseWithMotion();
         }
 
         private void BtnReturn_LeftClick(object sender, EventArgs e)
         {
-            campaignTagSelector.NoFadeSwitch();
+            CloseWithMotion(campaignTagSelector.Open);
         }
 
         private void BtnLaunch_LeftClick(object sender, EventArgs e)
