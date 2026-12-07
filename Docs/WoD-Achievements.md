@@ -58,6 +58,7 @@
 
 - 将 `AdditionalFiles/WoD/Achievements.ini`、`AchievementsRules.ini` 安装到 `Resources`。
 - 同时安装 `DXMainClient/Resources/DTA/AchievementsWindow.ini`，并合并简繁中文及英文翻译。
+- 平台 DLL 安装到模组的 `Patches/Kaleidoscope.dll` 与 `Patches/Phobos.dll`。
 - 使用带新版 Achievements 模块的万花镜与包含只读统计接口的 Phobos DLL。
 - 服务器同时部署 `accounts_api.py`、`achievement_cloud.py`、`achievement_definitions.json`
   和 `schema.sql`，重启账户服务；建表是增量操作。
