@@ -24,9 +24,9 @@ internal sealed class TechTreeOverview : XNAControl
     private static readonly Color[] TierColors =
         [new(106, 216, 210), new(138, 187, 255), new(255, 207, 123), new(221, 157, 244)];
 
-    private readonly TechTreeCatalog catalog;
-    private readonly Texture2D icons;
-    private readonly Texture2D identities;
+    private TechTreeCatalog catalog = null!;
+    private Texture2D icons = null!;
+    private Texture2D identities = null!;
     private readonly int language;
     private readonly OverviewBoard board;
     private readonly XNAScrollBar scrollBar;
@@ -46,12 +46,9 @@ internal sealed class TechTreeOverview : XNAControl
         public int Columns { get; set; }
     }
 
-    public TechTreeOverview(WindowManager manager, TechTreeCatalog catalog, Texture2D icons, Texture2D identities, int language)
+    public TechTreeOverview(WindowManager manager, int language)
         : base(manager)
     {
-        this.catalog = catalog;
-        this.icons = icons;
-        this.identities = identities;
         this.language = language;
         Name = nameof(TechTreeOverview);
         DrawMode = ControlDrawMode.UNIQUE_RENDER_TARGET;
@@ -72,8 +69,12 @@ internal sealed class TechTreeOverview : XNAControl
         scrollBar.Scrolled += (_, _) => ScrollTo(scrollBar.ViewTop);
     }
 
-    public void SetScope(TechTreeFaction faction, int country, Color factionAccent)
+    public void SetScope(TechTreeCatalog catalog, Texture2D icons, Texture2D identities,
+        TechTreeFaction faction, int country, Color factionAccent)
     {
+        this.catalog = catalog;
+        this.icons = icons;
+        this.identities = identities;
         accent = factionAccent;
         factionCountryCount = faction.Countries.Length;
         wholeFaction = country < 0;

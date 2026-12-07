@@ -2,14 +2,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
+using ClientCore;
 using ClientCore.Extensions;
 using ClientCore.I18N;
 using ClientGUI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using Rampastring.Tools;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
 using SixLabors.ImageSharp.PixelFormats;
@@ -35,6 +38,15 @@ internal sealed class TechTreeWindow : XNAWindow
     private Texture2D identities = null!;
     private TechTreeOverview overview = null!;
     private XNAClientButton closeButton = null!;
+    private XNAClientButton restoreButton = null!;
+#if WINFORMS
+    private XNAClientButton importButton = null!;
+#endif
+    private TechTreeCatalog builtInCatalog = null!;
+    private Texture2D builtInIcons = null!;
+    private Texture2D builtInIdentities = null!;
+    private (DateTime Modified, long Length)? installedStamp;
+    private bool importFailed;
     private int language;
     private int factionIndex;
     private int countryIndex;
@@ -60,6 +72,8 @@ internal sealed class TechTreeWindow : XNAWindow
         this.returnToExtras = returnToExtras;
     }
 
+    private static string InstalledPath => TechTreePackage.InstalledPath(ProgramConstants.GetBaseResourcePath());
+
     private TechTreeFaction Faction => catalog.Factions[factionIndex];
     private bool FactionAvailable => Faction.Countries.Length > 0;
     private TechTreeCountry Country => Faction.Countries[countryIndex];
@@ -71,14 +85,16 @@ internal sealed class TechTreeWindow : XNAWindow
     public override void Initialize()
     {
         Name = nameof(TechTreeWindow);
-        catalog = TechTreeCatalog.Read();
-        icons = LoadAtlas("icons.png");
-        identities = LoadAtlas("identities.png");
+        builtInCatalog = catalog = TechTreeCatalog.Read();
+        using (var stream = TechTreeCatalog.OpenAsset("icons.png"))
+            builtInIcons = icons = LoadAtlas(stream);
+        using (var stream = TechTreeCatalog.OpenAsset("identities.png"))
+            builtInIdentities = identities = LoadAtlas(stream);
         string locale = Translation.Instance.LocaleCode;
         language = locale.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase) ? 2
             : locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
-        overview = new TechTreeOverview(WindowManager, catalog, icons, identities, language);
+        overview = new TechTreeOverview(WindowManager, language);
         AddChild(overview);
         closeButton = new XNAClientButton(WindowManager)
         {
@@ -88,6 +104,23 @@ internal sealed class TechTreeWindow : XNAWindow
         };
         closeButton.LeftClick += (_, _) => Close();
         AddChild(closeButton);
+#if WINFORMS
+        importButton = new XNAClientButton(WindowManager)
+        {
+            Name = "btnTechTreeImport",
+            Text = "Import tree".L10N("Client:TechTree:Import")
+        };
+        importButton.LeftClick += (_, _) => ImportPackage();
+        AddChild(importButton);
+#endif
+        restoreButton = new XNAClientButton(WindowManager)
+        {
+            Name = "btnTechTreeRestore",
+            Text = "Restore built-in tree".L10N("Client:TechTree:Restore")
+        };
+        restoreButton.LeftClick += (_, _) => ConfirmRestore();
+        AddChild(restoreButton);
+        restoreButton.Visible = false;
         base.Initialize();
         BackgroundTexture = AssetLoader.CreateTexture(Background, 1, 1);
         PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
@@ -105,8 +138,132 @@ internal sealed class TechTreeWindow : XNAWindow
         WindowManager.AddControl(modal);
         WindowManager.ReorderControls();
         Layout();
+        RefreshPackage();
         ShowOverview(true);
         Enable();
+    }
+
+#if WINFORMS
+    private void ImportPackage()
+    {
+        using var dialog = new System.Windows.Forms.OpenFileDialog
+        {
+            Filter = "War of Dawn (*.wodtechtree)|*.wodtechtree",
+            RestoreDirectory = true
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            return;
+
+        try
+        {
+            var package = TechTreePackage.Read(dialog.FileName);
+            ApplyPackage(package, install: true);
+            installedStamp = GetInstalledStamp();
+            importFailed = false;
+        }
+        catch (Exception ex) when (IsPackageError(ex))
+        {
+            Logger.Log("Could not import tech tree: " + ex);
+            XNAMessageBox.Show(WindowManager, "Import failed".L10N("Client:TechTree:ImportFailed"),
+                "The tech tree package could not be installed.".L10N("Client:TechTree:ImportFailedBody") + "\n" + ex.Message);
+        }
+    }
+#endif
+
+    private void ConfirmRestore()
+    {
+        var dialog = XNAMessageBox.ShowYesNoDialog(WindowManager,
+            "Restore built-in tree".L10N("Client:TechTree:Restore"),
+            "Remove the installed custom tech tree and show the built-in tree?".L10N("Client:TechTree:RestoreConfirm"));
+        dialog.YesClickedAction = _ =>
+        {
+            try
+            {
+                File.Delete(InstalledPath);
+                RefreshPackage();
+            }
+            catch (Exception ex) when (IsPackageError(ex))
+            {
+                Logger.Log("Could not remove custom tech tree: " + ex);
+                XNAMessageBox.Show(WindowManager, "Restore built-in tree".L10N("Client:TechTree:Restore"), ex.Message);
+            }
+        };
+    }
+
+    private static (DateTime Modified, long Length)? GetInstalledStamp()
+    {
+        var info = new FileInfo(InstalledPath);
+        return info.Exists ? (info.LastWriteTimeUtc, info.Length) : null;
+    }
+
+    private void RefreshPackage()
+    {
+        try
+        {
+            var stamp = GetInstalledStamp();
+            if (stamp == installedStamp)
+                return;
+
+            installedStamp = stamp;
+            importFailed = false;
+            if (stamp == null)
+                UseTree(builtInCatalog, builtInIcons, builtInIdentities);
+            else
+                ApplyPackage(TechTreePackage.Read(InstalledPath), install: false);
+        }
+        catch (Exception ex) when (IsPackageError(ex))
+        {
+            Logger.Log("Could not load installed tech tree: " + ex);
+            importFailed = true;
+            UseTree(builtInCatalog, builtInIcons, builtInIdentities);
+        }
+        restoreButton.Visible = installedStamp != null;
+    }
+
+    private static bool IsPackageError(Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException or
+        System.Text.Json.JsonException or SixLabors.ImageSharp.ImageFormatException or NotSupportedException;
+
+    private void ApplyPackage(TechTreePackage package, bool install)
+    {
+        Texture2D? newIcons = null;
+        Texture2D? newIdentities = null;
+        try
+        {
+            using var iconStream = new MemoryStream(package.Icons);
+            using var identityStream = new MemoryStream(package.Identities);
+            newIcons = LoadAtlas(iconStream);
+            newIdentities = LoadAtlas(identityStream);
+            if (install)
+                package.Write(InstalledPath);
+        }
+        catch
+        {
+            newIcons?.Dispose();
+            newIdentities?.Dispose();
+            throw;
+        }
+
+        UseTree(package.Catalog, newIcons, newIdentities);
+        restoreButton.Visible = true;
+    }
+
+    private void UseTree(TechTreeCatalog next, Texture2D nextIcons, Texture2D nextIdentities)
+    {
+        if (icons != builtInIcons)
+            icons.Dispose();
+        if (identities != builtInIdentities)
+            identities.Dispose();
+
+        catalog = next;
+        icons = nextIcons;
+        identities = nextIdentities;
+        factionIndex = 0;
+        countryIndex = 0;
+        overviewCountry = -1;
+        tier = 1;
+        SelectTier();
+        UpdateOverview();
+        ShowOverview(overviewMode);
     }
 
     private void Close()
@@ -130,6 +287,15 @@ internal sealed class TechTreeWindow : XNAWindow
         closeButton.ClientRectangle = new Rectangle(Width - UIDesignConstants.BUTTON_WIDTH_133 - 18, 14,
             UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT);
 
+        int nextButtonX = closeButton.X - UIDesignConstants.BUTTON_WIDTH_133 - Gap;
+#if WINFORMS
+        importButton.ClientRectangle = new Rectangle(nextButtonX, 14,
+            UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT);
+        nextButtonX -= UIDesignConstants.BUTTON_WIDTH_133 + Gap;
+#endif
+        restoreButton.ClientRectangle = new Rectangle(nextButtonX, 14,
+            UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT);
+
         int bodyX = RailWidth + 30;
         int bodyWidth = Width - bodyX - 16;
         int sourceWidth = Math.Min(208, bodyWidth / 3);
@@ -147,7 +313,7 @@ internal sealed class TechTreeWindow : XNAWindow
 
     private void UpdateOverview()
     {
-        overview.SetScope(Faction, overviewCountry, Accent);
+        overview.SetScope(catalog, icons, identities, Faction, overviewCountry, Accent);
         overviewGroups = overview.Groups.ToArray();
     }
 
@@ -302,6 +468,12 @@ internal sealed class TechTreeWindow : XNAWindow
         Point pointer = IsActive ? GetCursorPoint() : new Point(-1, -1);
         DrawRectangle(new Rectangle(0, 0, Width, Height), Accent * 0.58f);
         DrawStringWithShadow("Tech Tree".L10N("Client:TechTree:Title"), 1, new Vector2(16, 15), PrimaryText);
+        if (importFailed || catalog != builtInCatalog)
+        {
+            string status = importFailed ? "Custom tree unavailable".L10N("Client:TechTree:InvalidCustom")
+                : "Custom tree active".L10N("Client:TechTree:CustomActive");
+            DrawStringWithShadow(status, 0, new Vector2(146, 18), Secondary);
+        }
         FillRectangle(new Rectangle(16, 47, Width - 32, 1), Accent * 0.38f);
         DrawNavigation(pointer);
         DrawFactionBanner();
@@ -644,10 +816,10 @@ internal sealed class TechTreeWindow : XNAWindow
             DrawTexture(icons, new Rectangle(slot % 16 * 80, slot / 16 * 60, 80, 60), bounds, Color.White);
     }
 
-    private Texture2D LoadAtlas(string name)
+    private Texture2D LoadAtlas(Stream stream)
     {
-        using var stream = TechTreeCatalog.OpenAsset(name);
-        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
+        var decoder = new SixLabors.ImageSharp.Formats.Png.PngDecoder();
+        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream, decoder);
         var pixels = new Color[image.Width * image.Height];
         image.ProcessPixelRows(accessor =>
         {
@@ -670,8 +842,12 @@ internal sealed class TechTreeWindow : XNAWindow
     public override void Kill()
     {
         WindowManager.RenderResolutionChanged -= OnResolutionChanged;
-        icons?.Dispose();
-        identities?.Dispose();
+        if (icons != builtInIcons)
+            icons?.Dispose();
+        if (identities != builtInIdentities)
+            identities?.Dispose();
+        builtInIcons?.Dispose();
+        builtInIdentities?.Dispose();
         BackgroundTexture?.Dispose();
         base.Kill();
     }
