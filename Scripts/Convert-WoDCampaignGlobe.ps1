@@ -21,7 +21,7 @@ public static class CampaignMapProjection
     public static void Convert(string source, string output)
     {
         using (var image = new Bitmap(source))
-        using (var map = new Bitmap(2048, 1024, PixelFormat.Format32bppArgb))
+        using (var map = new Bitmap(4096, 2048, PixelFormat.Format32bppArgb))
         {
             if (image.Width != 7752 || image.Height != 3498)
                 throw new ArgumentException("The source must be the calibrated 7752 x 3498 campaign map export.");

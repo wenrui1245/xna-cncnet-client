@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 using ClientCore.Extensions;
 using Microsoft.Xna.Framework;
@@ -19,29 +20,28 @@ internal sealed record CampaignSite(string Name, float Latitude, float Longitude
 /// <summary>Orthographic globe. The map and mission pins use the same geographic axes.</summary>
 internal sealed class CampaignGlobe : XNAControl
 {
-    private const int TextureSize = 384;
-    private const float TextureRadius = TextureSize * 0.46f;
+    private const float MaximumZoom = 4f;
     private const float GridInterval = MathHelper.Pi / 12;
     private static readonly Color Cyan = new(114, 232, 255);
     private static readonly Color Amber = new(255, 205, 106);
     private static readonly Color Panel = new(5, 17, 29);
-    private readonly Color[] pixels = new Color[TextureSize * TextureSize];
-    private readonly List<SurfacePixel> surface = new();
+    private Color[] pixels = Array.Empty<Color>();
     private readonly List<Pin> pins = new();
     private IReadOnlyList<CampaignSite> sites = Array.Empty<CampaignSite>();
-    private Rgba32[] map = Array.Empty<Rgba32>();
+    private MapLevel[] mapLevels = Array.Empty<MapLevel>();
     private Texture2D? globe;
-    private int mapWidth;
-    private int mapHeight;
+    private Rectangle renderedViewport;
     private float longitude = MathHelper.ToRadians(-25);
     private float latitude = MathHelper.ToRadians(29);
+    private float zoom = 1f;
+    private Vector2 zoomOffset;
     private bool surfaceDirty = true;
     private bool pressing;
     private bool dragging;
     private Point dragStart;
     private Point previousCursor;
 
-    private readonly record struct SurfacePixel(int Index, float X, float Y, float Z, float Light, float Scan);
+    private sealed record MapLevel(Rgba32[] Pixels, int Width, int Height);
     private readonly record struct Pin(CampaignSite Site, Vector2 Anchor, Vector2 Position);
 
     public CampaignGlobe(WindowManager windowManager) : base(windowManager)
@@ -52,40 +52,28 @@ internal sealed class CampaignGlobe : XNAControl
     public event Action<CampaignSite>? SiteSelected;
     public CampaignSite? SelectedSite { get; set; }
 
-    private int Size => Math.Max(1, Math.Min(Width - 12, Height - 74));
-    private Vector2 Center => new(Width * 0.5f, 26 + (Height - 74) * 0.5f);
-    private float Radius => Size * (TextureRadius / TextureSize);
+    private Rectangle Viewport => new(8, 30, Math.Max(1, Width - 16), Math.Max(1, Height - 85));
+    private float BaseRadius => Math.Min(Viewport.Width, Viewport.Height) * 0.47f;
+    private Vector2 Center
+    {
+        get
+        {
+            Point center = Viewport.Center;
+            return new Vector2(center.X, center.Y) + zoomOffset;
+        }
+    }
+    private float Radius => BaseRadius * zoom;
 
     public override void Initialize()
     {
         using Stream stream = typeof(CampaignGlobe).Assembly.GetManifestResourceStream("DTAClient.CampaignAssets.world.png")
             ?? throw new InvalidOperationException("The campaign globe texture is missing.");
         using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
-        mapWidth = image.Width;
-        mapHeight = image.Height;
-        map = new Rgba32[mapWidth * mapHeight];
+        var map = new Rgba32[image.Width * image.Height];
         image.CopyPixelDataTo(map);
-
-        for (int y = 0; y < TextureSize; y++)
-        {
-            float ny = (TextureSize * 0.5f - y - 0.5f) / TextureRadius;
-            for (int x = 0; x < TextureSize; x++)
-            {
-                float nx = (x + 0.5f - TextureSize * 0.5f) / TextureRadius;
-                float distance = nx * nx + ny * ny;
-                int index = y * TextureSize + x;
-                if (distance >= 1f)
-                {
-                    float glow = MathHelper.Clamp(1 - (distance - 1) * 9, 0, 1);
-                    pixels[index] = new Color(36, 172, 229) * (0.38f * glow * glow);
-                    continue;
-                }
-
-                float z = (float)Math.Sqrt(1 - distance);
-                float light = MathHelper.Clamp(0.65f + z * 0.38f - nx * 0.15f + ny * 0.13f, 0.55f, 1.15f);
-                surface.Add(new SurfacePixel(index, nx, ny, z, light, y % 4 == 0 ? 0.86f : 1f));
-            }
-        }
+        var full = new MapLevel(map, image.Width, image.Height);
+        var half = Downsample(full);
+        mapLevels = [full, half, Downsample(half)];
 
         base.Initialize();
     }
@@ -99,6 +87,7 @@ internal sealed class CampaignGlobe : XNAControl
     public void Focus(CampaignSite site)
     {
         SelectedSite = site;
+        zoomOffset = Vector2.Zero;
         SetView(MathHelper.ToRadians(site.Longitude), MathHelper.ToRadians(site.Latitude));
     }
 
@@ -124,7 +113,8 @@ internal sealed class CampaignGlobe : XNAControl
     public override void OnMouseLeftDown(InputEventArgs e)
     {
         dragStart = previousCursor = GetCursorPoint();
-        pressing = Vector2.DistanceSquared(new Vector2(dragStart.X, dragStart.Y), Center) <= Radius * Radius || HitTest(dragStart) != null;
+        pressing = Viewport.Contains(dragStart) &&
+            (Vector2.DistanceSquared(new Vector2(dragStart.X, dragStart.Y), Center) <= Radius * Radius || HitTest(dragStart) != null);
         dragging = false;
         e.Handled = true;
     }
@@ -144,10 +134,42 @@ internal sealed class CampaignGlobe : XNAControl
     public override void OnMiddleClick(InputEventArgs e)
     {
         e.Handled = true;
+        zoom = 1f;
+        zoomOffset = Vector2.Zero;
         if (SelectedSite != null)
             Focus(SelectedSite);
         else
             SetView(MathHelper.ToRadians(-25), MathHelper.ToRadians(29));
+    }
+
+    public override void OnMouseScrolled(InputEventArgs e)
+    {
+        Point cursor = GetCursorPoint();
+        if (!Viewport.Contains(cursor))
+            return;
+
+        e.Handled = true;
+        float nextZoom = MathHelper.Clamp(zoom * (float)Math.Pow(1.25, Cursor.ScrollWheelValue / 3f), 1f, MaximumZoom);
+        if (nextZoom == zoom)
+            return;
+
+        var cursorPosition = new Vector2(cursor.X, cursor.Y);
+        // Keep the surface point under the cursor in place as the sphere grows.
+        zoomOffset += (cursorPosition - Center) * (1f - nextZoom / zoom);
+        zoom = nextZoom;
+        ClampZoomOffset();
+        surfaceDirty = true;
+        if (pressing)
+        {
+            dragging = true;
+            previousCursor = cursor;
+        }
+    }
+
+    private void ClampZoomOffset()
+    {
+        float limit = BaseRadius * (zoom - 1f);
+        zoomOffset = Vector2.Clamp(zoomOffset, new Vector2(-limit), new Vector2(limit));
     }
 
     protected override void OnEnabledChanged(object sender, EventArgs args)
@@ -173,34 +195,98 @@ internal sealed class CampaignGlobe : XNAControl
         previousCursor = cursor;
     }
 
-    private void RebuildSurface()
+    private static MapLevel Downsample(MapLevel source)
     {
-        float cos = (float)Math.Cos(latitude);
-        float sin = (float)Math.Sin(latitude);
-        foreach (SurfacePixel point in surface)
+        int width = source.Width / 2;
+        int height = source.Height / 2;
+        var samples = new Rgba32[width * height];
+        for (int y = 0; y < height; y++)
         {
-            float y = MathHelper.Clamp(point.Y * cos + point.Z * sin, -1, 1);
-            float localZ = point.Z * cos - point.Y * sin;
-            float lat = (float)Math.Asin(y);
-            float lon = MathHelper.WrapAngle((float)Math.Atan2(point.X, localZ) + longitude);
-            int tx = Math.Min(mapWidth - 1, (int)((lon / MathHelper.TwoPi + 0.5f) * mapWidth));
-            int ty = Math.Min(mapHeight - 1, (int)((0.5f - lat / MathHelper.Pi) * mapHeight));
-            Rgba32 land = map[ty * mapWidth + tx];
-
-            float gridWidth = 1.6f / TextureRadius / Math.Max(0.36f, point.Z);
-            float meridian = GridDistance(lon) * (float)Math.Sqrt(1 - y * y);
-            float grid = MathHelper.Clamp(1 - Math.Min(GridDistance(lat), meridian) / gridWidth, 0, 1);
-            float rim = (1 - point.Z) * (1 - point.Z);
-            var ocean = new Vector3(9, 39, 62) * point.Light;
-            var baseColor = land.A == 0 ? ocean : new Vector3(land.R, land.G, land.B) * (0.82f * point.Light) + new Vector3(9, 23, 37);
-            baseColor = (baseColor + new Vector3(9, 58, 78) * grid + new Vector3(11, 99, 132) * rim) * point.Scan;
-            pixels[point.Index] = new Color((int)baseColor.X, (int)baseColor.Y, (int)baseColor.Z);
+            for (int x = 0; x < width; x++)
+            {
+                int i = 2 * (y * source.Width + x);
+                Rgba32 a = source.Pixels[i];
+                Rgba32 b = source.Pixels[i + 1];
+                Rgba32 c = source.Pixels[i + source.Width];
+                Rgba32 d = source.Pixels[i + source.Width + 1];
+                samples[y * width + x] = new Rgba32((byte)((a.R + b.R + c.R + d.R) / 4),
+                    (byte)((a.G + b.G + c.G + d.G) / 4), (byte)((a.B + b.B + c.B + d.B) / 4),
+                    (byte)((a.A + b.A + c.A + d.A) / 4));
+            }
         }
 
-        if (globe == null || globe.IsDisposed)
-            globe = new Texture2D(WindowManager.GraphicsDevice, TextureSize, TextureSize);
+        return new MapLevel(samples, width, height);
+    }
+
+    private static Vector4 SampleMap(MapLevel map, float lon, float lat)
+    {
+        float u = (lon / MathHelper.TwoPi + 0.5f) * map.Width - 0.5f;
+        float v = MathHelper.Clamp((0.5f - lat / MathHelper.Pi) * map.Height - 0.5f, 0f, map.Height - 1);
+        int x = (int)Math.Floor(u);
+        int y = (int)v;
+        int x0 = (x + map.Width) % map.Width;
+        int x1 = (x0 + 1) % map.Width;
+        int row0 = y * map.Width;
+        int row1 = Math.Min(y + 1, map.Height - 1) * map.Width;
+        return Vector4.Lerp(
+            Vector4.Lerp(ToColor(map.Pixels[row0 + x0]), ToColor(map.Pixels[row0 + x1]), u - x),
+            Vector4.Lerp(ToColor(map.Pixels[row1 + x0]), ToColor(map.Pixels[row1 + x1]), u - x), v - y);
+    }
+
+    private static Vector4 ToColor(Rgba32 pixel) => new(pixel.R, pixel.G, pixel.B, pixel.A / 255f);
+
+    private void RebuildSurface(Rectangle viewport)
+    {
+        ClampZoomOffset();
+        Vector2 center = Center - new Vector2(viewport.X, viewport.Y);
+        float radius = Radius;
+        float cos = (float)Math.Cos(latitude);
+        float sin = (float)Math.Sin(latitude);
+        float yaw = longitude;
+        float circumference = MathHelper.TwoPi * radius;
+        MapLevel map = mapLevels.FirstOrDefault(level => level.Width <= circumference * 1.55f) ?? mapLevels[mapLevels.Length - 1];
+        if (globe == null || globe.IsDisposed || globe.Width != viewport.Width || globe.Height != viewport.Height)
+        {
+            globe?.Dispose();
+            globe = new Texture2D(WindowManager.GraphicsDevice, viewport.Width, viewport.Height);
+            pixels = new Color[viewport.Width * viewport.Height];
+        }
+
+        // Render only the visible panel at its actual pixel dimensions, even when zoomed in.
+        Parallel.For(0, viewport.Height, row =>
+        {
+            float ny = (center.Y - row - 0.5f) / radius;
+            for (int column = 0; column < viewport.Width; column++)
+            {
+                float nx = (column + 0.5f - center.X) / radius;
+                float distance = nx * nx + ny * ny;
+                int index = row * viewport.Width + column;
+                if (distance >= 1f)
+                {
+                    float glow = MathHelper.Clamp(1f - (distance - 1f) * radius / 20f, 0f, 1f);
+                    pixels[index] = new Color(36, 172, 229) * (0.27f * glow * glow);
+                    continue;
+                }
+
+                float z = (float)Math.Sqrt(1f - distance);
+                float y = MathHelper.Clamp(ny * cos + z * sin, -1f, 1f);
+                float lat = (float)Math.Asin(y);
+                float lon = MathHelper.WrapAngle((float)Math.Atan2(nx, z * cos - ny * sin) + yaw);
+                Vector4 land = SampleMap(map, lon, lat);
+                float light = MathHelper.Clamp(0.71f + z * 0.34f - nx * 0.11f + ny * 0.1f, 0.56f, 1.14f);
+                float gridWidth = 1f / radius / Math.Max(0.48f, z);
+                float meridian = GridDistance(lon) * (float)Math.Sqrt(1f - y * y);
+                float grid = MathHelper.Clamp(1f - Math.Min(GridDistance(lat), meridian) / gridWidth, 0f, 1f);
+                var ocean = new Vector3(9, 36, 57) * light;
+                var color = ocean * (1f - land.W) + new Vector3(land.X, land.Y, land.Z) * (0.9f * light);
+                color += new Vector3(7, 17, 26) * land.W + new Vector3(10, 45, 62) * grid;
+                color += new Vector3(8, 69, 96) * ((1f - z) * (1f - z));
+                pixels[index] = new Color((int)color.X, (int)color.Y, (int)color.Z);
+            }
+        });
 
         globe.SetData(pixels);
+        renderedViewport = viewport;
         surfaceDirty = false;
     }
 
@@ -209,6 +295,10 @@ internal sealed class CampaignGlobe : XNAControl
     private void ProjectPins()
     {
         pins.Clear();
+        Rectangle viewport = Viewport;
+        viewport.Inflate(-9, -9);
+        Vector2 center = Center;
+        float radius = Radius;
         float pitchSin = (float)Math.Sin(latitude);
         float pitchCos = (float)Math.Cos(latitude);
         foreach (CampaignSite site in sites)
@@ -221,7 +311,10 @@ internal sealed class CampaignGlobe : XNAControl
             if (y * pitchSin + z * pitchCos <= 0.035f)
                 continue;
 
-            Vector2 anchor = Center + new Vector2(x, z * pitchSin - y * pitchCos) * Radius;
+            Vector2 anchor = center + new Vector2(x, z * pitchSin - y * pitchCos) * radius;
+            if (!viewport.Contains((int)anchor.X, (int)anchor.Y))
+                continue;
+
             Vector2 position = anchor;
             // Spread crowded markers with short leader lines, preserving a separate hit target for each site.
             for (int attempt = 0; attempt < 48 && pins.Any(pin => Vector2.DistanceSquared(position, pin.Position) < 17 * 17); attempt++)
@@ -229,8 +322,8 @@ internal sealed class CampaignGlobe : XNAControl
                 float angle = attempt % 12 * MathHelper.TwoPi / 12;
                 float offset = 17 + attempt / 12 * 15;
                 position = anchor + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * offset;
-                position.X = MathHelper.Clamp(position.X, 12, Width - 12);
-                position.Y = MathHelper.Clamp(position.Y, 29, Height - 61);
+                position.X = MathHelper.Clamp(position.X, viewport.Left, viewport.Right - 1);
+                position.Y = MathHelper.Clamp(position.Y, viewport.Top, viewport.Bottom - 1);
             }
 
             pins.Add(new Pin(site, anchor, position));
@@ -257,13 +350,16 @@ internal sealed class CampaignGlobe : XNAControl
 
     public override void Draw(GameTime gameTime)
     {
-        if (surfaceDirty || globe == null || globe.IsDisposed)
-            RebuildSurface();
+        Rectangle viewport = Viewport;
+        if (surfaceDirty || globe == null || globe.IsDisposed || viewport != renderedViewport)
+            RebuildSurface(viewport);
 
         FillControlArea(Panel);
         DrawRectangle(new Rectangle(0, 0, Width, Height), Cyan * 0.28f);
         DrawStringWithShadow("Campaign globe".L10N("Client:CampaignGlobe:Title"), 1, new Vector2(12, 8), Cyan);
-        DrawTexture(globe!, new Rectangle((int)(Center.X - Size / 2f), (int)(Center.Y - Size / 2f), Size, Size), Color.White);
+        string zoomText = zoom.ToString("P0");
+        DrawStringWithShadow(zoomText, 0, new Vector2(Width - 12 - Renderer.GetTextDimensions(zoomText, 0).X, 8), Cyan);
+        DrawTexture(globe!, viewport, Color.White);
 
         CampaignSite? hovered = IsActive && !pressing ? HitTest(GetCursorPoint()) : null;
         if (!IsActive || pressing)
@@ -283,7 +379,7 @@ internal sealed class CampaignGlobe : XNAControl
 
         string site = hovered?.Name ?? SelectedSite?.Name ?? string.Empty;
         DrawStringWithShadow(site, 1, new Vector2(12, Height - 49), Amber);
-        DrawStringWithShadow("Drag to rotate · Click a marker to select".L10N("Client:CampaignGlobe:Hint"),
+        DrawStringWithShadow("Scroll to zoom · Drag to rotate · Click a marker".L10N("Client:CampaignGlobe:Hint"),
             0, new Vector2(12, Height - 23), Cyan);
         base.Draw(gameTime);
     }

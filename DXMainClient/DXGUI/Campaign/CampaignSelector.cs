@@ -30,6 +30,10 @@ namespace DTAClient.DXGUI.Campaign
         private const int DEFAULT_HEIGHT = 600;
 
         private const string SETTINGS_PATH = "Client/CampaignSettings.ini";
+        private const string PhobosSection = "Phobos";
+        private const string CampaignSpeedKey = "CampaignDefaultGameSpeed";
+        private const int DefaultCampaignSpeed = 4;
+        private const int MaximumCampaignSpeed = 6;
 
         private static string[] DifficultyIniPaths = new string[]
         {
@@ -53,6 +57,7 @@ namespace DTAClient.DXGUI.Campaign
         private CampaignGlobe campaignGlobe;
         private XNAClientButton btnAllLocations;
         private XNALabel lblGlobeMissions;
+        private XNAClientDropDown ddCampaignSpeed;
         private Action layoutCampaignGlobe;
 
         private XNAPanel pnlMissionPreview;
@@ -286,11 +291,38 @@ namespace DTAClient.DXGUI.Campaign
                 btnAllLocations = new XNAClientButton(WindowManager)
                 {
                     Text = "All missions".L10N("Client:CampaignGlobe:AllMissions"),
-                    ClientRectangle = new Rectangle(0, 0, 124, UIDesignConstants.BUTTON_HEIGHT),
+                    ClientRectangle = new Rectangle(0, 0, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT),
                     AllowClick = false
                 };
                 btnAllLocations.LeftClick += (_, _) => ShowCampaignMissions(availableMissions, null, preserveSelection: true);
                 AddChild(btnAllLocations);
+
+                var lblCampaignSpeed = new XNALabel(WindowManager)
+                {
+                    FontIndex = 1,
+                    Text = "Campaign speed".L10N("Client:Main:MissionSpeed")
+                };
+                AddChild(lblCampaignSpeed);
+
+                ddCampaignSpeed = new XNAClientDropDown(WindowManager)
+                {
+                    Name = nameof(ddCampaignSpeed),
+                    OpenUp = true,
+                    ShowEllipsisOnOverflow = true
+                };
+                ddCampaignSpeed.AddItem("6 Fastest".L10N("Client:CampaignGlobe:Speed6"));
+                ddCampaignSpeed.AddItem("5 Faster".L10N("Client:CampaignGlobe:Speed5"));
+                ddCampaignSpeed.AddItem("4 Fast".L10N("Client:CampaignGlobe:Speed4"));
+                ddCampaignSpeed.AddItem("3 Normal".L10N("Client:CampaignGlobe:Speed3"));
+                ddCampaignSpeed.AddItem("2 Slow".L10N("Client:CampaignGlobe:Speed2"));
+                ddCampaignSpeed.AddItem("1 Slower".L10N("Client:CampaignGlobe:Speed1"));
+                ddCampaignSpeed.AddItem("0 Slowest".L10N("Client:CampaignGlobe:Speed0"));
+                int savedSpeed = UserINISettings.Instance.GetValue(PhobosSection, CampaignSpeedKey, DefaultCampaignSpeed);
+                if (savedSpeed < 0 || savedSpeed > MaximumCampaignSpeed)
+                    savedSpeed = DefaultCampaignSpeed;
+
+                ddCampaignSpeed.SelectedIndex = MaximumCampaignSpeed - savedSpeed;
+                AddChild(ddCampaignSpeed);
 
                 layoutCampaignGlobe = () =>
                 {
@@ -321,13 +353,28 @@ namespace DTAClient.DXGUI.Campaign
                         UpdateMissionPreview(lbCampaignList.SelectedIndex >= 0 ? selectedMissions[lbCampaignList.SelectedIndex].PreviewImage : string.Empty);
                     }
 
-                    lblDifficultyLevel.X = split + (rightWidth - lblDifficultyLevel.Width) / 2;
+                    int speedWidth = Math.Min(rightWidth / 2, Math.Max(108, lblCampaignSpeed.Width + 8));
+                    int speedX = split + rightWidth - speedWidth;
+                    int difficultyWidth = rightWidth - speedWidth - 16;
+                    lblDifficultyLevel.X = split + (difficultyWidth - lblDifficultyLevel.Width) / 2;
                     lblDifficultyLevel.Y = difficultyY;
-                    trbDifficultySelector.ClientRectangle = new Rectangle(split, lblDifficultyLevel.Bottom + 4, rightWidth, 24);
+                    trbDifficultySelector.ClientRectangle = new Rectangle(split, lblDifficultyLevel.Bottom + 4, difficultyWidth, 24);
                     lblEasy.X = split;
-                    lblNormal.X = split + (rightWidth - lblNormal.Width) / 2;
-                    lblHard.X = width - margin - lblHard.Width;
+                    lblNormal.X = split + (difficultyWidth - lblNormal.Width) / 2;
+                    lblHard.X = trbDifficultySelector.Right - lblHard.Width;
                     lblEasy.Y = lblNormal.Y = lblHard.Y = trbDifficultySelector.Bottom + 2;
+
+                    if (ddCampaignSpeed.DropDownState != DropDownState.CLOSED)
+                    {
+                        ddCampaignSpeed.AllowDropDown = false;
+                        ddCampaignSpeed.AllowDropDown = true;
+                    }
+
+                    lblCampaignSpeed.X = speedX + (speedWidth - lblCampaignSpeed.Width) / 2;
+                    lblCampaignSpeed.Y = difficultyY;
+                    ddCampaignSpeed.ClientRectangle = new Rectangle(speedX,
+                        trbDifficultySelector.Y + (trbDifficultySelector.Height - ddCampaignSpeed.Height) / 2,
+                        speedWidth, ddCampaignSpeed.Height);
                     if (autoSave != null)
                     {
                         autoSave.X = split;
@@ -565,12 +612,13 @@ namespace DTAClient.DXGUI.Campaign
             else
                 spawnIniSettings.AddKey("Scenario", scenario);
 
-            // No one wants to play missions on Fastest, so we'll change it to Faster
-            if (UserINISettings.Instance.GameSpeed == 0)
+            // Phobos uses GS0–GS6, while the spawner uses the inverse delay index.
+            if (ddCampaignSpeed == null && UserINISettings.Instance.GameSpeed == 0)
                 UserINISettings.Instance.GameSpeed.Value = 1;
 
             spawnIniSettings.AddKey("CampaignID", mission.CampaignID.ToString(CultureInfo.InvariantCulture));
-            spawnIniSettings.AddKey("GameSpeed", UserINISettings.Instance.GameSpeed.ToString());
+            int spawnGameSpeed = ddCampaignSpeed?.SelectedIndex ?? UserINISettings.Instance.GameSpeed.Value;
+            spawnIniSettings.AddKey("GameSpeed", spawnGameSpeed.ToString(CultureInfo.InvariantCulture));
 
             switch (ClientConfiguration.Instance.ClientGameType)
             {
@@ -740,6 +788,7 @@ namespace DTAClient.DXGUI.Campaign
             {
                 campaignGlobe.Enabled = enabled;
                 btnAllLocations.Enabled = enabled;
+                ddCampaignSpeed.AllowDropDown = enabled;
             }
 
             if (btnReturn is not null)
@@ -998,6 +1047,12 @@ namespace DTAClient.DXGUI.Campaign
         private void SaveUserSettings()
         {
             userSettings.ForEach(c => c.Save());
+            if (ddCampaignSpeed != null)
+            {
+                int speed = MaximumCampaignSpeed - ddCampaignSpeed.SelectedIndex;
+                UserINISettings.Instance.SetValue(PhobosSection, CampaignSpeedKey, speed);
+            }
+
             UserINISettings.Instance.SaveSettings();
         }
 
