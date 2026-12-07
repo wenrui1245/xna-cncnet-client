@@ -15,7 +15,8 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace DTAClient.DXGUI.Campaign;
 
-internal sealed record CampaignSite(string Name, float Latitude, float Longitude);
+internal sealed record CampaignSite(string Name, float Latitude, float Longitude, bool OnMoon = false);
+internal sealed record CampaignMarker(CampaignSite Site, bool Launchable);
 
 /// <summary>Orthographic globe. The map and mission pins use the same geographic axes.</summary>
 internal sealed class CampaignGlobe : XNAControl
@@ -24,6 +25,7 @@ internal sealed class CampaignGlobe : XNAControl
     private const float GridInterval = MathHelper.Pi / 12;
     private static readonly Color Cyan = new(114, 232, 255);
     private static readonly Color Amber = new(255, 205, 106);
+    private static readonly Color PreviewMarker = new(157, 170, 183);
     private static readonly Color Panel = new(5, 17, 29);
     // Official East China Sea island coordinates and representative South China Sea island locations.
     private static readonly (float Latitude, float Longitude)[] ChinaIslandLocations =
@@ -38,11 +40,14 @@ internal sealed class CampaignGlobe : XNAControl
     private readonly List<Pin> pins = new();
     private readonly List<CapitalMarker> capitals = new();
     private readonly List<Vector2> chinaIslandSymbols = new();
-    private IReadOnlyList<CampaignSite> sites = Array.Empty<CampaignSite>();
+    private IReadOnlyList<CampaignMarker> markers = Array.Empty<CampaignMarker>();
+    private CampaignSite? lunarSite;
     private MapLevel[] mapLevels = Array.Empty<MapLevel>();
+    private MapLevel[] moonMapLevels = Array.Empty<MapLevel>();
     private Texture2D? globe;
     private Texture2D? highlight;
     private Texture2D? capitalStar;
+    private Texture2D? moonThumbnail;
     private CampaignGeography geography = null!;
     private byte highlightedCountry;
     private bool highlightDirty;
@@ -51,14 +56,17 @@ internal sealed class CampaignGlobe : XNAControl
     private float latitude = MathHelper.ToRadians(29);
     private float zoom = 1f;
     private Vector2 zoomOffset;
+    private (float Longitude, float Latitude, float Zoom, Vector2 Offset) earthView;
+    private bool viewingMoon;
     private bool surfaceDirty = true;
     private bool pressing;
+    private bool pressingBodyToggle;
     private bool dragging;
     private Point dragStart;
     private Point previousCursor;
 
     private sealed record MapLevel(Rgba32[] Pixels, int Width, int Height);
-    private readonly record struct Pin(CampaignSite Site, Vector2 Anchor, Vector2 Position);
+    private readonly record struct Pin(CampaignMarker Marker, Vector2 Anchor, Vector2 Position);
     private readonly record struct CapitalMarker(byte CountryId, Vector2 Position);
 
     public CampaignGlobe(WindowManager windowManager) : base(windowManager)
@@ -66,7 +74,7 @@ internal sealed class CampaignGlobe : XNAControl
         Name = nameof(CampaignGlobe);
     }
 
-    public event Action<CampaignSite>? SiteSelected;
+    public event Action<CampaignSite?>? SiteSelected;
     public CampaignSite? SelectedSite { get; set; }
 
     private Rectangle Viewport => new(8, 30, Math.Max(1, Width - 16), Math.Max(1, Height - 85));
@@ -80,34 +88,83 @@ internal sealed class CampaignGlobe : XNAControl
         }
     }
     private float Radius => BaseRadius * zoom;
+    private string BodyToggleText => viewingMoon
+        ? "Return to Earth".L10N("Client:CampaignGlobe:ReturnToEarth") : lunarSite?.Name ?? string.Empty;
+
+    private Rectangle BodyToggleBounds
+    {
+        get
+        {
+            if (lunarSite == null)
+                return Rectangle.Empty;
+
+            int width = (int)Math.Ceiling(Renderer.GetTextDimensions(BodyToggleText, 0).X);
+            return new Rectangle(Viewport.X + 5, Viewport.Y + 5, width + (viewingMoon ? 18 : 52), 42);
+        }
+    }
 
     public override void Initialize()
     {
-        using var stream = CampaignGeography.OpenAsset("world.png");
-        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
-        var map = new Rgba32[image.Width * image.Height];
-        image.CopyPixelDataTo(map);
-        var full = new MapLevel(map, image.Width, image.Height);
-        var half = Downsample(full);
-        mapLevels = [full, half, Downsample(half)];
+        mapLevels = LoadMapLevels("world.png");
+        moonMapLevels = LoadMapLevels("moon.jpg");
+        moonThumbnail = CreateMoonThumbnail(moonMapLevels[moonMapLevels.Length - 1]);
         geography = new CampaignGeography();
         capitalStar = CreateCapitalStar();
 
         base.Initialize();
     }
 
-    public void SetSites(IReadOnlyList<CampaignSite> locations)
+    private static MapLevel[] LoadMapLevels(string name)
     {
-        sites = locations;
+        using var stream = CampaignGeography.OpenAsset(name);
+        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
+        var map = new Rgba32[image.Width * image.Height];
+        image.CopyPixelDataTo(map);
+        var full = new MapLevel(map, image.Width, image.Height);
+        var half = Downsample(full);
+        return [full, half, Downsample(half)];
+    }
+
+    public void SetSites(IReadOnlyList<CampaignMarker> locations)
+    {
+        SetBody(false);
+        markers = locations;
+        lunarSite = locations.FirstOrDefault(marker => marker.Site.OnMoon)?.Site;
         SelectedSite = null;
         surfaceDirty = true;
     }
 
     public void Focus(CampaignSite site)
     {
+        SetBody(site.OnMoon);
         SelectedSite = site;
         zoomOffset = Vector2.Zero;
         SetView(MathHelper.ToRadians(site.Longitude), MathHelper.ToRadians(site.Latitude));
+    }
+
+    private void SetBody(bool showMoon)
+    {
+        if (viewingMoon == showMoon)
+            return;
+
+        if (showMoon)
+        {
+            earthView = (longitude, latitude, zoom, zoomOffset);
+            (longitude, latitude, zoom, zoomOffset) = (0f, 0f, 1f, Vector2.Zero);
+        }
+        else
+        {
+            (longitude, latitude, zoom, zoomOffset) = earthView;
+        }
+
+        viewingMoon = showMoon;
+        surfaceDirty = true;
+    }
+
+    private void ToggleBody()
+    {
+        SetBody(!viewingMoon);
+        SiteSelected?.Invoke(viewingMoon ? lunarSite : null);
     }
 
     private void SetView(float yaw, float pitch)
@@ -125,15 +182,16 @@ internal sealed class CampaignGlobe : XNAControl
         if (!WindowManager.HasFocus || (!Cursor.LeftDown && (!IsActive || !IsLeftPressedOn)))
             pressing = false;
 
-        if (pressing && Cursor.LeftDown)
+        if (pressing && Cursor.LeftDown && !pressingBodyToggle)
             TrackDrag();
     }
 
     public override void OnMouseLeftDown(InputEventArgs e)
     {
         dragStart = previousCursor = GetCursorPoint();
-        pressing = Viewport.Contains(dragStart) &&
-            (Vector2.DistanceSquared(new Vector2(dragStart.X, dragStart.Y), Center) <= Radius * Radius || HitTest(dragStart) != null);
+        pressingBodyToggle = BodyToggleBounds.Contains(dragStart);
+        pressing = pressingBodyToggle || (Viewport.Contains(dragStart) &&
+            (Vector2.DistanceSquared(new Vector2(dragStart.X, dragStart.Y), Center) <= Radius * Radius || HitTest(dragStart) != null));
         dragging = false;
         e.Handled = true;
     }
@@ -143,6 +201,17 @@ internal sealed class CampaignGlobe : XNAControl
         e.Handled = true;
         if (!pressing)
             return;
+
+        if (pressingBodyToggle)
+        {
+            pressing = false;
+            pressingBodyToggle = false;
+            if (BodyToggleBounds.Contains(GetCursorPoint()))
+                ToggleBody();
+
+            return;
+        }
+
 
         TrackDrag();
         pressing = false;
@@ -158,13 +227,13 @@ internal sealed class CampaignGlobe : XNAControl
         if (SelectedSite != null)
             Focus(SelectedSite);
         else
-            SetView(MathHelper.ToRadians(-25), MathHelper.ToRadians(29));
+            SetView(viewingMoon ? 0f : MathHelper.ToRadians(-25), viewingMoon ? 0f : MathHelper.ToRadians(29));
     }
 
     public override void OnMouseScrolled(InputEventArgs e)
     {
         Point cursor = GetCursorPoint();
-        if (!Viewport.Contains(cursor))
+        if (!Viewport.Contains(cursor) || BodyToggleBounds.Contains(cursor))
             return;
 
         e.Handled = true;
@@ -254,6 +323,45 @@ internal sealed class CampaignGlobe : XNAControl
 
     private static Vector4 ToColor(Rgba32 pixel) => new(pixel.R, pixel.G, pixel.B, pixel.A / 255f);
 
+    private static Color ShadeMoon(MapLevel map, float nx, float ny, float z, float lon, float lat)
+    {
+        Vector4 sample = SampleMap(map, lon, lat);
+        float albedo = sample.X * 0.30f + sample.Y * 0.59f + sample.Z * 0.11f;
+        float light = MathHelper.Clamp(0.58f + 0.43f * z - 0.26f * nx + 0.16f * ny, 0.25f, 1.2f);
+        float surface = 20f + albedo * light;
+        float rim = (1f - z) * (1f - z);
+
+        return new Color((int)(surface * 0.81f), (int)(surface * 0.94f + 18f * rim),
+            (int)(surface * 1.04f + 35f * rim));
+    }
+
+    private Texture2D CreateMoonThumbnail(MapLevel map)
+    {
+        const int size = 48;
+        var image = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float ny = 1f - 2f * (y + 0.5f) / size;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = 2f * (x + 0.5f) / size - 1f;
+                float distance = nx * nx + ny * ny;
+                if (distance >= 1f)
+                    continue;
+
+                float z = (float)Math.Sqrt(1f - distance);
+                float lon = (float)Math.Atan2(nx, z);
+                float lat = (float)Math.Asin(ny);
+                float coverage = MathHelper.Clamp((1f - distance) * size * 0.25f, 0f, 1f);
+                image[y * size + x] = ShadeMoon(map, nx, ny, z, lon, lat) * coverage;
+            }
+        }
+
+        var texture = new Texture2D(WindowManager.GraphicsDevice, size, size);
+        texture.SetData(image);
+        return texture;
+    }
+
     private void RebuildSurface(Rectangle viewport)
     {
         ClampZoomOffset();
@@ -263,7 +371,8 @@ internal sealed class CampaignGlobe : XNAControl
         float sin = (float)Math.Sin(latitude);
         float yaw = longitude;
         float circumference = MathHelper.TwoPi * radius;
-        MapLevel map = mapLevels.FirstOrDefault(level => level.Width <= circumference * 1.55f) ?? mapLevels[mapLevels.Length - 1];
+        MapLevel[] levels = viewingMoon ? moonMapLevels : mapLevels;
+        MapLevel map = levels.FirstOrDefault(level => level.Width <= circumference * 1.55f) ?? levels[levels.Length - 1];
         if (globe == null || globe.IsDisposed || globe.Width != viewport.Width || globe.Height != viewport.Height)
         {
             globe?.Dispose();
@@ -339,6 +448,12 @@ internal sealed class CampaignGlobe : XNAControl
             float y = MathHelper.Clamp(ny * cos + z * sin, -1f, 1f);
             float lat = (float)Math.Asin(y);
             float lon = MathHelper.WrapAngle((float)Math.Atan2(nx, z * cos - ny * sin) + yaw);
+            if (viewingMoon)
+            {
+                country = 0;
+                return ShadeMoon(map, nx, ny, z, lon, lat);
+            }
+
             country = geography.GetId(lon, lat);
             Vector4 land = SampleMap(map, lon, lat);
             float light = MathHelper.Clamp(0.71f + z * 0.34f - nx * 0.11f + ny * 0.1f, 0.56f, 1.14f);
@@ -376,8 +491,12 @@ internal sealed class CampaignGlobe : XNAControl
         pins.Clear();
         Rectangle viewport = Viewport;
         viewport.Inflate(-9, -9);
-        foreach (CampaignSite site in sites)
+        foreach (CampaignMarker marker in markers)
         {
+            CampaignSite site = marker.Site;
+            if (site.OnMoon != viewingMoon)
+                continue;
+
             if (!Project(site.Latitude, site.Longitude, out Vector2 anchor) || !viewport.Contains((int)anchor.X, (int)anchor.Y))
                 continue;
 
@@ -392,7 +511,7 @@ internal sealed class CampaignGlobe : XNAControl
                 position.Y = MathHelper.Clamp(position.Y, viewport.Top, viewport.Bottom - 1);
             }
 
-            pins.Add(new Pin(site, anchor, position));
+            pins.Add(new Pin(marker, anchor, position));
         }
     }
 
@@ -408,7 +527,7 @@ internal sealed class CampaignGlobe : XNAControl
                 continue;
 
             distance = candidate;
-            closest = pin.Site;
+            closest = pin.Marker.Site;
         }
 
         return closest;
@@ -491,6 +610,9 @@ internal sealed class CampaignGlobe : XNAControl
     {
         capitals.Clear();
         chinaIslandSymbols.Clear();
+        if (viewingMoon)
+            return;
+
         viewport.Inflate(-6, -6);
         if (viewport.Width <= 0 || viewport.Height <= 0)
             return;
@@ -603,6 +725,23 @@ internal sealed class CampaignGlobe : XNAControl
         return true;
     }
 
+    private void DrawBodyToggle(Rectangle bounds, bool hovered)
+    {
+        if (bounds.IsEmpty)
+            return;
+
+        Color color = hovered ? Amber : Cyan;
+        FillRectangle(bounds, Panel);
+        DrawRectangle(bounds, color * (hovered ? 0.9f : 0.55f));
+        string text = BodyToggleText;
+        float textHeight = Renderer.GetTextDimensions(text, 0).Y;
+        if (!viewingMoon)
+            DrawTexture(moonThumbnail!, new Rectangle(bounds.X + 5, bounds.Y + 5, 32, 32), Color.White);
+
+        DrawStringWithShadow(text, 0, new Vector2(bounds.X + (viewingMoon ? 9 : 43),
+            bounds.Y + (bounds.Height - textHeight) / 2f), color);
+    }
+
     public override void Draw(GameTime gameTime)
     {
         Rectangle viewport = Viewport;
@@ -611,13 +750,17 @@ internal sealed class CampaignGlobe : XNAControl
 
         FillControlArea(Panel);
         DrawRectangle(new Rectangle(0, 0, Width, Height), Cyan * 0.28f);
-        DrawStringWithShadow("Campaign globe".L10N("Client:CampaignGlobe:Title"), 1, new Vector2(12, 8), Cyan);
+        string title = viewingMoon ? lunarSite!.Name : "Campaign globe".L10N("Client:CampaignGlobe:Title");
+        DrawStringWithShadow(title, 1, new Vector2(12, 8), Cyan);
         string zoomText = zoom.ToString("P0");
         DrawStringWithShadow(zoomText, 0, new Vector2(Width - 12 - Renderer.GetTextDimensions(zoomText, 0).X, 8), Cyan);
         DrawTexture(globe!, viewport, Color.White);
 
         Point pointer = GetCursorPoint();
-        CampaignCountry? country = IsActive && !pressing ? CountryAt(viewport, pointer) : null;
+        Rectangle bodyToggle = BodyToggleBounds;
+        bool hoveringToggle = IsActive && bodyToggle.Contains(pointer);
+        bool canHoverGlobe = IsActive && !pressing && !hoveringToggle;
+        CampaignCountry? country = canHoverGlobe && !viewingMoon ? CountryAt(viewport, pointer) : null;
         DrawCountryHighlight(viewport, country?.Id ?? 0);
 
         foreach (Vector2 island in chinaIslandSymbols)
@@ -634,13 +777,15 @@ internal sealed class CampaignGlobe : XNAControl
             DrawTexture(capitalStar!, star, isHovered ? Amber : new Color(255, 239, 193));
         }
 
-        CampaignSite? hovered = IsActive && !pressing ? HitTest(pointer) : null;
-        if (!IsActive || pressing)
+        CampaignSite? hovered = canHoverGlobe ? HitTest(pointer) : null;
+        if (!canHoverGlobe)
             ProjectPins();
 
         foreach (Pin pin in pins)
         {
-            Color color = pin.Site == hovered || pin.Site == SelectedSite ? Amber : Cyan;
+            CampaignSite pinSite = pin.Marker.Site;
+            Color color = pinSite == hovered || pinSite == SelectedSite
+                ? Amber : pin.Marker.Launchable ? Cyan : PreviewMarker;
             DrawLine(pin.Anchor, pin.Position, color * 0.6f);
             var horizontal = new Vector2(6, 0);
             var vertical = new Vector2(0, 6);
@@ -654,6 +799,7 @@ internal sealed class CampaignGlobe : XNAControl
         DrawStringWithShadow(site, 1, new Vector2(12, Height - 49), Amber);
         DrawStringWithShadow("Scroll to zoom · Drag to rotate · Click a marker".L10N("Client:CampaignGlobe:Hint"),
             0, new Vector2(12, Height - 23), Cyan);
+        DrawBodyToggle(bodyToggle, hoveringToggle);
         if (country != null)
             DrawCountryLabels(country, pointer, hoveredCapital, viewport);
 
@@ -665,6 +811,7 @@ internal sealed class CampaignGlobe : XNAControl
         globe?.Dispose();
         highlight?.Dispose();
         capitalStar?.Dispose();
+        moonThumbnail?.Dispose();
         base.Kill();
     }
 }

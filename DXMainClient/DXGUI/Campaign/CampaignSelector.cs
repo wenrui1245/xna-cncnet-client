@@ -452,15 +452,11 @@ namespace DTAClient.DXGUI.Campaign
                 return;
             }
 
-            tbMissionDescription.Text = mission.GUIDescription;
-
-            if (!mission.Enabled)
-            {
-                btnLaunch.AllowClick = false;
-                return;
-            }
-
-            btnLaunch.AllowClick = true;
+            tbMissionDescription.Text = campaignGlobe != null && !mission.Enabled &&
+                WoDCampaignLocations.IsYuriRevengeMission(mission.CodeName)
+                ? "Awaiting adaptation · Not playable yet".L10N("Client:CampaignGlobe:AwaitingAdaptation") + "\n\n" + mission.GUIDescription
+                : mission.GUIDescription;
+            btnLaunch.AllowClick = mission.Enabled;
         }
 
         private void CampaignGlobe_ResolutionChanged(object sender, EventArgs e) => layoutCampaignGlobe?.Invoke();
@@ -540,6 +536,9 @@ namespace DTAClient.DXGUI.Campaign
 
         private void BtnLaunch_LeftClick(object sender, EventArgs e)
         {
+            if (!btnLaunch.AllowClick)
+                return;
+
             SaveSettings();
 
             int selectedMissionId = lbCampaignList.SelectedIndex;
@@ -970,8 +969,10 @@ namespace DTAClient.DXGUI.Campaign
             if (campaignGlobe != null)
             {
                 campaignGlobe.SetSites(availableMissions
-                    .Where(mission => mission.Enabled && campaignSites.ContainsKey(mission.CodeName))
-                    .Select(mission => campaignSites[mission.CodeName]).Distinct().ToList());
+                    .Where(mission => TryGetCampaignSite(mission, out _))
+                    .GroupBy(mission => campaignSites[mission.CodeName])
+                    .Select(group => new CampaignMarker(group.Key, group.Any(mission => mission.Enabled)))
+                    .ToList());
             }
 
             ShowCampaignMissions(availableMissions, null, preserveSelection: false);
@@ -979,8 +980,15 @@ namespace DTAClient.DXGUI.Campaign
 
         private void SelectCampaignSite(CampaignSite site)
         {
-            ShowCampaignMissions(availableMissions.Where(mission => mission.Enabled &&
-                campaignSites.TryGetValue(mission.CodeName, out CampaignSite location) && site == location), site, preserveSelection: false);
+            IEnumerable<Mission> missions = site == null ? availableMissions : availableMissions.Where(mission =>
+                TryGetCampaignSite(mission, out CampaignSite location) && site == location);
+            ShowCampaignMissions(missions, site, preserveSelection: false);
+        }
+
+        private bool TryGetCampaignSite(Mission mission, out CampaignSite site)
+        {
+            bool hasSite = campaignSites.TryGetValue(mission.CodeName, out site);
+            return hasSite && (mission.Enabled || WoDCampaignLocations.IsYuriRevengeMission(mission.CodeName));
         }
 
         private void ShowCampaignMissions(IEnumerable<Mission> missions, CampaignSite site, bool preserveSelection)
@@ -1028,7 +1036,7 @@ namespace DTAClient.DXGUI.Campaign
             lbCampaignList.IsChangingSize = false;
             lbCampaignList.TopIndex = 0;
             if (site != null && selectedMissions.Count > 0)
-                lbCampaignList.SelectedIndex = 0;
+                lbCampaignList.SelectedIndex = Math.Max(0, selectedMissions.FindIndex(mission => mission.Enabled));
             else if (oldSelection != null)
                 lbCampaignList.SelectedIndex = selectedMissions.IndexOf(oldSelection);
 

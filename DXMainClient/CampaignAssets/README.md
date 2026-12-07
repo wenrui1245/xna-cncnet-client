@@ -38,9 +38,14 @@ powershell.exe -File Scripts/Convert-WoDCampaignGlobe.ps1 `
     -ChinaIslandBorders 'C:\path\to\CN-border-L1.gmt'
 ```
 
-Mission coordinates are keyed by `[Battles]` entry in `WoDCampaignLocations.cs`.
-The mission briefing supplies the place name. A briefing that names only a region
-uses a representative point. Unspecified and off-world locations have no pin.
+Mission locations are keyed by `[Battles]` entry in `WoDCampaignLocations.cs`.
+Regional briefings use a representative point. Yuri's Revenge missions with
+`Enabled=False` can be previewed from the globe with gray markers. The uncharted
+Pacific island uses an approximate position. The lunar mission uses an illustrative
+marker on the separate Moon view, which restores the Earth camera when closed.
+
+`moon.jpg` is the 2048 × 1024 lunar mosaic from NASA's Scientific Visualization Studio,
+encoded as JPEG from the 2019 LROC TIFF. [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/).
 
 The campaign speed dropdown reads and saves Phobos's
 `[Phobos] CampaignDefaultGameSpeed` in `RA2MD.ini`. It converts the

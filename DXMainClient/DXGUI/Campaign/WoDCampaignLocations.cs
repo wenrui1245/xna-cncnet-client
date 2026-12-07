@@ -8,6 +8,11 @@ namespace DTAClient.DXGUI.Campaign;
 /// <summary>Geographic locations from War of Dawn's Battle.ini mission briefings.</summary>
 internal static class WoDCampaignLocations
 {
+    public static bool IsYuriRevengeMission(string codeName) =>
+        codeName.Length == 5 && codeName[4] is >= '1' and <= '7' &&
+        (codeName.StartsWith("ALL0", StringComparison.OrdinalIgnoreCase) ||
+         codeName.StartsWith("SOV0", StringComparison.OrdinalIgnoreCase));
+
     public static IReadOnlyDictionary<string, CampaignSite> Read()
     {
         var sites = new Dictionary<string, CampaignSite>(StringComparer.OrdinalIgnoreCase);
@@ -38,6 +43,8 @@ internal static class WoDCampaignLocations
         Add("London", "London", 51.51f, -0.13f, "ALL06", "SOV03");
         Add("Antarctica", "Antarctica (area)", -80f, 0f, "ALL07");
         Add("Morocco", "Morocco (area)", 31.79f, -7.09f, "SOV04");
+        Add("PacificIsland", "Pacific Ocean (approximate area)", -10f, -160f, "SOV05");
+        sites.Add("SOV06", new CampaignSite("Moon".L10N("Client:CampaignGlobe:Location:Moon"), 0f, 0f, OnMoon: true));
         Add("Transylvania", "Transylvania (area)", 46.55f, 24.56f, "SOV07");
         Add("Panama", "Panama Canal (area)", 9.10f, -79.70f, "WDALL02");
         Add("Warsaw", "Warsaw, Vistula River", 52.24f, 21.03f, "WDSOV01");
