@@ -1,13 +1,42 @@
 # War of Dawn campaign globe
 
 `world.png` is the 4096 × 2048 equirectangular texture converted from the mod author's custom
-`世界地图.png` export. The source map was created with [Historical MapChart](https://historicalmapchart.net/world-cold-war.html).
-The conversion retains its colors, boundaries and stripes. The export's legend
-and attribution sit outside the globe texture.
+`世界地图.png` export, created with [Historical MapChart](https://historicalmapchart.net/world-cold-war.html).
+`countries.png` assigns the same coordinates to 173 areas for pointer picking and border
+highlighting. The political boundaries use 31 December 1989 as a baseline. In the War of Dawn
+setting, East and West Germany are merged into Germany with Berlin as its capital.
 
-To regenerate the texture from the same map export, run
-`powershell.exe -File Scripts/Convert-WoDCampaignGlobe.ps1 -SourceMap <path>`.
-The projection is calibrated to the original 7752 × 3498 export.
+`country-ids.txt` lists the area IDs in atlas order, starting at 1. `countries.tsv` stores
+area labels, capitals or administrative seats, and their coordinates in the same order.
+Labels are available in English, Simplified Chinese and Traditional Chinese. Each visible
+capital has a persistent name and star, with short leader lines where labels need room.
+
+China's land and island shapes use region data derived from Tianditu, with coastal island
+detail from the national 1:1,000,000 dataset. The maritime dashes are rendered over the ocean
+as a separate layer. Taiwan, the Diaoyu Islands and the Spratly Islands share China's ID.
+The display follows the Ministry of Natural Resources' public map specifications as a reference.
+[Region data](https://github.com/JayMuShui/chinese-global-compliant-geodata/tree/3cf3485789876c37be6193bf2848cf9aaa40f758),
+[public map specifications](https://ghzyj.gz.gov.cn/zwgk/newzcfg/ywly/content/post_9466245.html),
+[Diaoyu Islands coordinates](https://www.mfa.gov.cn/diaoyudao/chn/xwdt/201209/t20120915_8523866.htm).
+
+The China coastline detail is credited as `引自全国地理信息资源目录服务系统（www.webmap.cn）`.
+Small-state outlines and city coordinates also draw on Natural Earth.
+[GMT CN-border](https://docs.gmt-china.org/latest/dataset/CN-border/),
+[Natural Earth](https://www.naturalearthdata.com/).
+
+To regenerate the textures with Windows PowerShell, use the original 7752 × 3498 export
+and the data files linked below. If the area IDs change, update the label rows to match.
+[world-cold-war.svg](https://historicalmapchart.net/svg/world-cold-war.svg),
+[chn-level-1.json](https://raw.githubusercontent.com/JayMuShui/chinese-global-compliant-geodata/3cf3485789876c37be6193bf2848cf9aaa40f758/src/geojson/countries/as/chn/global/chn-level-1.json),
+[CN-border-L1.gmt](https://raw.githubusercontent.com/gmt-china/china-geospatial-data/main/CN-border-L1.gmt).
+
+```powershell
+powershell.exe -File Scripts/Convert-WoDCampaignGlobe.ps1 `
+    -SourceMap 'C:\path\to\世界地图.png' `
+    -HistoricalSvg 'C:\path\to\world-cold-war.svg' `
+    -ChinaRegions 'C:\path\to\chn-level-1.json' `
+    -ChinaIslandBorders 'C:\path\to\CN-border-L1.gmt'
+```
 
 Mission coordinates are keyed by `[Battles]` entry in `WoDCampaignLocations.cs`.
 The mission briefing supplies the place name. A briefing that names only a region
