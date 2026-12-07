@@ -509,6 +509,8 @@ namespace DTAClient.DXGUI.Campaign
 
             ReplayManager.PrepareRecording(spawnIni, mission.UntranslatedGUIName);
 
+            DTAClient.Online.AccountAchievements.ConfigureCampaign(spawnIni, scenario, trbDifficultySelector.Value == 2);
+
             spawnIni.WriteIniFile();
 
             var difficultyIni = new IniFile(SafePath.CombineFilePath(ProgramConstants.GamePath, DifficultyIniPaths[trbDifficultySelector.Value]));

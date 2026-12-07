@@ -59,6 +59,26 @@ namespace DTAClient.Online
             map.SetStringValue("AchievementContext", "MapID", mapId);
         }
 
+        public static void ConfigureCampaign(IniFile spawn, string scenario, bool hard)
+        {
+            AchievementCatalog catalog = LoadCatalog();
+            if (!catalog.Enabled || !catalog.CloudSync)
+                return;
+
+            string mission = Path.GetFileNameWithoutExtension(scenario).ToUpperInvariant();
+            string[] ra2 = { "ALL01T", "ALL02S", "ALL03U", "ALL04U", "ALL05S", "ALL06U", "ALL07T", "ALL08U", "ALL09T", "ALL10S", "ALL11T", "ALL12S",
+                "SOV01T", "SOV02T", "SOV03U", "SOV04S", "SOV05U", "SOV06T", "SOV07S", "SOV08U", "SOV09U", "SOV10T", "SOV11S", "SOV12S" };
+            int id = Array.IndexOf(ra2, mission) + 1;
+            if (mission == "WDSOV02")
+                id = 25;
+            else if (mission == "YURI01")
+                id = 26;
+
+            spawn.SetIntValue("AccountAchievements", "CampaignRules", 1);
+            spawn.SetIntValue("AccountAchievements", "CampaignMission", id);
+            spawn.SetIntValue("AccountAchievements", "CampaignHard", hard ? 1 : 0);
+        }
+
         public static void ConfigureCurrentLaunch()
         {
             if (!LoadCatalog().CloudSync)
@@ -112,20 +132,33 @@ namespace DTAClient.Online
 
                     var pending = manager.ReadMatches().Where(fields => fields.ContainsKey("ID") && fields.ContainsKey("House") &&
                         !acknowledged.Contains(MatchReceipt(fields))).ToList();
+                    // Read capability before sending new fields/events to an older production server.
+                    // Unsupported receipts remain on disk for upload after the formal server release.
+                    int schema = 1;
                     // Bound requests per refresh to stay below the account API's rate limit.
                     for (int request = 0; request < 16; request++)
                     {
-                        var batch = pending.Take(8).ToArray();
+                        var batch = request == 0 ? Array.Empty<Dictionary<string, string>>() : pending.Where(fields =>
+                            !fields.TryGetValue("Schema", out string? version) || (int.TryParse(version, out int value) && value <= schema)).Take(8).ToArray();
                         ApiResult result = AccountsApi.SyncAchievementMatches(token, batch);
                         if (!result.Ok || result.GetInt("account_id") != accountId || !result.Data.HasValue)
                             return false;
 
                         JsonElement data = result.Data.Value;
+                        if (data.TryGetProperty("achievement_schema", out JsonElement capability) && capability.TryGetInt32(out int supported))
+                            schema = supported;
                         var dates = data.GetProperty("completed_at").EnumerateObject().ToDictionary(entry => entry.Name, entry => entry.Value.GetInt64());
                         var progress = data.GetProperty("progress").EnumerateObject().ToDictionary(entry => entry.Name, entry => entry.Value.GetInt64());
                         manager.MergeCloudState(dates, progress);
-                        if (batch.Length == 0)
-                            return true;
+                        if (batch.Length == 0 && request != 0)
+                            return pending.Count == 0;
+                        if (request == 0)
+                        {
+                            if (pending.Count == 0)
+                                return true;
+
+                            continue;
+                        }
 
                         var ids = new HashSet<string>(data.GetProperty("acknowledged").EnumerateArray().Select(value => value.GetString() ?? string.Empty));
                         if (batch.Any(fields => !ids.Contains(MatchReceipt(fields))))

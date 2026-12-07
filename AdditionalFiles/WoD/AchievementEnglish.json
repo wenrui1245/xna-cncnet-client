@@ -1,0 +1,282 @@
+{
+  "FirstSkirmishWin": [
+    "First Victory",
+    "Win 1 skirmish."
+  ],
+  "TenSkirmishWins": [
+    "Getting the Hang of It",
+    "Win 10 skirmishes in total."
+  ],
+  "HundredSkirmishWins": [
+    "Battle-Hardened",
+    "Win 100 skirmishes in total."
+  ],
+  "FastSkirmishWin": [
+    "Time Is of the Essence",
+    "Win a skirmish within 10 minutes of game time."
+  ],
+  "HundredUnitKills": [
+    "Unstoppable",
+    "Destroy at least 100 enemy units in one match and win."
+  ],
+  "TwentyBuildingKills": [
+    "Siegebreaker",
+    "Destroy at least 20 enemy buildings in one match and win."
+  ],
+  "ThousandKills": [
+    "Veteran of War",
+    "Destroy a total of 1,000 enemy units or buildings."
+  ],
+  "EliteCommander": [
+    "Elite Commander",
+    "Destroy at least 30 enemy units, lose no more than 5 units, and win a match."
+  ],
+  "LoveSoldiers": [
+    "Leave No One Behind",
+    "Win a match while losing no more than 5 units."
+  ],
+  "NoBuildingLoss": [
+    "Impregnable",
+    "Win without having any of your buildings destroyed."
+  ],
+  "RichAsNation": [
+    "Rich as a Nation",
+    "Win with at least $500,000 in net funds."
+  ],
+  "Surrounded": [
+    "Caught in the Crossfire",
+    "Defeat two Brutal AIs without any allies."
+  ],
+  "OneVersusThree": [
+    "One Against Three",
+    "Defeat three Brutal AIs without any allies."
+  ],
+  "FactionMaster": [
+    "Jack of All Factions",
+    "Win at least once with each major faction."
+  ],
+  "WorldConqueror": [
+    "Across the Seven Seas",
+    "Win on 10 different maps."
+  ],
+  "EngineerRaid": [
+    "Engineering a Victory",
+    "Capture an enemy Construction Yard and win the match."
+  ],
+  "AirSupremacy": [
+    "Air Supremacy",
+    "Destroy at least 50 enemy units with air units in one match and win."
+  ],
+  "LastStand": [
+    "Against All Odds",
+    "Win a match after being reduced to a single building."
+  ],
+  "ComradesInArms": [
+    "Brothers in Arms",
+    "Win cooperatively with another human player."
+  ],
+  "GoDeeper": [
+    "We Need to Go Deeper",
+    "Defeat a Hell-mode Brutal AI without any allies."
+  ],
+  "HellTerminator": [
+    "Hell's Terminator",
+    "Defeat seven Hell-mode Brutal AIs without any allies."
+  ],
+  "TheEnd": [
+    "The End?",
+    "Win a skirmish alone against 7 mutually allied Hell-mode Smart Brutal AIs with random countries, $10,000 starting funds, x1.0 ore growth, no starting units, fog of war enabled, and random crates disabled."
+  ],
+  "SmartEnough": [
+    "So Much for Smart AI",
+    "Win a match with Smart AI enabled and no allies."
+  ],
+  "DebugVictory": [
+    "Not Even Pretending",
+    "Win a game with debug mode enabled."
+  ],
+  "OneManArmy": [
+    "One-Man Army",
+    "Win with only heroes remaining after all your other units have died, with heroes accounting for at least 50% of your enemy unit kills."
+  ],
+  "QuickDefeat": [
+    "Routed",
+    "Lose a game within the first 5 minutes."
+  ],
+  "SpeedrunPowers": [
+    "Speedrunning the Superpowers",
+    "As a country other than the United States of America, Europa Joint Council, Eastern United Front, or Soviet Russia, defeat Hell-mode Smart Brutal AIs of all four countries in one match without allies."
+  ],
+  "FriendlyFactoryFire": [
+    "With Friends Like These",
+    "Destroy any production building belonging to an ally in a skirmish."
+  ],
+  "EngineerRescue": [
+    "Three Days and Three Nights",
+    "Have an enemy engineer repair an enemy building while it has less than 10% health remaining."
+  ],
+  "EngineerCapture": [
+    "All's Fair in War",
+    "Capture an enemy Construction Yard with an engineer in a skirmish."
+  ],
+  "Barbarian": [
+    "Barbarian",
+    "Win a match without building a Battle Lab."
+  ],
+  "JudgmentDay": [
+    "Judgment Day",
+    "Win your first skirmish against a Hell-mode Brutal AI of the Pacific Island Chain while playing a different subfaction."
+  ],
+  "PeoplesWar": [
+    "People's War",
+    "Complete a skirmish while training only infantry and building only miners."
+  ],
+  "SteelTorrent": [
+    "Steel Torrent",
+    "Win a skirmish after building a total of 100 tanks."
+  ],
+  "Backstab": [
+    "Backstab",
+    "Declare war on an ally through diplomacy during a skirmish, defeat that ally, and win the match."
+  ],
+  "RebuildMCV": [
+    "Back in Business",
+    "Build another MCV after an enemy destroys your Construction Yard in a skirmish."
+  ],
+  "AmericanSuperman": [
+    "American Superhero",
+    "Win a skirmish with Tanya accounting for at least 80% of your enemy kills."
+  ],
+  "RedLiberator": [
+    "People's Liberation Army",
+    "Destroy an enemy Construction Yard with a Red Vanguard in a skirmish."
+  ],
+  "BuffCocktail": [
+    "A Furious Cocktail",
+    "Have at least ten different buffs active on a single unit at the same time during a match."
+  ],
+  "Gym": [
+    "Do You Even Lift?",
+    "Train a total of 1,000 Brutes."
+  ],
+  "Burnout": [
+    "Burnout",
+    "Keep a Gattling Tank firing in its second form until it overheats and explodes during a match."
+  ],
+  "NuclearDeterrence": [
+    "Nuclear Deterrence",
+    "Install an ICBM component on a Nuclear Silo as the Eastern United Front for the first time on this account."
+  ],
+  "MineAllMine": [
+    "Mine, All Mine!",
+    "Earn more than $1,000,000 from mining in a single skirmish."
+  ],
+  "OilTycoon": [
+    "There Will Be Oil",
+    "Earn more than $10,000 from Tech Oil Derricks in a single skirmish."
+  ],
+  "MinerUnderAttack": [
+    "Ore Miner Under Attack",
+    "Successfully infest enemy miners with Terror Drones 3 times in a single skirmish."
+  ],
+  "SovietIndustry": [
+    "Soviet Heavy Industry",
+    "Build more than 10 Soviet War Factories as any Soviet subfaction in a single skirmish."
+  ],
+  "HumanWave": [
+    "Human Wave",
+    "Build 20 Barracks in a single skirmish."
+  ],
+  "Multitasking": [
+    "Jack of All Trades",
+    "Repair any vehicle once with an engineer during a match."
+  ],
+  "NiceAim": [
+    "Nice Aim!",
+    "Have an Iron Curtain strike hit no units in a skirmish."
+  ],
+  "Consistency": [
+    "Consistency Is Key",
+    "Win at least one skirmish every day for 10 consecutive days."
+  ],
+  "WhyWouldYouDoThat": [
+    "Why Would You Do That?",
+    "Deliberately destroy one of your own MCVs or Construction Yards in a skirmish and still win."
+  ],
+  "BrainOverload": [
+    "Brain Overload",
+    "Have your own Mastermind Tank overload and explode from controlling too many units in a single skirmish."
+  ],
+  "CashGrab": [
+    "Stick 'Em Up!",
+    "Steal more than $100,000 from enemies with spies in a single skirmish."
+  ],
+  "Stealth100": [
+    "Stealth 100",
+    "Infiltrate all enemy infiltratable building types in a single skirmish."
+  ],
+  "SkyIsTheLimit": [
+    "Sky's the Limit",
+    "Build more than 50 fixed-wing aircraft in a single skirmish."
+  ],
+  "BurnTheBoats": [
+    "Burn the Boats",
+    "Sell your own Construction Yard in a skirmish and win without a Construction Yard."
+  ],
+  "TasteOfYourOwnMedicine": [
+    "A Taste of Your Own Medicine",
+    "Kill more than 10 units with mind-controlled units in a single skirmish."
+  ],
+  "MyOwnMaster": [
+    "I Am My Own Master, Always",
+    "As the Psychic Mandate, defeat more than 3 enemy Psychic Mandates in a single skirmish."
+  ],
+  "SoulHarvest": [
+    "Soul Harvest",
+    "Generate 1,000 Ghosts using a Soulstealer together with a Soul Manipulator in a single skirmish."
+  ],
+  "PerfectlyBalanced": [
+    "Perfectly Balanced",
+    "Reach exactly zero net power during a skirmish."
+  ],
+  "NewEndOldBeginning": [
+    "A New End? An Old Beginning!",
+    "Complete the first missions of the remastered original campaign on Hard difficulty."
+  ],
+  "OldEndNewBeginning": [
+    "An Old End? A New Beginning!",
+    "Complete the final missions of the remastered original campaign on Hard difficulty."
+  ],
+  "KyivVictory": [
+    "Victory at Kyiv",
+    "Complete the second War of Dawn Soviet mission, Defense of Kyiv, without saving."
+  ],
+  "MasterBuilder": [
+    "Master Builder",
+    "Win a skirmish without producing any non-building units other than MCVs and miners."
+  ],
+  "TimeFlies": [
+    "Where Did the Time Go?",
+    "Complete the first War of Dawn Erebus mission, Time Flies, without saving."
+  ],
+  "NoGroups": [
+    "Look Ma, No Groups!",
+    "Win a skirmish without using control groups."
+  ],
+  "GloryDays": [
+    "Glory Days",
+    "Complete the entire remastered original campaign on Hard difficulty without saving."
+  ],
+  "SilentSpring": [
+    "Silent Spring",
+    "Kill 100 infantry with Desolators' primary radiation cannons in a single match."
+  ],
+  "GreatWallOfSteel": [
+    "Great Wall of Steel",
+    "As the Eastern United Front, win a skirmish alone against 7 mutually allied Hell-mode Smart Brutal AIs with random countries, $10,000 starting funds, x1.0 ore growth, no starting units, fog of war enabled, and random crates disabled."
+  ],
+  "BaseRestored": [
+    "Mending Broken Bones",
+    "With no Construction Yard or MCV remaining, have an ally give you a Construction Yard by special means during a match."
+  ]
+}

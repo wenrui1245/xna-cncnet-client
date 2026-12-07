@@ -2088,6 +2088,14 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
                 CheckBoxes.FirstOrDefault(checkBox => checkBox.Name == "chkSmartAI")?.Checked ?? false,
                 Map.SHA1);
 
+            string AchievementOption(string name) => DropDowns.FirstOrDefault(option => option.Name == name)?.SelectedItem?.Tag as string ?? string.Empty;
+            bool challengeSettings = AchievementOption("cmbCredits") == "10000" && AchievementOption("cmbStartingUnits") == "0" &&
+                AchievementOption("cmbOreGrowth").Replace('\\', '/').EndsWith("/OreNormal.ini", StringComparison.OrdinalIgnoreCase) &&
+                mapIni.GetBooleanValue("General", "FogOfWar", false) && !(CheckBoxes.FirstOrDefault(option => option.Name == "chkCrates")?.Checked ?? true);
+            mapIni.SetIntValue("AchievementContext", "ChallengeSettings", challengeSettings ? 1 : 0);
+            mapIni.SetIntValue("AchievementContext", "AllRandomAI", AIPlayers.Count == 7 && Players.Count == 1 &&
+                AIPlayers.All(player => player.SideId == 0 && player.AILevel == 0) ? 1 : 0);
+
             mapIni.WriteIniFile(spawnMapIniFile.FullName);
         }
 

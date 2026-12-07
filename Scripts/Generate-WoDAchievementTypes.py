@@ -29,7 +29,12 @@ def generate(mod, output):
         "HeroDescriptions": sorted(heroes), "TankDescriptions": sorted(tanks),
         "TankTypes": ["MTNK", "HTNK", "LTNK", "TNKD", "TTNK", "MIND", "ROBO", "YTNK", "APOC", "BFRT"],
         "ExcludedHeroes": ["TIANY2"], "TanyaTypes": ["TANY"], "RedVanguardTypes": ["MERCR"],
-        "LogisticsTypes": ["SLAV"],
+        "BruteTypes": ["BRUTE"], "SovietWarFactories": ["NAWEAP"], "MindCountries": ["YuriMind"],
+        "ChinaCountries": ["China"], "OverloadTypes": ["MIND"], "OverheatTypes": ["YTNK2"],
+        "OverheatWarheads": ["GaCostBloodWH"], "OilTypes": ["CAOILD"], "DroneTypes": ["DRON", "DRON2"],
+        "GhostTypes": ["GHST"], "GhostAnimations": ["GHOSTA"],
+        "SoulCitizenTypes": ["CIVY1", "CIVY2", "CIVY3", "CIVY4", "CIVY5"],
+        "NuclearUpgradeTypes": ["NAMISL2"], "DesolatorTypes": ["DESO"],
         "LabTypes": ["GATECH", "NATECH", "YATECH", "YBLAB", "CNTECH"],
         "PowerCountries": ["Americans", "British", "China", "Russians"], "PacificCountries": ["Alliance"],
     }
