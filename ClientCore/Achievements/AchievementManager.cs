@@ -9,10 +9,12 @@ namespace ClientCore.Achievements
 {
     public sealed class AchievementState
     {
-        internal AchievementState(AchievementDefinition definition, bool unlocked, long progress, long? record, long? completedAt = null)
+        internal AchievementState(AchievementDefinition definition, bool unlocked, long progress, long? record,
+            long? completedAt = null, bool? unlockedLocally = null)
         {
             Definition = definition;
             Unlocked = unlocked;
+            UnlockedLocally = unlockedLocally ?? unlocked;
             Progress = progress;
             Record = record;
             CompletedAt = completedAt;
@@ -20,6 +22,7 @@ namespace ClientCore.Achievements
 
         public AchievementDefinition Definition { get; }
         public bool Unlocked { get; }
+        internal bool UnlockedLocally { get; }
         public long Progress { get; }
         public long? Record { get; }
         public long? CompletedAt { get; }
@@ -39,21 +42,24 @@ namespace ClientCore.Achievements
 
     public sealed class AchievementGameSession
     {
-        internal AchievementGameSession(IEnumerable<string> unlocked)
+        internal AchievementGameSession(IEnumerable<string> unlocked, (DateTime Modified, long Length)[] recordStamps)
         {
             UnlockedBefore = new HashSet<string>(unlocked, StringComparer.Ordinal);
+            RecordStamps = recordStamps;
         }
 
         internal HashSet<string> UnlockedBefore { get; }
         internal bool Completed { get; set; }
+        internal (DateTime Modified, long Length)[] RecordStamps { get; set; }
     }
 
-    /// <summary>Reads local records and compares pre-game/post-game unlocks. Never awards or writes achievements.</summary>
+    /// <summary>Reads local records and identifies unlocks during a tracked game session.</summary>
     public sealed class AchievementManager
     {
         private readonly object sync = new object();
         private readonly string gamePath;
         private readonly AchievementCatalog catalog;
+        private readonly string[] recordFiles;
         private AchievementSnapshot snapshot;
         private readonly HashSet<string> announced = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> cloudUnlocked = new HashSet<string>(StringComparer.Ordinal);
@@ -102,7 +108,7 @@ namespace ClientCore.Achievements
                 ? Math.Max(state.Progress, count) : state.Progress;
 
             return new AchievementState(state.Definition, state.Unlocked || cloudUnlocked.Contains(state.Definition.Id),
-                progress, state.Record, date);
+                progress, state.Record, date, state.UnlockedLocally);
         }
 
         /// <summary>Merges cloud unlocks for this manager's account without writing engine files.</summary>
@@ -119,6 +125,7 @@ namespace ClientCore.Achievements
         {
             this.gamePath = Path.GetFullPath(gamePath);
             this.catalog = catalog;
+            recordFiles = catalog.Definitions.Select(definition => definition.File).Append(catalog.File).Distinct().ToArray();
             snapshot = new AchievementSnapshot(AchievementReadStatus.Missing,
                 catalog.Definitions.Select(definition => new AchievementState(definition, false, 0, null)).ToArray());
         }
@@ -140,7 +147,7 @@ namespace ClientCore.Achievements
             {
                 var files = new Dictionary<string, AchievementReadResult>(StringComparer.Ordinal);
 
-                foreach (string file in catalog.Definitions.Select(definition => definition.File).Append(catalog.File).Distinct())
+                foreach (string file in recordFiles)
                 {
                     string path = catalog.GetRecordPath(gamePath, file);
                     AchievementReadResult result = HasReparsePoint(path)
@@ -199,9 +206,26 @@ namespace ClientCore.Achievements
         {
             lock (sync)
             {
+                var stamps = GetRecordStamps();
                 return Refresh()
-                    ? new AchievementGameSession(snapshot.States.Where(state => state.Unlocked).Select(state => state.Definition.Id))
+                    ? new AchievementGameSession(snapshot.States.Where(state => state.Unlocked).Select(state => state.Definition.Id), stamps)
                     : null;
+            }
+        }
+
+        public IReadOnlyList<AchievementState> PollGame(AchievementGameSession session)
+        {
+            lock (sync)
+            {
+                if (session.Completed)
+                    return Array.Empty<AchievementState>();
+
+                var stamps = GetRecordStamps();
+                if (stamps.SequenceEqual(session.RecordStamps) || !Refresh())
+                    return Array.Empty<AchievementState>();
+
+                session.RecordStamps = stamps;
+                return PendingUnlocks(session);
             }
         }
 
@@ -212,7 +236,6 @@ namespace ClientCore.Achievements
                 if (session == null)
                 {
                     Refresh();
-
                     return Array.Empty<AchievementState>();
                 }
 
@@ -220,13 +243,42 @@ namespace ClientCore.Achievements
                     return Array.Empty<AchievementState>();
 
                 session.Completed = true;
-
-                if (!Refresh() || snapshot.Status != AchievementReadStatus.Success)
-                    return Array.Empty<AchievementState>();
-
-                return snapshot.States.Where(state => state.Unlocked && !session.UnlockedBefore.Contains(state.Definition.Id) &&
-                    announced.Add(state.Definition.Id)).ToArray();
+                return Refresh() ? PendingUnlocks(session) : Array.Empty<AchievementState>();
             }
+        }
+
+        private IReadOnlyList<AchievementState> PendingUnlocks(AchievementGameSession session)
+        {
+            if (snapshot.Status != AchievementReadStatus.Success)
+                return Array.Empty<AchievementState>();
+
+            return snapshot.States.Where(state => state.UnlockedLocally &&
+                !session.UnlockedBefore.Contains(state.Definition.Id) &&
+                !cloudUnlocked.Contains(state.Definition.Id) &&
+                announced.Add(state.Definition.Id)).ToArray();
+        }
+
+        private (DateTime Modified, long Length)[] GetRecordStamps()
+        {
+            var stamps = new (DateTime, long)[recordFiles.Length];
+            for (int i = 0; i < recordFiles.Length; i++)
+            {
+                string path = catalog.GetRecordPath(gamePath, recordFiles[i]);
+                if (HasReparsePoint(path))
+                    continue;
+
+                try
+                {
+                    var file = new FileInfo(path);
+                    if (file.Exists)
+                        stamps[i] = (file.LastWriteTimeUtc, file.Length);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // Records can be replaced while a game is running. The next poll will retry.
+                }
+            }
+            return stamps;
         }
 
         private bool KeepPrevious(AchievementReadStatus status)

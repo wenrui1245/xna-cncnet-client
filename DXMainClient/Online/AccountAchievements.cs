@@ -79,17 +79,19 @@ namespace DTAClient.Online
             spawn.SetIntValue("AccountAchievements", "CampaignHard", hard ? 1 : 0);
         }
 
-        public static void ConfigureCurrentLaunch()
+        public static bool ConfigureCurrentLaunch()
         {
             if (!LoadCatalog().CloudSync)
-                return;
+                return true;
 
             string path = SafePath.CombineFilePath(ProgramConstants.GamePath, ProgramConstants.SPAWNER_SETTINGS);
             var spawn = new IniFile(path);
             bool replay = !string.IsNullOrEmpty(spawn.GetStringValue("Settings", "ReplayFile", ""));
+            bool enabled = !replay && AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0;
             spawn.SetStringValue("AccountAchievements", "Profile", replay ? "replay" : Profile);
-            spawn.SetBooleanValue("AccountAchievements", "Enabled", !replay && AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0);
+            spawn.SetBooleanValue("AccountAchievements", "Enabled", enabled);
             spawn.WriteIniFile();
+            return enabled;
         }
 
         public static void IsolateReplay(string path)

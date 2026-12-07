@@ -50,6 +50,10 @@ namespace DTAClient.DXGUI.Generic
         private AchievementGameSession? gameSession;
         private readonly object gameSync = new object();
         private bool refreshing;
+#if WINFORMS
+        private readonly AchievementDesktopNotification desktopNotification = new();
+        private System.Threading.Timer? desktopPoll;
+#endif
 
         public AchievementsWindow(WindowManager windowManager) : base(windowManager)
         {
@@ -157,6 +161,9 @@ namespace DTAClient.DXGUI.Generic
             WindowManager.CenterControlOnScreen(this);
             WindowManager.AddAndInitializeControl(notification);
             GameProcessLogic.GameProcessStarting += GameStarting;
+#if WINFORMS
+            GameProcessLogic.GameProcessStarted += StartDesktopNotifications;
+#endif
             GameProcessLogic.GameProcessExited += GameExited;
             AccountSession.SessionChanged += AccountChanged;
         }
@@ -166,7 +173,17 @@ namespace DTAClient.DXGUI.Generic
             if (!catalog.CloudSync)
                 return;
 
-            manager = AccountAchievements.CreateManager(catalog);
+            lock (gameSync)
+            {
+                gameSession = null;
+                gameManager = null;
+#if WINFORMS
+                StopDesktopPolling();
+                desktopNotification.Clear();
+#endif
+                manager = AccountAchievements.CreateManager(catalog);
+            }
+
             cloudMessage = string.Empty;
             refreshing = false;
             notification.Disable();
@@ -241,18 +258,66 @@ namespace DTAClient.DXGUI.Generic
 
         private void GameStarting()
         {
-            AccountAchievements.ConfigureCurrentLaunch();
+            bool recordThisLaunch = AccountAchievements.ConfigureCurrentLaunch();
             if (FeatureEnabled)
             {
                 lock (gameSync)
                 {
                     gameManager = manager;
-                    gameSession = manager.BeginGame();
+                    gameSession = recordThisLaunch ? manager.BeginGame() : null;
                 }
             }
 
             notification.Disable();
         }
+
+#if WINFORMS
+        private void StartDesktopNotifications()
+        {
+            lock (gameSync)
+            {
+                StopDesktopPolling();
+                if (gameManager is not { } current || gameSession is not { } session || !GameProcessLogic.IsGameProcessRunning)
+                    return;
+
+                string title = "Achievement unlocked".L10N("Client:Achievements:UnlockedNotification");
+                var names = current.Snapshot.States.ToDictionary(state => state.Definition.Id, state => GetName(state.Definition));
+                desktopPoll = new System.Threading.Timer(_ => PollDesktopNotifications(current, session, title, names),
+                    null, 650, 650);
+            }
+        }
+
+        private void PollDesktopNotifications(AchievementManager current, AchievementGameSession session,
+            string title, IReadOnlyDictionary<string, string> names)
+        {
+            if (!System.Threading.Monitor.TryEnter(gameSync))
+                return;
+
+            try
+            {
+                if (!ReferenceEquals(session, gameSession) || !ReferenceEquals(current, gameManager) ||
+                    !GameProcessLogic.IsGameProcessRunning)
+                    return;
+
+                var unlocked = current.PollGame(session);
+                if (unlocked.Count > 0)
+                {
+                    desktopNotification.Enqueue(title, unlocked.Select(state => names[state.Definition.Id]).ToArray(),
+                        SoundPlayer.Volume);
+                }
+            }
+            finally
+            {
+                System.Threading.Monitor.Exit(gameSync);
+            }
+        }
+
+        private void StopDesktopPolling()
+        {
+            desktopPoll?.Dispose();
+            desktopPoll = null;
+        }
+#endif
 
         private void GameExited()
         {
@@ -264,6 +329,9 @@ namespace DTAClient.DXGUI.Generic
 
             lock (gameSync)
             {
+#if WINFORMS
+                StopDesktopPolling();
+#endif
                 session = gameSession;
                 gameSession = null;
                 current = gameManager;
@@ -410,6 +478,16 @@ namespace DTAClient.DXGUI.Generic
         public override void Kill()
         {
             GameProcessLogic.GameProcessStarting -= GameStarting;
+#if WINFORMS
+            GameProcessLogic.GameProcessStarted -= StartDesktopNotifications;
+            lock (gameSync)
+            {
+                StopDesktopPolling();
+                gameSession = null;
+                gameManager = null;
+                desktopNotification.Dispose();
+            }
+#endif
             GameProcessLogic.GameProcessExited -= GameExited;
             AccountSession.SessionChanged -= AccountChanged;
             notification.Kill();
