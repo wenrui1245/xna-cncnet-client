@@ -34,6 +34,7 @@ internal sealed class CampaignGlobe : XNAControl
     private Color[] pixels = Array.Empty<Color>();
     private Color[] highlightPixels = Array.Empty<Color>();
     private byte[] visibleCountries = Array.Empty<byte>();
+    private uint[] countrySamples = Array.Empty<uint>();
     private readonly List<Pin> pins = new();
     private readonly List<CapitalMarker> capitals = new();
     private readonly List<Vector2> chinaIslandSymbols = new();
@@ -272,43 +273,49 @@ internal sealed class CampaignGlobe : XNAControl
             pixels = new Color[viewport.Width * viewport.Height];
             highlightPixels = new Color[pixels.Length];
             visibleCountries = new byte[pixels.Length];
+            countrySamples = new uint[pixels.Length];
         }
 
         // Render only the visible panel at its actual pixel dimensions, even when zoomed in.
+        int width = viewport.Width;
+        int height = viewport.Height;
         Parallel.For(0, viewport.Height, row =>
         {
             float ny = (center.Y - row - 0.5f) / radius;
-            for (int column = 0; column < viewport.Width; column++)
+            for (int column = 0; column < width; column++)
             {
                 float nx = (column + 0.5f - center.X) / radius;
-                float distance = nx * nx + ny * ny;
-                int index = row * viewport.Width + column;
-                if (distance >= 1f)
-                {
-                    float glow = MathHelper.Clamp(1f - (distance - 1f) * radius / 20f, 0f, 1f);
-                    pixels[index] = new Color(36, 172, 229) * (0.27f * glow * glow);
-                    visibleCountries[index] = 0;
-                    continue;
-                }
-
-                float z = (float)Math.Sqrt(1f - distance);
-                float y = MathHelper.Clamp(ny * cos + z * sin, -1f, 1f);
-                float lat = (float)Math.Asin(y);
-                float lon = MathHelper.WrapAngle((float)Math.Atan2(nx, z * cos - ny * sin) + yaw);
-                byte country = geography.GetId(lon, lat);
+                int index = row * width + column;
+                pixels[index] = RenderSample(nx, ny, out byte country);
                 visibleCountries[index] = country;
-                Vector4 land = SampleMap(map, lon, lat);
-                float light = MathHelper.Clamp(0.71f + z * 0.34f - nx * 0.11f + ny * 0.1f, 0.56f, 1.14f);
-                float gridWidth = 1f / radius / Math.Max(0.48f, z);
-                float meridian = GridDistance(lon) * (float)Math.Sqrt(1f - y * y);
-                float grid = MathHelper.Clamp(1f - Math.Min(GridDistance(lat), meridian) / gridWidth, 0f, 1f);
-                var ocean = new Vector3(9, 36, 57) * light;
-                var color = ocean * (1f - land.W) + new Vector3(land.X, land.Y, land.Z) * (0.9f * light);
-                color += new Vector3(7, 17, 26) * land.W + new Vector3(10, 45, 62) * grid;
-                color += new Vector3(8, 69, 96) * ((1f - z) * (1f - z));
-                if (country == CampaignGeography.MaritimeLine)
-                    color = Vector3.Lerp(color, new Vector3(110, 181, 195), 0.65f);
-                pixels[index] = new Color((int)color.X, (int)color.Y, (int)color.Z);
+                countrySamples[index] = country * 0x01010101u;
+            }
+        });
+
+        // Supersample the edges only. Keep the center IDs for exact, stable country picking.
+        float sampleOffset = 0.25f / radius;
+        Parallel.For(0, height, row =>
+        {
+            float ny = (center.Y - row - 0.5f) / radius;
+            for (int column = 0; column < width; column++)
+            {
+                int index = row * width + column;
+                byte country = visibleCountries[index];
+                bool edge = (column > 0 && visibleCountries[index - 1] != country)
+                    || (column < width - 1 && visibleCountries[index + 1] != country)
+                    || (row > 0 && visibleCountries[index - width] != country)
+                    || (row < height - 1 && visibleCountries[index + width] != country);
+                if (!edge)
+                    continue;
+
+                float nx = (column + 0.5f - center.X) / radius;
+                Color a = RenderSample(nx - sampleOffset, ny - sampleOffset, out byte idA);
+                Color b = RenderSample(nx + sampleOffset, ny - sampleOffset, out byte idB);
+                Color c = RenderSample(nx - sampleOffset, ny + sampleOffset, out byte idC);
+                Color d = RenderSample(nx + sampleOffset, ny + sampleOffset, out byte idD);
+                pixels[index] = new Color((a.R + b.R + c.R + d.R) / 4, (a.G + b.G + c.G + d.G) / 4,
+                    (a.B + b.B + c.B + d.B) / 4, (a.A + b.A + c.A + d.A) / 4);
+                countrySamples[index] = idA | ((uint)idB << 8) | ((uint)idC << 16) | ((uint)idD << 24);
             }
         });
 
@@ -317,6 +324,36 @@ internal sealed class CampaignGlobe : XNAControl
         surfaceDirty = false;
         highlightDirty = true;
         ProjectGeographyMarkers(viewport);
+
+        Color RenderSample(float nx, float ny, out byte country)
+        {
+            float distance = nx * nx + ny * ny;
+            if (distance >= 1f)
+            {
+                country = 0;
+                float glow = MathHelper.Clamp(1f - (distance - 1f) * radius / 20f, 0f, 1f);
+                return new Color(36, 172, 229) * (0.27f * glow * glow);
+            }
+
+            float z = (float)Math.Sqrt(1f - distance);
+            float y = MathHelper.Clamp(ny * cos + z * sin, -1f, 1f);
+            float lat = (float)Math.Asin(y);
+            float lon = MathHelper.WrapAngle((float)Math.Atan2(nx, z * cos - ny * sin) + yaw);
+            country = geography.GetId(lon, lat);
+            Vector4 land = SampleMap(map, lon, lat);
+            float light = MathHelper.Clamp(0.71f + z * 0.34f - nx * 0.11f + ny * 0.1f, 0.56f, 1.14f);
+            float gridWidth = 1f / radius / Math.Max(0.48f, z);
+            float meridian = GridDistance(lon) * (float)Math.Sqrt(1f - y * y);
+            float grid = MathHelper.Clamp(1f - Math.Min(GridDistance(lat), meridian) / gridWidth, 0f, 1f);
+            var ocean = new Vector3(9, 36, 57) * light;
+            var color = ocean * (1f - land.W) + new Vector3(land.X, land.Y, land.Z) * (0.9f * light);
+            color += new Vector3(7, 17, 26) * land.W + new Vector3(10, 45, 62) * grid;
+            color += new Vector3(8, 69, 96) * ((1f - z) * (1f - z));
+            if (country == CampaignGeography.MaritimeLine)
+                color = Vector3.Lerp(color, new Vector3(110, 181, 195), 0.65f);
+
+            return new Color((int)color.X, (int)color.Y, (int)color.Z);
+        }
     }
 
     private static float GridDistance(float angle) => Math.Abs(angle - (float)Math.Round(angle / GridInterval) * GridInterval);
@@ -407,20 +444,28 @@ internal sealed class CampaignGlobe : XNAControl
                 for (int x = 0; x < width; x++)
                 {
                     int index = y * width + x;
-                    byte id = visibleCountries[index];
-                    if (id == country)
+                    uint samples = countrySamples[index];
+                    float coverage = CountryCoverage(samples, country);
+                    float alpha = 0f;
+                    if (coverage > 0f)
                     {
-                        bool edge = (x > 1 && visibleCountries[index - 2] != country)
-                            || (x < width - 2 && visibleCountries[index + 2] != country)
-                            || (y > 1 && visibleCountries[index - width * 2] != country)
-                            || (y < viewport.Height - 2 && visibleCountries[index + width * 2] != country);
-                        highlightPixels[index] = Amber * (edge ? 0.95f : 0.12f);
+                        float interior = coverage;
+                        if (x > 1)
+                            interior = Math.Min(interior, CountryCoverage(countrySamples[index - 2], country));
+                        if (x < width - 2)
+                            interior = Math.Min(interior, CountryCoverage(countrySamples[index + 2], country));
+                        if (y > 1)
+                            interior = Math.Min(interior, CountryCoverage(countrySamples[index - width * 2], country));
+                        if (y < viewport.Height - 2)
+                            interior = Math.Min(interior, CountryCoverage(countrySamples[index + width * 2], country));
+
+                        alpha = coverage * MathHelper.Lerp(0.95f, 0.12f, interior);
                     }
-                    else
-                    {
-                        highlightPixels[index] = country == CampaignGeography.China && id == CampaignGeography.MaritimeLine
-                            ? Amber * 0.9f : Color.Transparent;
-                    }
+
+                    if (country == CampaignGeography.China)
+                        alpha += CountryCoverage(samples, CampaignGeography.MaritimeLine) * 0.9f;
+
+                    highlightPixels[index] = Amber * alpha;
                 }
             }
 
@@ -430,6 +475,16 @@ internal sealed class CampaignGlobe : XNAControl
         }
 
         DrawTexture(highlight!, viewport, Color.White);
+    }
+
+    private static float CountryCoverage(uint samples, byte country)
+    {
+        int covered = ((byte)samples == country ? 1 : 0)
+            + ((byte)(samples >> 8) == country ? 1 : 0)
+            + ((byte)(samples >> 16) == country ? 1 : 0)
+            + ((byte)(samples >> 24) == country ? 1 : 0);
+
+        return covered * 0.25f;
     }
 
     private void ProjectGeographyMarkers(Rectangle viewport)
