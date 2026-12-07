@@ -48,6 +48,12 @@ namespace DTAClient.DXGUI.Campaign
         private CampaignTagSelector campaignTagSelector;
 
         private List<Mission> selectedMissions = [];
+        private List<Mission> availableMissions = [];
+        private IReadOnlyDictionary<string, CampaignSite> campaignSites;
+        private CampaignGlobe campaignGlobe;
+        private XNAClientButton btnAllLocations;
+        private XNALabel lblGlobeMissions;
+        private Action layoutCampaignGlobe;
 
         private XNAPanel pnlMissionPreview;
         private bool pnlMissionPreviewBackgroundTextureNeedsDispose = false;
@@ -262,6 +268,88 @@ namespace DTAClient.DXGUI.Campaign
             // Set control attributes from INI file
             base.Initialize();
 
+            if (string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
+            {
+                campaignSites = WoDCampaignLocations.Read();
+                campaignGlobe = new CampaignGlobe(WindowManager);
+                campaignGlobe.SiteSelected += SelectCampaignSite;
+                AddChild(campaignGlobe);
+
+                lblGlobeMissions = new XNALabel(WindowManager)
+                {
+                    FontIndex = 1,
+                    Text = "MISSIONS".L10N("Client:Main:Missions")
+                };
+                AddChild(lblGlobeMissions);
+                lblSelectCampaign.Visible = false;
+
+                btnAllLocations = new XNAClientButton(WindowManager)
+                {
+                    Text = "All missions".L10N("Client:CampaignGlobe:AllMissions"),
+                    ClientRectangle = new Rectangle(0, 0, 124, UIDesignConstants.BUTTON_HEIGHT),
+                    AllowClick = false
+                };
+                btnAllLocations.LeftClick += (_, _) => ShowCampaignMissions(availableMissions, null, preserveSelection: true);
+                AddChild(btnAllLocations);
+
+                layoutCampaignGlobe = () =>
+                {
+                    const int margin = 12;
+                    int width = Math.Min(1184, WindowManager.RenderResolutionX - 16);
+                    int height = Math.Min(708, WindowManager.RenderResolutionY - 16);
+                    ClientRectangle = new Rectangle(0, 0, width, height);
+                    int split = (int)(width * 0.54f);
+                    int rightWidth = width - split - margin;
+                    int footerY = height - 34;
+                    campaignGlobe.ClientRectangle = new Rectangle(margin, margin, split - margin * 2, footerY - margin * 2);
+                    lblGlobeMissions.ClientRectangle = new Rectangle(split, 15, lblGlobeMissions.Width, lblGlobeMissions.Height);
+                    btnAllLocations.ClientRectangle = new Rectangle(width - margin - btnAllLocations.Width, margin, btnAllLocations.Width, btnAllLocations.Height);
+
+                    lbCampaignList.ClientRectangle = new Rectangle(split, 42, rightWidth, (int)(height * 0.31f));
+                    lblMissionDescriptionHeader.X = split;
+                    lblMissionDescriptionHeader.Y = lbCampaignList.Bottom + 11;
+
+                    int top = lblMissionDescriptionHeader.Bottom + 5;
+                    XNAControl autoSave = Children.FirstOrDefault(child => child.Name == "chkAutoSave" && child.Visible);
+                    int difficultyY = footerY - (autoSave != null ? autoSave.Height + 72 : 67);
+                    int previewHeight = pnlMissionPreview == null ? 0 : Math.Min(112, Math.Max(56, (difficultyY - top) / 3));
+                    tbMissionDescription.ClientRectangle = new Rectangle(split, top, rightWidth,
+                        Math.Max(40, difficultyY - top - 10 - (previewHeight == 0 ? 0 : previewHeight + 6)));
+                    if (pnlMissionPreview != null)
+                    {
+                        pnlMissionPreview.ClientRectangle = new Rectangle(split, tbMissionDescription.Bottom + 6, rightWidth, previewHeight);
+                        UpdateMissionPreview(lbCampaignList.SelectedIndex >= 0 ? selectedMissions[lbCampaignList.SelectedIndex].PreviewImage : string.Empty);
+                    }
+
+                    lblDifficultyLevel.X = split + (rightWidth - lblDifficultyLevel.Width) / 2;
+                    lblDifficultyLevel.Y = difficultyY;
+                    trbDifficultySelector.ClientRectangle = new Rectangle(split, lblDifficultyLevel.Bottom + 4, rightWidth, 24);
+                    lblEasy.X = split;
+                    lblNormal.X = split + (rightWidth - lblNormal.Width) / 2;
+                    lblHard.X = width - margin - lblHard.Width;
+                    lblEasy.Y = lblNormal.Y = lblHard.Y = trbDifficultySelector.Bottom + 2;
+                    if (autoSave != null)
+                    {
+                        autoSave.X = split;
+                        autoSave.Y = Math.Max(lblEasy.Bottom, Math.Max(lblNormal.Bottom, lblHard.Bottom)) + 5;
+                    }
+
+                    btnLaunch.X = split;
+                    btnLaunch.Y = btnCancel.Y = footerY;
+                    btnCancel.X = width - margin - btnCancel.Width;
+                    if (btnReturn != null)
+                    {
+                        btnReturn.X = margin;
+                        btnReturn.Y = footerY;
+                    }
+
+                    CenterOnParent();
+                };
+
+                layoutCampaignGlobe();
+                WindowManager.RenderResolutionChanged += CampaignGlobe_ResolutionChanged;
+            }
+
             // Center on screen
             CenterOnParent();
 
@@ -297,6 +385,17 @@ namespace DTAClient.DXGUI.Campaign
 
             Mission mission = selectedMissions[lbCampaignList.SelectedIndex];
 
+            if (campaignGlobe != null)
+            {
+                if (campaignSites.TryGetValue(mission.CodeName, out CampaignSite site))
+                {
+                    if (campaignGlobe.SelectedSite != site)
+                        campaignGlobe.Focus(site);
+                }
+                else
+                    campaignGlobe.SelectedSite = null;
+            }
+
             UpdateMissionPreview(mission.PreviewImage);
 
             if (string.IsNullOrEmpty(mission.Scenario))
@@ -315,6 +414,14 @@ namespace DTAClient.DXGUI.Campaign
             }
 
             btnLaunch.AllowClick = true;
+        }
+
+        private void CampaignGlobe_ResolutionChanged(object sender, EventArgs e) => layoutCampaignGlobe?.Invoke();
+
+        public override void Kill()
+        {
+            WindowManager.RenderResolutionChanged -= CampaignGlobe_ResolutionChanged;
+            base.Kill();
         }
 
         // TODO: Modify XNAUI by adding PanelBackgroundImageDrawMode.LETTERBOXED as a new draw mode.
@@ -629,6 +736,12 @@ namespace DTAClient.DXGUI.Campaign
             lbCampaignList.Enabled = enabled;
             trbDifficultySelector.Enabled = enabled;
 
+            if (campaignGlobe != null)
+            {
+                campaignGlobe.Enabled = enabled;
+                btnAllLocations.Enabled = enabled;
+            }
+
             if (btnReturn is not null)
                 btnReturn.AllowClick = enabled;
 
@@ -783,17 +896,6 @@ namespace DTAClient.DXGUI.Campaign
         /// <param name="loadCustomMissions">True means show official missions. False means show custom missions.</param>
         public void LoadMissionsWithFilter(ISet<string> selectedTags, bool disableCustomMissions = true, bool disableOfficialMissions = false)
         {
-            selectedMissions.Clear();
-
-            lbCampaignList.IsChangingSize = true;
-
-            lbCampaignList.Clear();
-            lbCampaignList.SelectedIndex = -1;
-
-            // The following two lines are handled by LbCampaignList_SelectedIndexChanged
-            // tbMissionDescription.Text = string.Empty;
-            // btnLaunch.AllowClick = false;
-
             // Select missions with the filter
             IEnumerable<Mission> missions = AllMissions;
             if (disableCustomMissions && disableOfficialMissions)
@@ -815,7 +917,37 @@ namespace DTAClient.DXGUI.Campaign
 
             if (selectedTags != null)
                 missions = missions.Where(mission => mission.Tags.Intersect(selectedTags).Any()).ToList();
+            availableMissions = missions.ToList();
+            if (campaignGlobe != null)
+            {
+                campaignGlobe.SetSites(availableMissions
+                    .Where(mission => mission.Enabled && campaignSites.ContainsKey(mission.CodeName))
+                    .Select(mission => campaignSites[mission.CodeName]).Distinct().ToList());
+            }
+
+            ShowCampaignMissions(availableMissions, null, preserveSelection: false);
+        }
+
+        private void SelectCampaignSite(CampaignSite site)
+        {
+            ShowCampaignMissions(availableMissions.Where(mission => mission.Enabled &&
+                campaignSites.TryGetValue(mission.CodeName, out CampaignSite location) && site == location), site, preserveSelection: false);
+        }
+
+        private void ShowCampaignMissions(IEnumerable<Mission> missions, CampaignSite site, bool preserveSelection)
+        {
+            Mission oldSelection = preserveSelection && lbCampaignList.SelectedIndex >= 0
+                ? selectedMissions[lbCampaignList.SelectedIndex] : null;
+            lbCampaignList.IsChangingSize = true;
+            lbCampaignList.SelectedIndex = -1;
+            lbCampaignList.Clear();
             selectedMissions = missions.ToList();
+
+            if (campaignGlobe != null)
+            {
+                campaignGlobe.SelectedSite = site;
+                btnAllLocations.AllowClick = site != null;
+            }
 
             // Update lbCampaignList with selected missions
             foreach (Mission mission in selectedMissions)
@@ -846,6 +978,12 @@ namespace DTAClient.DXGUI.Campaign
 
             lbCampaignList.IsChangingSize = false;
             lbCampaignList.TopIndex = 0;
+            if (site != null && selectedMissions.Count > 0)
+                lbCampaignList.SelectedIndex = 0;
+            else if (oldSelection != null)
+                lbCampaignList.SelectedIndex = selectedMissions.IndexOf(oldSelection);
+
+            lbCampaignList.ScrollToSelectedElement();
         }
 
         /// <summary>
