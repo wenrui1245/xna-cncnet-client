@@ -182,77 +182,77 @@ namespace DTAClient.DXGUI.Generic
 
             WindowManager.CenterControlOnScreen(this);
 
-            btnNewCampaign = new XNAClientButton(WindowManager);
+            btnNewCampaign = new MainMenuButton(WindowManager);
             btnNewCampaign.Name = nameof(btnNewCampaign);
             btnNewCampaign.IdleTexture = AssetLoader.LoadTexture("MainMenu/campaign.png");
             btnNewCampaign.HoverTexture = AssetLoader.LoadTexture("MainMenu/campaign_c.png");
             btnNewCampaign.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnNewCampaign.LeftClick += BtnNewCampaign_LeftClick;
 
-            btnLoadGame = new XNAClientButton(WindowManager);
+            btnLoadGame = new MainMenuButton(WindowManager);
             btnLoadGame.Name = nameof(btnLoadGame);
             btnLoadGame.IdleTexture = AssetLoader.LoadTexture("MainMenu/loadmission.png");
             btnLoadGame.HoverTexture = AssetLoader.LoadTexture("MainMenu/loadmission_c.png");
             btnLoadGame.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnLoadGame.LeftClick += BtnLoadGame_LeftClick;
 
-            btnSkirmish = new XNAClientButton(WindowManager);
+            btnSkirmish = new MainMenuButton(WindowManager);
             btnSkirmish.Name = nameof(btnSkirmish);
             btnSkirmish.IdleTexture = AssetLoader.LoadTexture("MainMenu/skirmish.png");
             btnSkirmish.HoverTexture = AssetLoader.LoadTexture("MainMenu/skirmish_c.png");
             btnSkirmish.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnSkirmish.LeftClick += BtnSkirmish_LeftClick;
 
-            btnCnCNet = new XNAClientButton(WindowManager);
+            btnCnCNet = new MainMenuButton(WindowManager);
             btnCnCNet.Name = nameof(btnCnCNet);
             btnCnCNet.IdleTexture = AssetLoader.LoadTexture("MainMenu/cncnet.png");
             btnCnCNet.HoverTexture = AssetLoader.LoadTexture("MainMenu/cncnet_c.png");
             btnCnCNet.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnCnCNet.LeftClick += BtnCnCNet_LeftClick;
 
-            btnLan = new XNAClientButton(WindowManager);
+            btnLan = new MainMenuButton(WindowManager);
             btnLan.Name = nameof(btnLan);
             btnLan.IdleTexture = AssetLoader.LoadTexture("MainMenu/lan.png");
             btnLan.HoverTexture = AssetLoader.LoadTexture("MainMenu/lan_c.png");
             btnLan.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnLan.LeftClick += BtnLan_LeftClick;
 
-            btnOptions = new XNAClientButton(WindowManager);
+            btnOptions = new MainMenuButton(WindowManager);
             btnOptions.Name = nameof(btnOptions);
             btnOptions.IdleTexture = AssetLoader.LoadTexture("MainMenu/options.png");
             btnOptions.HoverTexture = AssetLoader.LoadTexture("MainMenu/options_c.png");
             btnOptions.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnOptions.LeftClick += BtnOptions_LeftClick;
 
-            btnMapEditor = new XNAClientButton(WindowManager);
+            btnMapEditor = new MainMenuButton(WindowManager);
             btnMapEditor.Name = nameof(btnMapEditor);
             btnMapEditor.IdleTexture = AssetLoader.LoadTexture("MainMenu/mapeditor.png");
             btnMapEditor.HoverTexture = AssetLoader.LoadTexture("MainMenu/mapeditor_c.png");
             btnMapEditor.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnMapEditor.LeftClick += BtnMapEditor_LeftClick;
 
-            btnStatistics = new XNAClientButton(WindowManager);
+            btnStatistics = new MainMenuButton(WindowManager);
             btnStatistics.Name = nameof(btnStatistics);
             btnStatistics.IdleTexture = AssetLoader.LoadTexture("MainMenu/statistics.png");
             btnStatistics.HoverTexture = AssetLoader.LoadTexture("MainMenu/statistics_c.png");
             btnStatistics.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnStatistics.LeftClick += BtnStatistics_LeftClick;
 
-            btnCredits = new XNAClientButton(WindowManager);
+            btnCredits = new MainMenuButton(WindowManager);
             btnCredits.Name = nameof(btnCredits);
             btnCredits.IdleTexture = AssetLoader.LoadTexture("MainMenu/credits.png");
             btnCredits.HoverTexture = AssetLoader.LoadTexture("MainMenu/credits_c.png");
             btnCredits.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnCredits.LeftClick += BtnCredits_LeftClick;
 
-            btnExtras = new XNAClientButton(WindowManager);
+            btnExtras = new MainMenuButton(WindowManager);
             btnExtras.Name = nameof(btnExtras);
             btnExtras.IdleTexture = AssetLoader.LoadTexture("MainMenu/extras.png");
             btnExtras.HoverTexture = AssetLoader.LoadTexture("MainMenu/extras_c.png");
             btnExtras.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnExtras.LeftClick += BtnExtras_LeftClick;
 
-            var btnExit = new XNAClientButton(WindowManager);
+            var btnExit = new MainMenuButton(WindowManager);
             btnExit.Name = nameof(btnExit);
             btnExit.IdleTexture = AssetLoader.LoadTexture("MainMenu/exitgame.png");
             btnExit.HoverTexture = AssetLoader.LoadTexture("MainMenu/exitgame_c.png");
@@ -303,6 +303,7 @@ namespace DTAClient.DXGUI.Generic
             }
 
             base.Initialize(); // Read control attributes from INI
+            ApplyTerminalStyle();
 
             lblVersion.Text = Updater.GameVersion;
 
@@ -358,6 +359,23 @@ namespace DTAClient.DXGUI.Generic
             Updater.Restart += Updater_Restart;
 
             SetButtonHotkeys(!UserINISettings.Instance.DisableMainMenuHotkeys);
+        }
+
+        private void ApplyTerminalStyle()
+        {
+            if (!string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(UserINISettings.Instance.ClientTheme.Value, "Defaults Theme", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            foreach (var button in Children.OfType<MainMenuButton>().Where(button => button.Visible))
+                button.ApplyTerminalStyle(button == btnCnCNet);
+
+            if (Children.OfType<XNAPanel>().FirstOrDefault(panel => panel.Name == "pnlTerminal") is XNAPanel terminal)
+            {
+                terminal.BackgroundTexture = MainMenuButton.LoadTerminalTexture("frame.png");
+                terminal.PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
+                terminal.DrawBorders = false;
+            }
         }
 
         private void SetButtonHotkeys(bool enableHotkeys)
