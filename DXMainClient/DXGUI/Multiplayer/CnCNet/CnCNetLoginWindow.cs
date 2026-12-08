@@ -245,7 +245,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             bool isAdmin = result.GetBool("is_admin");
             string maskedEmail = result.GetString("email_masked");
 
-            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember, maskedEmail, result.GetInt("account_id"));
+            CompleteLogin(token, nickname, AccountKind.User, isAdmin, remember, maskedEmail,
+                result.GetInt("account_id"), result.GetTimestamp("expires_at"));
         }
 
         private void BtnGuest_LeftClick(object sender, EventArgs e)
@@ -283,7 +284,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             CompleteLogin(token, nickname, AccountKind.Guest, false, false, null);
         }
 
-        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember, string maskedEmail, int accountId = 0)
+        private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember,
+            string maskedEmail, int accountId = 0, long expiration = 0)
         {
             if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(nickname))
             {
@@ -291,7 +293,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
-            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail, remember, accountId);
+            AccountSession.SetSession(token, nickname, kind, isAdmin, maskedEmail, remember, accountId, expiration);
+            if (AccountSession.ExpireIfNeeded())
+                return;
 
             ProgramConstants.PLAYERNAME = nickname;
             UserINISettings.Instance.PlayerName.Value = nickname;
@@ -323,6 +327,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
 
             tbAccount.Text = UserINISettings.Instance.PlayerName;
+            if (AccountSession.HasExpired)
+            {
+                SetBusy(false);
+                SetStatus("Your saved session has expired. Please log in again.".L10N("Client:Main:WoDSessionExpired"), true);
+            }
         }
 
         /// <summary>
@@ -341,14 +350,14 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             new Thread(() =>
             {
                 var result = AccountsApi.SessionInfo(token, hwid);
-                WindowManager.AddCallback(new Action<ApiResult>(OnSessionInfoReceived), result);
+                WindowManager.AddCallback(new Action<ApiResult>(r => OnSessionInfoReceived(token, r)), result);
             })
             { IsBackground = true, Name = "WoDSessionInfo" }.Start();
         }
 
-        private void OnSessionInfoReceived(ApiResult result)
+        private void OnSessionInfoReceived(string requestedToken, ApiResult result)
         {
-            if (!AccountSession.HasSession)
+            if (requestedToken != AccountSession.Token || AccountSession.ExpireIfNeeded())
                 return;
 
             SetBusy(false);
@@ -391,7 +400,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             if (kind == "guest")
                 AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.Guest, false, maskedEmail, false);
             else
-                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail, AccountSession.IsRemembered, result.GetInt("account_id"));
+                AccountSession.SetSession(AccountSession.Token, nickname, AccountKind.User, isAdmin, maskedEmail,
+                    AccountSession.IsRemembered, result.GetInt("account_id"), result.GetTimestamp("expires_at"));
+
+            if (AccountSession.ExpireIfNeeded())
+                return;
 
             ProgramConstants.PLAYERNAME = AccountSession.Nickname;
             UserINISettings.Instance.PlayerName.Value = AccountSession.Nickname;

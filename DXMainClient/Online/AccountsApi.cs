@@ -71,6 +71,14 @@ namespace DTAClient.Online
                 return defaultValue;
             }
         }
+
+        public long GetTimestamp(string name)
+        {
+            return Data.HasValue && Data.Value.TryGetProperty(name, out var property) &&
+                property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out long timestamp)
+                ? timestamp
+                : 0;
+        }
     }
 
     /// <summary>

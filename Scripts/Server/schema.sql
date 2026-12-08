@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS accounts (
     pass_hash TEXT NOT NULL, reg_ip TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL,
     hwid TEXT, failed INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0,
-    rename_month TEXT, rename_count INTEGER NOT NULL DEFAULT 0
+    rename_month TEXT, rename_count INTEGER NOT NULL DEFAULT 0,
+    session_expires_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_folded ON accounts(lower(username));
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_folded ON accounts(lower(email));

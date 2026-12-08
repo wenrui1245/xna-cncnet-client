@@ -25,7 +25,7 @@ DB = os.environ.get("WOD_DATABASE", "/var/lib/wod-api/accounts.db")
 secret_path = Path(os.environ.get("CREDENTIALS_DIRECTORY", "/etc/wod-api")) / "secrets.json"
 SECRETS = json.loads(secret_path.read_text()) if secret_path.exists() else {}
 GUEST_TOTAL = 7200
-USER_TOKEN_TTL = 86400
+USER_TOKEN_TTL = 14 * 24 * 60 * 60
 LOGIN_MAX_FAIL = 5
 LOCK_SECONDS = 900
 NICK_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,15}\Z")
@@ -149,11 +149,24 @@ def validate_name(value):
         raise ApiError(400, "昵称包含不允许使用的内容")
 
 
-def issue_token(conn, name, kind, ip, device, ttl):
+def issue_token(conn, name, kind, ip, device, expires_at):
     token = secrets.token_urlsafe(32)
+    issued_at = now()
     conn.execute("INSERT INTO tokens(token,account,kind,created_at,expires_at,ip,hwid,last_seen) VALUES(?,?,?,?,?,?,?,?)",
-                 (token_hash(token), name, kind, now(), now() + ttl, ip, device, now()))
+                 (token_hash(token), name, kind, issued_at, expires_at, ip, device, issued_at))
     return token
+
+
+def issue_user_session(conn, owner, ip, device):
+    issued_at = now()
+    expires_at = owner["session_expires_at"]
+    if expires_at <= issued_at:
+        expires_at = issued_at + USER_TOKEN_TTL
+        conn.execute("UPDATE accounts SET session_expires_at=? WHERE id=?", (expires_at, owner["id"]))
+    token = issue_token(conn, owner["username"], "user", ip, device, expires_at)
+    return {"ok": True, "token": token, "nickname": owner["username"], "account_id": owner["id"],
+            "is_admin": bool(owner["is_admin"]), "email_masked": mask_email(owner["email"]),
+            "expires_at": expires_at}
 
 
 def session(conn, body, kind=None):
@@ -273,8 +286,7 @@ def api_register_confirm(conn, body, ip):
                  (name, row["email"], row["pass_hash"], ip, device, now()))
     conn.execute("INSERT INTO hwid_used VALUES(?,?,?)", (device, name, now()))
     conn.execute("DELETE FROM pending_regs WHERE username=?", (name,))
-    token = issue_token(conn, name, "user", ip, device, USER_TOKEN_TTL)
-    return 200, {"ok": True, "token": token, "nickname": name, "account_id": account(conn, name)["id"], "email_masked": mask_email(row["email"])}
+    return 200, issue_user_session(conn, account(conn, name), ip, device)
 
 
 def api_login(conn, body, ip):
@@ -294,8 +306,7 @@ def api_login(conn, body, ip):
     if not row["pass_hash"].startswith("600000$"):
         conn.execute("UPDATE accounts SET pass_hash=? WHERE id=?", (make_hash(password), row["id"]))
     conn.execute("UPDATE accounts SET failed=0,locked_until=0 WHERE id=?", (row["id"],))
-    token = issue_token(conn, row["username"], "user", ip, device, USER_TOKEN_TTL)
-    return 200, {"ok": True, "token": token, "nickname": row["username"], "account_id": row["id"], "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
+    return 200, issue_user_session(conn, row, ip, device)
 
 
 def recovery_init(conn, body, ip, purpose):
@@ -414,7 +425,7 @@ def api_guest_start(conn, body, ip):
     for table, column, key in (("guest_ip_usage", "ip", ip), ("guest_hwid_usage", "hwid", device)):
         conn.execute(f"INSERT INTO {table}({column},seconds_used,last_start) VALUES(?,0,?) ON CONFLICT({column}) DO UPDATE SET last_start=CASE WHEN last_start=0 THEN excluded.last_start ELSE last_start END", (key, now()))
     name = "Guest_" + secrets.token_hex(5)
-    token = issue_token(conn, name, "guest", ip, device, remaining)
+    token = issue_token(conn, name, "guest", ip, device, now() + remaining)
     return 200, {"ok": True, "token": token, "nickname": name, "remaining": remaining}
 
 
@@ -437,7 +448,9 @@ def api_session_info(conn, body, ip):
         return status, payload
     row = account(conn, sess["account"])
     conn.execute("UPDATE tokens SET ip=?,last_seen=? WHERE token=?", (ip, now(), sess["token"]))
-    return 200, {"ok": True, "nickname": row["username"], "account_id": row["id"], "kind": "user", "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"])}
+    return 200, {"ok": True, "nickname": row["username"], "account_id": row["id"], "kind": "user",
+                 "is_admin": bool(row["is_admin"]), "email_masked": mask_email(row["email"]),
+                 "expires_at": sess["expires_at"]}
 
 
 def api_achievements_sync(conn, body, ip):
@@ -572,6 +585,7 @@ def init_db():
     with db() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(Path(__file__).with_name("schema.sql").read_text())
+        conn.execute("BEGIN IMMEDIATE")
         if "tanks_produced" not in {row[1] for row in conn.execute("PRAGMA table_info(achievement_matches)")}:
             conn.execute("ALTER TABLE achievement_matches ADD COLUMN tanks_produced INTEGER NOT NULL DEFAULT 0")
         if not conn.execute("SELECT 1 FROM security_migrations WHERE version=4").fetchone():
@@ -587,6 +601,19 @@ def init_db():
         if not conn.execute("SELECT 1 FROM security_migrations WHERE version=5").fetchone():
             conn.execute("UPDATE accounts SET pass_hash=?,failed=0,locked_until=0 WHERE is_admin=1", (make_hash(secrets.token_urlsafe(48)),))
             conn.execute("INSERT INTO security_migrations VALUES(5)")
+        if not conn.execute("SELECT 1 FROM security_migrations WHERE version=6").fetchone():
+            if "session_expires_at" not in {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}:
+                conn.execute("ALTER TABLE accounts ADD COLUMN session_expires_at INTEGER NOT NULL DEFAULT 0")
+            # Keep currently valid sessions, starting their window at the earliest surviving login.
+            cutoff = now()
+            conn.execute("""UPDATE accounts SET session_expires_at=COALESCE((
+                SELECT MIN(created_at) + ? FROM tokens
+                WHERE account=accounts.username AND kind='user' AND expires_at>?
+            ), 0)""", (USER_TOKEN_TTL, cutoff))
+            conn.execute("""UPDATE tokens SET expires_at=(
+                SELECT session_expires_at FROM accounts WHERE username=tokens.account
+            ) WHERE kind='user' AND expires_at>? AND account IN (SELECT username FROM accounts)""", (cutoff,))
+            conn.execute("INSERT INTO security_migrations VALUES(6)")
         conn.execute("DELETE FROM tokens WHERE kind='service'")
         if SECRETS.get("BOT_TOKEN"):
             conn.execute("INSERT INTO tokens(token,account,kind,created_at,expires_at,ip,hwid) VALUES(?,?,?,?,?,?,?)",
@@ -596,9 +623,19 @@ def init_db():
 def sweep_once():
     with db() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        rows = conn.execute("SELECT * FROM tokens WHERE kind!='service'").fetchall()
+        cutoff = now()
+        # An expired token can coexist with one issued after the account authenticated again.
+        expired_users = conn.execute(
+            "SELECT DISTINCT account FROM tokens WHERE kind='user' AND expires_at<=?", (cutoff,)).fetchall()
+        conn.execute("DELETE FROM tokens WHERE kind='user' AND expires_at<=?", (cutoff,))
+        for row in expired_users:
+            if not conn.execute("SELECT 1 FROM tokens WHERE account=? AND kind='user'",
+                                (row["account"],)).fetchone():
+                conn.execute("INSERT INTO disconnect_queue(account,created_at) VALUES(?,?)",
+                             (row["account"], cutoff))
+        rows = conn.execute("SELECT * FROM tokens WHERE kind='guest'").fetchall()
         for row in rows:
-            if row["expires_at"] <= now() or (row["kind"] == "guest" and guest_remaining(conn, row) <= 0):
+            if row["expires_at"] <= cutoff or guest_remaining(conn, row) <= 0:
                 revoke(conn, row["account"])
         for table, column in (("guest_ip_usage", "ip"), ("guest_hwid_usage", "hwid")):
             rows = conn.execute(f"SELECT * FROM {table} WHERE last_start>0").fetchall()

@@ -561,7 +561,7 @@ namespace DTAClient.DXGUI.Generic
         /// </summary>
         private void ShowLoginWindowIfNoSession()
         {
-            if (!DTAClient.Online.AccountSession.HasSession)
+            if (!DTAClient.Online.AccountSession.HasSession || DTAClient.Online.AccountSession.NeedsExpiryRefresh)
                 cncnetLobby.ShowLoginWindow();
         }
 

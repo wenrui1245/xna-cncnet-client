@@ -499,20 +499,23 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string nickname = result.GetString("nickname");
             string maskedEmail = result.GetString("email_masked");
             SetStatus(string.Empty, false);
-            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false, maskedEmail, result.GetInt("account_id")));
+            AccountCreated?.Invoke(this, new AccountCreatedEventArgs(token, nickname, false, maskedEmail,
+                result.GetInt("account_id"), result.GetTimestamp("expires_at")));
         }
     }
 
     /// <summary>Event arguments for a successfully created account.</summary>
     class AccountCreatedEventArgs : EventArgs
     {
-        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin, string maskedEmail, int accountId)
+        public AccountCreatedEventArgs(string token, string nickname, bool isAdmin, string maskedEmail,
+            int accountId, long expiration)
         {
             Token = token;
             Nickname = nickname;
             IsAdmin = isAdmin;
             MaskedEmail = maskedEmail;
             AccountId = accountId;
+            Expiration = expiration;
         }
 
         public string Token { get; }
@@ -520,6 +523,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public bool IsAdmin { get; }
         public string MaskedEmail { get; }
         public int AccountId { get; }
+        public long Expiration { get; }
     }
 
     /// <summary>

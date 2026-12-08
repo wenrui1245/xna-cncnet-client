@@ -178,6 +178,42 @@ class AccountsSecurityTests(unittest.TestCase):
         api.sweep_once()
         self.assertIn("TestUser", api.bridge.disconnected)
 
+    def test_signing_in_again_does_not_move_the_fourteen_day_deadline(self):
+        deadline = self.clock + 14 * 86400
+        first = self.login()
+        self.clock += 10 * 86400
+        body = {"token": first, "hwid": self.device}
+        self.assertEqual(self.post("/session/info", body)[1]["expires_at"], deadline)
+        self.assertEqual(self.post("/logout", body)[0], 200)
+        second = self.login()
+        self.assertEqual(self.post("/session/info", {"token": second, "hwid": self.device})[1]["expires_at"], deadline)
+        self.clock = deadline
+        self.assertFalse(self.verify(second))
+        self.assertEqual(self.post("/session/info", {"token": second, "hwid": self.device})[0], 401)
+
+        # Reauthentication at the deadline must survive cleanup of the old token.
+        new_token = self.login()
+        api.sweep_once()
+        self.assertTrue(self.verify(new_token))
+        self.assertEqual(self.post("/session/info", {"token": new_token, "hwid": self.device})[1]["expires_at"],
+                         deadline + 14 * 86400)
+
+    def test_existing_valid_tokens_keep_the_oldest_login_as_the_start(self):
+        with api.db() as conn:
+            conn.execute("DELETE FROM security_migrations WHERE version=6")
+            self.clock -= 3600
+            start = self.clock
+            for token in ("first-legacy-token", "second-legacy-token", "expired-legacy-token"):
+                expiry = self.clock if token.startswith("expired") else self.clock + 86400
+                with patch.object(api.secrets, "token_urlsafe", return_value=token):
+                    api.issue_token(conn, "TestUser", "user", "192.0.2.1", self.device, expiry)
+                self.clock += 600
+        api.init_db()
+        for raw in ("first-legacy-token", "second-legacy-token", self.login()):
+            self.assertEqual(self.post("/session/info", {"token": raw, "hwid": self.device})[1]["expires_at"],
+                             start + 14 * 86400)
+        self.assertFalse(self.verify("expired-legacy-token"))
+
     def test_banned_account_cannot_release_its_device_binding(self):
         self.post("/unbind/init", {"account": "TestUser"})
         with api.db() as conn:

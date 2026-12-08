@@ -848,7 +848,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             registerWindow.Disable();
 
-            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin, e.MaskedEmail, accountId: e.AccountId);
+            AccountSession.SetSession(e.Token, e.Nickname, AccountKind.User, e.IsAdmin, e.MaskedEmail,
+                accountId: e.AccountId, expiration: e.Expiration);
+            if (AccountSession.ExpireIfNeeded())
+                return;
             ProgramConstants.PLAYERNAME = e.Nickname;
             UserINISettings.Instance.PlayerName.Value = e.Nickname;
 
@@ -2027,8 +2030,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             AttachTopLevelAccountWindows();
 
-            // A remembered session takes priority; it just reconnects.
-            if (AccountSession.HasSession)
+            // Remembered sessions are verified, and expired ones return directly to the login form.
+            if (AccountSession.HasSession || AccountSession.HasExpired)
             {
                 loginWindow.Enable();
                 loginWindow.LoadSettings();
@@ -2050,6 +2053,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void OnGuestStatusChecked(ApiResult result)
         {
+            if (AccountSession.HasSession || AccountSession.HasExpired)
+                return;
+
             if (result.Ok && result.GetBool("ever_used") && result.GetInt("remaining") <= 0)
             {
                 ShowGuestTrialEndedWindow();

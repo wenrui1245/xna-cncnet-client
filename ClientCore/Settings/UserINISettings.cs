@@ -157,6 +157,7 @@ namespace ClientCore
 
             // War of Dawn account session (token persistence)
             AccountToken = new StringSetting(iniFile, MULTIPLAYER, "AccountToken", string.Empty);
+            AccountExpiresAt = new StringSetting(iniFile, MULTIPLAYER, "AccountExpiresAt", string.Empty);
             AccountNickname = new StringSetting(iniFile, MULTIPLAYER, "AccountNickname", string.Empty);
             AccountKind = new StringSetting(iniFile, MULTIPLAYER, "AccountKind", string.Empty);
             AccountMaskedEmail = new StringSetting(iniFile, MULTIPLAYER, "AccountMaskedEmail", string.Empty);
@@ -296,6 +297,7 @@ namespace ClientCore
 
         // War of Dawn account session
         public StringSetting AccountToken { get; private set; }
+        public StringSetting AccountExpiresAt { get; private set; }
         public StringSetting AccountNickname { get; private set; }
         public StringSetting AccountKind { get; private set; }
         public StringSetting AccountMaskedEmail { get; private set; }

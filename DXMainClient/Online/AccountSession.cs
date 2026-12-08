@@ -5,6 +5,7 @@ using Rampastring.Tools;
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -46,6 +47,10 @@ namespace DTAClient.Online
 
         public static bool IsRemembered { get; private set; }
 
+        private static long expiresAt;
+        public static bool HasExpired { get; private set; }
+        public static bool NeedsExpiryRefresh => HasSession && Kind == AccountKind.User && expiresAt == 0;
+
         /// <summary>The masked e-mail address of the current account (e.g. 3***6@qq.com).</summary>
         public static string MaskedEmail { get; private set; } = string.Empty;
 
@@ -73,13 +78,20 @@ namespace DTAClient.Online
             MaskedEmail = UserINISettings.Instance.AccountMaskedEmail.Value ?? string.Empty;
             IsAdmin = false; // refreshed from the server via /session/info after auto-login
             IsRemembered = !string.IsNullOrEmpty(Token);
+            long.TryParse(UserINISettings.Instance.AccountExpiresAt.Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out expiresAt);
+            ExpireIfNeeded();
         }
 
         /// <summary>
         /// Stores a session and persists it into UserINISettings.
         /// </summary>
-        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin, string maskedEmail = null, bool remember = true, int accountId = 0)
+        public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin,
+            string maskedEmail = null, bool remember = true, int accountId = 0, long expiration = 0)
         {
+            expiresAt = kind == AccountKind.User ? expiration : 0;
+            if (kind != AccountKind.None)
+                HasExpired = false;
             AccountId = kind == AccountKind.User ? accountId : 0;
             Token = token ?? string.Empty;
             Nickname = nickname ?? string.Empty;
@@ -89,6 +101,9 @@ namespace DTAClient.Online
             IsRemembered = remember && kind == AccountKind.User;
 
             UserINISettings.Instance.AccountToken.Value = IsRemembered ? EncryptStoredToken(Token) : string.Empty;
+            UserINISettings.Instance.AccountExpiresAt.Value = IsRemembered && expiresAt > 0
+                ? expiresAt.ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
             UserINISettings.Instance.AccountNickname.Value = Nickname;
             UserINISettings.Instance.AccountKind.Value = KindToString(kind);
             UserINISettings.Instance.AccountMaskedEmail.Value = MaskedEmail;
@@ -160,10 +175,23 @@ namespace DTAClient.Online
         }
 
         /// <summary>Clears the current session (logout or session invalidation).</summary>
-        public static void ClearSession()
+        public static void ClearSession(bool expired = false)
         {
+            HasExpired = expired;
             SetSession(string.Empty, string.Empty, AccountKind.None, false);
-            MaskedEmail = string.Empty;
+        }
+
+        /// <summary>Clears expired user credentials on the client UI thread.</summary>
+        public static bool ExpireIfNeeded()
+        {
+            if (!HasSession || Kind != AccountKind.User || expiresAt <= 0 ||
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds() < expiresAt)
+            {
+                return false;
+            }
+
+            ClearSession(expired: true);
+            return true;
         }
 
         private static AccountKind ParseKind(string value)

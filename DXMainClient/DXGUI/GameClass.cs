@@ -294,6 +294,8 @@ namespace DTAClient.DXGUI
 
         protected override void Update(GameTime gameTime)
         {
+            DTAClient.Online.AccountSession.ExpireIfNeeded();
+
 #if DX
             // Drawing on a lost graphics device does not throw; only creating graphics resources
             // does. A device loss during a match would therefore go unnoticed until the game-exit
