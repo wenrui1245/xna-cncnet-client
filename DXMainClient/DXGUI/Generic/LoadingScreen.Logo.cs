@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ClientCore.Extensions;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Rampastring.XNAUI;
@@ -13,13 +14,17 @@ namespace DTAClient.DXGUI.Generic
         private const int LogoRows = 8;
         private const float PieceTravelSeconds = 0.24f;
         private const float LogoSettledSeconds = 0.98f;
-        private const float MinimumStartupSeconds = 1.14f;
+        private const float LogoDurationScale = 2f;
+        private const float MinimumStartupSeconds = 1.14f * LogoDurationScale;
 
         private Texture2D startupLogo;
         private Texture2D startupBackdrop;
         private Rectangle logoArtwork;
         private readonly List<(Rectangle Source, Vector2 Offset, float Start)> logoPieces = new();
         private float logoElapsed;
+        private bool skipLogoAssembly;
+        private int startupProgressPercent;
+        private bool drawnCompleteProgress;
 
         private void InitializeLogoAssembly()
         {
@@ -139,25 +144,40 @@ namespace DTAClient.DXGUI.Generic
             int height = (int)Math.Round(logoArtwork.Height * scale);
             var destination = new Rectangle((Width - width) / 2, (int)(Height * 0.45f) - height / 2, width, height);
 
-            if (logoElapsed >= LogoSettledSeconds)
+            float animationTime = logoElapsed / LogoDurationScale;
+            if (skipLogoAssembly || animationTime >= LogoSettledSeconds)
                 DrawTexture(startupLogo, logoArtwork, destination, Color.White);
             else
-                DrawLogoPieces(destination, scale);
+                DrawLogoPieces(destination, scale, animationTime);
 
-            const int trackWidth = 108;
-            int trackY = destination.Bottom + 26;
-            int trackX = (Width - trackWidth) / 2;
-            FillRectangle(new Rectangle(trackX, trackY, trackWidth, 1), new Color(48, 78, 91));
-            float position = (float)(0.5 - 0.5 * Math.Cos(logoElapsed * 5.5));
-            int pulseX = trackX + (int)((trackWidth - 26) * position);
-            FillRectangle(new Rectangle(pulseX, trackY, 26, 2), new Color(214, 154, 83));
+            const int font = 0;
+            int trackWidth = Math.Min(width, 250);
+            int trackY = destination.Bottom + 29;
+            int percentWidth = (int)Math.Ceiling(Renderer.GetTextDimensions("100%", font).X);
+            int trackX = (Width - trackWidth - 12 - percentWidth) / 2;
+            FillRectangle(new Rectangle(trackX, trackY, trackWidth, 3), new Color(48, 78, 91));
+            int filledWidth = trackWidth * startupProgressPercent / 100;
+            if (filledWidth > 0)
+                FillRectangle(new Rectangle(trackX, trackY, filledWidth, 3), new Color(214, 154, 83));
+
+            string percentage = FormattableString.Invariant($"{startupProgressPercent}%");
+            int textY = trackY + Renderer.GetSingleLineTextYPadding(font, 3);
+            DrawString(percentage, font, new Vector2(trackX + trackWidth + 12, textY), Color.White);
+            drawnCompleteProgress = startupProgressPercent == 100;
+
+            if (!skipLogoAssembly && animationTime < LogoSettledSeconds)
+            {
+                string hint = "Esc skips the animation".L10N("Client:Main:WoDStartupSkipAnimation");
+                float hintX = (Width - Renderer.GetTextDimensions(hint, font).X) / 2;
+                DrawString(hint, font, new Vector2(hintX, trackY + 17), new Color(159, 184, 197));
+            }
         }
 
-        private void DrawLogoPieces(Rectangle destination, float scale)
+        private void DrawLogoPieces(Rectangle destination, float scale, float animationTime)
         {
             foreach (var piece in logoPieces)
             {
-                float progress = MathHelper.Clamp((logoElapsed - piece.Start) / PieceTravelSeconds, 0f, 1f);
+                float progress = MathHelper.Clamp((animationTime - piece.Start) / PieceTravelSeconds, 0f, 1f);
                 if (progress == 0f)
                     continue;
 

@@ -12,6 +12,7 @@ using DTAClient.Domain.Multiplayer;
 using DTAClient.Online;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Rampastring.Tools;
 using Rampastring.XNAUI;
 using System.Diagnostics;
@@ -102,7 +103,14 @@ namespace DTAClient.DXGUI.Generic
             Logger.Log("Updater: Updater initialization task started.");
 
             Updater.OnLocalFileVersionsChecked += LogGameClientVersion;
-            Updater.CheckLocalFileVersions();
+            try
+            {
+                Updater.CheckLocalFileVersions();
+            }
+            finally
+            {
+                Updater.OnLocalFileVersionsChecked -= LogGameClientVersion;
+            }
 
             Logger.Log("Updater: Updater initialization task completed.");
         }
@@ -110,7 +118,6 @@ namespace DTAClient.DXGUI.Generic
         private void LogGameClientVersion()
         {
             Logger.Log($"Game Client Version: {ClientConfiguration.Instance.LocalGame} {Updater.GameVersion}");
-            Updater.OnLocalFileVersionsChecked -= LogGameClientVersion;
         }
 
         private void Finish()
@@ -153,14 +160,26 @@ namespace DTAClient.DXGUI.Generic
             {
                 UpdateStartupBounds();
                 logoElapsed += (float)gameTime.ElapsedGameTime.TotalSeconds;
+                if (Keyboard.PressedKeys.Contains(Keys.Escape))
+                    skipLogoAssembly = true;
             }
 
             bool updaterDone = updaterInitTask == null || updaterInitTask.Status == TaskStatus.RanToCompletion;
             bool mapLoadDone = mapLoadTask.Status == TaskStatus.RanToCompletion;
 
+            if (startupLogo != null)
+            {
+                float maps = mapLoadDone ? 1f : mapLoader.InitialLoadProgress;
+                float progress = updaterInitTask == null ? maps : maps * 0.9f + (updaterDone ? 0.1f : 0f);
+                startupProgressPercent = updaterDone && mapLoadDone
+                    ? 100
+                    : Math.Max(startupProgressPercent, Math.Min((int)(progress * 100), 99));
+            }
+
             if (updaterDone && mapLoadDone)
             {
-                if (startupLogo == null || logoElapsed >= MinimumStartupSeconds)
+                if (startupLogo == null ||
+                    (drawnCompleteProgress && (skipLogoAssembly || logoElapsed >= MinimumStartupSeconds)))
                     Finish();
                 return;
             }

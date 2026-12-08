@@ -23,7 +23,7 @@ using ClientCore.Display;
 
 namespace DTAClient.DXGUI.Generic.OptionPanels
 {
-    class DisplayOptionsPanel : XNAOptionsPanel
+    partial class DisplayOptionsPanel : XNAOptionsPanel
     {
         // Mouse must move at least this many pixels from click point before drag selection activates.
         private const int DRAG_DISTANCE_DEFAULT = 4;
@@ -350,6 +350,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             {
                 AddChild(lblMaxSimdLevel);
                 AddChild(ddMaxSimdLevel);
+                InitializeGraphicsGuides();
             }
         }
 

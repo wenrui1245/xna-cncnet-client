@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 using ClientCore;
@@ -47,6 +48,17 @@ namespace DTAClient.Domain.Multiplayer
         private MapFileWatcher mapFileWatcher;
         private readonly object mapModificationLock = new object();
         private const int _mapChangeRetryCount = 3;
+        private int initialWorkTotal;
+        private int initialWorkCompleted;
+
+        public float InitialLoadProgress
+        {
+            get
+            {
+                int total = Volatile.Read(ref initialWorkTotal);
+                return total == 0 ? 0f : (float)Volatile.Read(ref initialWorkCompleted) / total;
+            }
+        }
 
         private readonly Lazy<MapTileDataCache> tileDataCache = new(() => MapTileDataCache.Load(
             AutoMapOverlayDefinition.ParseSection(ClientConfiguration.Instance.GetAutoMapOverlaysSection())));
@@ -154,9 +166,18 @@ namespace DTAClient.Domain.Multiplayer
 
             LoadGameModes(mpMapsIni);
             LoadGameModeAliases(mpMapsIni);
+            var standardMapKeys = mpMapsIni.GetSectionKeys(MultiMapsSection);
+            var customDirectory = SafePath.GetDirectory(ProgramConstants.GamePath, CUSTOM_MAPS_DIRECTORY);
+            FileInfo[] customMaps = customDirectory.Exists
+                ? customDirectory.GetFiles($"*.{ClientConfiguration.Instance.MapFileExtension}")
+                : null;
+
+            // Every map file and the final cache/snapshot write count as startup work.
+            Volatile.Write(ref initialWorkTotal, (standardMapKeys?.Count ?? 0) + (customMaps?.Length ?? 0) + 1);
+
             // LoadMultiMapsAsync and LoadCustomMapsAsync both modify the game mode map collection. We intend to keep the collection non-thread-safe for performance, so the two methods must not be called simultaneously.
-            await LoadMultiMapsAsync(mpMapsIni);
-            await LoadCustomMapsAsync();
+            await LoadMultiMapsAsync(mpMapsIni, standardMapKeys);
+            await LoadCustomMapsAsync(customMaps);
 
             tileDataCache.Value.RemoveUnused();
             tileDataCache.Value.Save();
@@ -172,6 +193,7 @@ namespace DTAClient.Domain.Multiplayer
 
             Logger.Log($"MapLoader: Map loading complete. Total time: {stopwatch.ElapsedMilliseconds} ms");
             MapLoadingComplete?.Invoke(this, EventArgs.Empty);
+            Interlocked.Increment(ref initialWorkCompleted);
         }
 
         private async void OnMapFileChanged(object sender, MapFileEventArgs e)
@@ -431,17 +453,30 @@ namespace DTAClient.Domain.Multiplayer
 
         private List<GameMode> CloneGameModeSnapshot() => GameModes.Select(gameMode => gameMode.Clone()).ToList();
 
-        private async Task LoadMultiMapsAsync(IniFile mpMapsIni)
+        private Task<T> RunInitialMapLoad<T>(Func<T> load)
         {
-            List<string> keys = mpMapsIni.GetSectionKeys(MultiMapsSection);
+            return Task.Run(() =>
+            {
+                try
+                {
+                    return load();
+                }
+                finally
+                {
+                    Interlocked.Increment(ref initialWorkCompleted);
+                }
+            });
+        }
 
+        private async Task LoadMultiMapsAsync(IniFile mpMapsIni, List<string> keys)
+        {
             if (keys == null)
             {
                 Logger.Log("Loading multiplayer map list failed!!!");
                 return;
             }
 
-            Task<Map>[] tasks = keys.Select(key => Task.Run(() =>
+            Task<Map>[] tasks = keys.Select(key => RunInitialMapLoad(() =>
             {
                 try
                 {
@@ -518,22 +553,15 @@ namespace DTAClient.Domain.Multiplayer
             }
         }
 
-        private async Task LoadCustomMapsAsync()
+        private async Task LoadCustomMapsAsync(FileInfo[] mapFiles)
         {
-            DirectoryInfo customMapsDirectory = SafePath.GetDirectory(ProgramConstants.GamePath, CUSTOM_MAPS_DIRECTORY);
-
-            if (!customMapsDirectory.Exists)
-            {
-                Logger.Log($"Custom maps directory {customMapsDirectory} does not exist!");
+            if (mapFiles == null)
                 return;
-            }
 
             Logger.Log("MapLoader: Loading custom maps...");
 
             // Load custom map cache from file system
             Stopwatch stopwatch = Stopwatch.StartNew();
-
-            IEnumerable<FileInfo> mapFiles = customMapsDirectory.EnumerateFiles($"*.{ClientConfiguration.Instance.MapFileExtension}");
 
             // Note: using synchronous file I/O here saves a noticeable amount of latency compared to async.
             CustomMapCache customMapCache = LoadCustomMapCache();
@@ -548,7 +576,7 @@ namespace DTAClient.Domain.Multiplayer
             {
                 int mapFileExtensionWithDotLength = $".{ClientConfiguration.Instance.MapFileExtension}".Length;
 
-                Task<string>[] tasks = mapFiles.Select(mapFile => Task.Run(() =>
+                Task<string>[] tasks = mapFiles.Select(mapFile => RunInitialMapLoad(() =>
                 {
                     string baseFilePath = mapFile.FullName.Substring(ProgramConstants.GamePath.Length);
                     baseFilePath = baseFilePath.Substring(0, baseFilePath.Length - mapFileExtensionWithDotLength);
