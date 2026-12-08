@@ -48,8 +48,10 @@ public class YRReplayGame
     /// <summary>Size of the version-independent header prefix.</summary>
     private const int STABLE_PREFIX_SIZE = 12;
 
-    /// <summary>Size of the replay header: sizeof(ReplayHeader) in the spawner's ReplayFormat.h.</summary>
-    private const int KNOWN_HEADER_SIZE = 1096;
+    // Both format-1 layouts keep the base fields at the same offsets. The older
+    // 1084-byte layout stores the launch INIs without compression.
+    private const int LEGACY_HEADER_SIZE = 1084;
+    private const int COMPRESSED_HEADER_SIZE = 1096;
 
     private const uint MAX_HEADER_SIZE = 64 * 1024;
 
@@ -162,17 +164,19 @@ public class YRReplayGame
                 return true;
             }
 
-            if (headerSize < KNOWN_HEADER_SIZE || headerSize > MAX_HEADER_SIZE)
+            if ((headerSize != LEGACY_HEADER_SIZE && headerSize < COMPRESSED_HEADER_SIZE) || headerSize > MAX_HEADER_SIZE)
             {
                 Logger.Log($"Replay {FileName} declares an unusable header size of {headerSize}.");
                 return false;
             }
 
-            byte[] header = new byte[KNOWN_HEADER_SIZE];
+            bool compressed = headerSize >= COMPRESSED_HEADER_SIZE;
+            int knownHeaderSize = compressed ? COMPRESSED_HEADER_SIZE : LEGACY_HEADER_SIZE;
+            byte[] header = new byte[knownHeaderSize];
             Array.Copy(prefix, header, STABLE_PREFIX_SIZE);
 
-            if (stream.Length < KNOWN_HEADER_SIZE
-                || !TryReadExactly(stream, header, KNOWN_HEADER_SIZE - STABLE_PREFIX_SIZE, STABLE_PREFIX_SIZE))
+            if (stream.Length < knownHeaderSize
+                || !TryReadExactly(stream, header, knownHeaderSize - STABLE_PREFIX_SIZE, STABLE_PREFIX_SIZE))
             {
                 Logger.Log("Replay file is too small to contain a header: " + FileName);
                 return false;
@@ -180,8 +184,8 @@ public class YRReplayGame
 
             spawnIniSize = ReadUInt32(header, OFFSET_SPAWN_INI_SIZE);
             spawnMapSize = ReadUInt32(header, OFFSET_SPAWN_MAP_SIZE);
-            spawnIniRawSize = ReadUInt32(header, OFFSET_SPAWN_INI_RAW_SIZE);
-            spawnMapRawSize = ReadUInt32(header, OFFSET_SPAWN_MAP_RAW_SIZE);
+            spawnIniRawSize = compressed ? ReadUInt32(header, OFFSET_SPAWN_INI_RAW_SIZE) : spawnIniSize;
+            spawnMapRawSize = compressed ? ReadUInt32(header, OFFSET_SPAWN_MAP_RAW_SIZE) : spawnMapSize;
 
             if (!AreEmbeddedSizesValid(stream.Length))
             {
@@ -205,7 +209,7 @@ public class YRReplayGame
             // Use the declared size so additive header fields are skipped.
             stream.Seek(headerSize, SeekOrigin.Begin);
 
-            string? spawnIniContent = ReadDeflatedText(stream, spawnIniSize, spawnIniRawSize);
+            string? spawnIniContent = ReadSpawnText(stream, spawnIniSize, spawnIniRawSize);
 
             if (spawnIniContent == null)
             {
@@ -242,8 +246,8 @@ public class YRReplayGame
             using FileStream stream = ReplayManager.GetReplayFile(FileName).Open(FileMode.Open, FileAccess.Read);
             stream.Seek(headerSize, SeekOrigin.Begin);
 
-            string? readSpawnIni = ReadDeflatedText(stream, spawnIniSize, spawnIniRawSize);
-            byte[]? readSpawnMap = ReadDeflated(stream, spawnMapSize, spawnMapRawSize);
+            string? readSpawnIni = ReadSpawnText(stream, spawnIniSize, spawnIniRawSize);
+            byte[]? readSpawnMap = ReadSpawnData(stream, spawnMapSize, spawnMapRawSize);
 
             if (readSpawnIni == null || readSpawnMap == null)
             {
@@ -382,9 +386,13 @@ public class YRReplayGame
         }
     }
 
-    private static string? ReadDeflatedText(Stream stream, uint storedSize, uint rawSize)
+    private byte[]? ReadSpawnData(Stream stream, uint storedSize, uint rawSize) => headerSize == LEGACY_HEADER_SIZE
+        ? ReadBytes(stream, storedSize)
+        : ReadDeflated(stream, storedSize, rawSize);
+
+    private string? ReadSpawnText(Stream stream, uint storedSize, uint rawSize)
     {
-        byte[]? buffer = ReadDeflated(stream, storedSize, rawSize);
+        byte[]? buffer = ReadSpawnData(stream, storedSize, rawSize);
 
         return buffer == null ? null : EncodingExt.UTF8NoBOM.GetString(buffer);
     }
