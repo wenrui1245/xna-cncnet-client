@@ -40,6 +40,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         private XNAClientDropDown ddIngameResolution;
         private XNAClientDropDown ddDetailLevel;
         private XNAClientDropDown ddRenderer;
+        private XNAClientPreferredItemDropDown ddMaxSimdLevel;
         private XNAClientCheckBox chkWindowedMode;
         private XNAClientCheckBox chkBorderlessWindowedMode;
         private XNAClientCheckBox chkBackBufferInVRAM;
@@ -145,10 +146,43 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 });
             }
 
+            int rowBelowRenderer = ddRenderer.Bottom + 16;
+            int windowedModeY = rowBelowRenderer;
+            XNALabel lblMaxSimdLevel = null;
+            if (YrSimdSettings.IsAvailable)
+            {
+                lblMaxSimdLevel = new XNALabel(WindowManager)
+                {
+                    Name = nameof(lblMaxSimdLevel),
+                    ClientRectangle = new Rectangle(lblRenderer.X, rowBelowRenderer, 0, 0),
+                    Text = "SIMD limit:".L10N("Client:DTAConfig:MaxSimdLevel")
+                };
+
+                ddMaxSimdLevel = new XNAClientPreferredItemDropDown(WindowManager)
+                {
+                    Name = nameof(ddMaxSimdLevel),
+                    ClientRectangle = new Rectangle(ddRenderer.X, lblMaxSimdLevel.Y - 2, ddRenderer.Width, ddRenderer.Height),
+                    PreferredItemLabel = "(recommended)".L10N("Client:DTAConfig:Recommended"),
+                    ToolTipText = ("Maximum SIMD level for YR-SIMD. The game falls back to a lower level if needed. " +
+                        "Vanilla uses the original drawing code. Applies the next time the game starts.")
+                        .L10N("Client:DTAConfig:MaxSimdLevelTooltip")
+                };
+
+                foreach (string level in YrSimdSettings.Levels)
+                {
+                    if (level == YrSimdSettings.DefaultLevel)
+                        ddMaxSimdLevel.PreferredItemIndexes.Add(ddMaxSimdLevel.Items.Count);
+
+                    ddMaxSimdLevel.AddItem(new XNADropDownItem { Text = level, Tag = level });
+                }
+
+                windowedModeY = ddMaxSimdLevel.Bottom + 16;
+            }
+
             chkWindowedMode = new XNAClientCheckBox(WindowManager);
             chkWindowedMode.Name = nameof(chkWindowedMode);
             chkWindowedMode.ClientRectangle = new Rectangle(lblDetailLevel.X,
-                ddRenderer.Bottom + 16, 0, 0);
+                windowedModeY, 0, 0);
             chkWindowedMode.Text = "Windowed Mode".L10N("Client:DTAConfig:WindowedMode");
             chkWindowedMode.CheckedChanged += ChkWindowedMode_CheckedChanged;
 
@@ -251,14 +285,14 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             lblClientTheme.Name = nameof(lblClientTheme);
             lblClientTheme.ClientRectangle = new Rectangle(
                 lblClientResolution.X,
-                chkWindowedMode.Y, 0, 0);
+                rowBelowRenderer, 0, 0);
             lblClientTheme.Text = "Client Theme:".L10N("Client:DTAConfig:ClientTheme");
 
             ddClientTheme = new XNAClientDropDown(WindowManager);
             ddClientTheme.Name = nameof(ddClientTheme);
             ddClientTheme.ClientRectangle = new Rectangle(
                 ddClientResolution.X,
-                chkWindowedMode.Y,
+                rowBelowRenderer,
                 ddClientResolution.Width,
                 ddRenderer.Height);
 
@@ -312,6 +346,11 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             AddChild(ddDetailLevel);
             AddChild(lblIngameResolution);
             AddChild(ddIngameResolution);
+            if (ddMaxSimdLevel != null)
+            {
+                AddChild(lblMaxSimdLevel);
+                AddChild(ddMaxSimdLevel);
+            }
         }
 
         [SupportedOSPlatform("windows")]
@@ -553,6 +592,12 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             base.Load();
 
             LoadRenderer();
+            if (ddMaxSimdLevel != null)
+            {
+                string level = YrSimdSettings.Read(IniSettings);
+                ddMaxSimdLevel.SelectedIndex = ddMaxSimdLevel.Items.FindIndex(item => (string)item.Tag == level);
+            }
+
             ddDetailLevel.SelectedIndex = UserINISettings.Instance.DetailLevel;
 
             string currentRes = UserINISettings.Instance.IngameScreenWidth.Value +
@@ -637,6 +682,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         public override bool Save()
         {
             bool restartRequired = base.Save();
+
+            if (ddMaxSimdLevel?.SelectedItem?.Tag is string maxSimdLevel)
+                YrSimdSettings.Write(IniSettings, maxSimdLevel);
 
             IniSettings.DetailLevel.Value = ddDetailLevel.SelectedIndex;
 
