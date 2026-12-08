@@ -7,9 +7,12 @@ using ClientGUI;
 using ClientCore.Extensions;
 using ClientGUI.Settings;
 using Microsoft.Xna.Framework;
+using Rampastring.Tools;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DTAClient.DXGUI.Generic.OptionPanels
 {
@@ -36,6 +39,8 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         private XNAClientCheckBox chkBlackChatBackground;
         private XNAClientCheckBox chkShowHiddenObjects;
         private XNAClientCheckBox chkRecordReplays;
+        private XNAClientButton btnUserCenter;
+        private XNAClientButton btnConfigureHotkeys;
 
         private XNAControl topBar;
 
@@ -92,11 +97,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             chkTooltips = new SettingCheckBox(WindowManager, true, UserINISettings.OPTIONS, "ToolTips");
             chkTooltips.Name = nameof(chkTooltips);
 
-            var lblPlayerName = new XNALabel(WindowManager);
-            lblPlayerName.Name = nameof(lblPlayerName);
-            lblPlayerName.Text = "User account:".L10N("Client:DTAConfig:WoDUserAccount");
-
-            var btnUserCenter = new XNAClientButton(WindowManager);
+            btnUserCenter = new XNAClientButton(WindowManager);
             btnUserCenter.Name = nameof(btnUserCenter);
             btnUserCenter.Text = "Open User Center".L10N("Client:DTAConfig:WoDOpenUserCenter");
             btnUserCenter.LeftClick += BtnUserCenter_LeftClick;
@@ -122,10 +123,6 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                     chkShowHiddenObjects.Bottom + 5, 0, 0);
                 chkTooltips.Text = "Tooltips".L10N("Client:DTAConfig:Tooltips");
 
-                lblPlayerName.ClientRectangle = new Rectangle(
-                    lblScrollRate.X,
-                    chkTooltips.Bottom + 11, 0, 0);
-
                 AddChild(chkShowHiddenObjects);
             }
 
@@ -148,10 +145,6 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 chkAltToUndeploy.Text = "Undeploy units by holding Alt key instead of a regular move command".L10N("Client:DTAConfig:TSUndeployAltKey");
 
                 AddChild(chkAltToUndeploy);
-
-                lblPlayerName.ClientRectangle = new Rectangle(
-                    lblScrollRate.X,
-                    chkAltToUndeploy.Bottom + 30, 0, 0);
             }
 
             if (ReplayManager.IsSupported)
@@ -160,19 +153,14 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 chkRecordReplays.Name = nameof(chkRecordReplays);
                 chkRecordReplays.ClientRectangle = new Rectangle(
                     lblScrollRate.X,
-                    lblPlayerName.Y - 6, 0, 0);
+                    (chkAltToUndeploy ?? chkTooltips).Bottom + 6, 0, 0);
                 chkRecordReplays.Text = "Record Replays".L10N("Client:DTAConfig:RecordReplays");
 
                 AddChild(chkRecordReplays);
-
-                lblPlayerName.ClientRectangle = new Rectangle(
-                    lblScrollRate.X,
-                    chkRecordReplays.Bottom + 30, 0, 0);
             }
 
-            // Width 160 matches the existing 160pxbtn.png theme asset.
-            btnUserCenter.ClientRectangle = new Rectangle(trbScrollRate.X,
-                lblPlayerName.Y - 2, 160, UIDesignConstants.BUTTON_HEIGHT);
+            btnUserCenter.ClientRectangle = new Rectangle(12, 0,
+                UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
 
             userCenterWindow = new UserCenterWindow(WindowManager);
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, userCenterWindow);
@@ -183,9 +171,10 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             DarkeningPanel.AddAndInitializeWithControl(WindowManager, hotkeyConfigWindow);
             hotkeyConfigWindow.Disable();
 
-            var btnConfigureHotkeys = new XNAClientButton(WindowManager);
+            btnConfigureHotkeys = new XNAClientButton(WindowManager);
             btnConfigureHotkeys.Name = nameof(btnConfigureHotkeys);
-            btnConfigureHotkeys.ClientRectangle = new Rectangle(lblPlayerName.X, btnUserCenter.Bottom + 30, UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
+            btnConfigureHotkeys.ClientRectangle = new Rectangle(0, 0,
+                UIDesignConstants.BUTTON_WIDTH_160, UIDesignConstants.BUTTON_HEIGHT);
             btnConfigureHotkeys.Text = "Configure Hotkeys".L10N("Client:DTAConfig:ConfigureHotkeys");
             btnConfigureHotkeys.LeftClick += BtnConfigureHotkeys_LeftClick;
 
@@ -195,9 +184,68 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             AddChild(chkScrollCoasting);
             AddChild(chkTargetLines);
             AddChild(chkTooltips);
-            AddChild(lblPlayerName);
             AddChild(btnUserCenter);
             AddChild(btnConfigureHotkeys);
+        }
+
+        protected override void ReadChildControlAttributes(IniFile iniFile)
+        {
+            base.ReadChildControlAttributes(iniFile);
+
+            if (Width >= 700 && string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase))
+                ArrangeCheckBoxes();
+
+            int bottom = Children.Where(control => control.Visible && control != btnUserCenter && control != btnConfigureHotkeys)
+                .Select(control => control.Bottom)
+                .DefaultIfEmpty(trbScrollRate.Bottom).Max();
+            int rowY = bottom + 12;
+            btnUserCenter.ClientRectangle = new Rectangle(12, rowY, btnUserCenter.Width, btnUserCenter.Height);
+            btnConfigureHotkeys.ClientRectangle = new Rectangle(btnUserCenter.Right + 8, rowY,
+                btnConfigureHotkeys.Width, btnConfigureHotkeys.Height);
+        }
+
+        private void ArrangeCheckBoxes()
+        {
+            const int columnCount = 4;
+            const int columnMargin = 12;
+            const int childIndent = 12;
+            // The original INI locations still determine the group and order of configured options.
+            const int legacyColumnWidth = 140;
+
+            var columns = Enumerable.Range(0, columnCount)
+                .Select(_ => new List<(XNAClientCheckBox CheckBox, int Indent)>()).ToArray();
+            var checkBoxes = Children.OfType<XNAClientCheckBox>()
+                .Where(checkBox => checkBox.Visible)
+                .OrderBy(checkBox => checkBox.Y == 0 ? int.MaxValue : checkBox.Y);
+
+            foreach (var checkBox in checkBoxes)
+            {
+                var parent = (checkBox as SettingCheckBoxBase)?.ParentCheckBox;
+                var anchor = parent ?? checkBox;
+                var column = anchor.X == 0 && anchor.Y == 0
+                    ? columns.OrderBy(items => items.Count).First()
+                    : columns[Math.Max(0, Math.Min(columnCount - 1, (anchor.X + 10) / legacyColumnWidth))];
+                column.Add((checkBox, parent == null ? 0 : childIndent));
+            }
+
+            int columnWidth = (Width - columnMargin * 2) / columnCount;
+            for (int i = 0; i < columns.Length; i++)
+            {
+                int x = columnMargin + i * columnWidth;
+                int y = trbScrollRate.Bottom + 18;
+                foreach (var (checkBox, indent) in columns[i])
+                {
+                    int available = columnWidth - indent - columnMargin;
+                    if (checkBox.Width > available)
+                    {
+                        int textWidth = available - checkBox.TextPadding - (checkBox.CheckedTexture?.Width ?? 0);
+                        checkBox.Text = Renderer.FixText(checkBox.Text, checkBox.FontIndex, textWidth).Text;
+                    }
+
+                    checkBox.ClientRectangle = new Rectangle(x + indent, y, checkBox.Width, checkBox.Height);
+                    y += Math.Max(22, checkBox.Height + 4);
+                }
+            }
         }
 
         private void BtnUserCenter_LeftClick(object sender, EventArgs e)
