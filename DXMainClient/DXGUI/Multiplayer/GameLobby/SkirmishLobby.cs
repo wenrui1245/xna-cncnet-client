@@ -112,11 +112,39 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
                 int left = columns[i];
                 int next = i + 1 < columns.Count ? columns[i + 1] : panel.Width;
                 int right = next - (i + 1 < columns.Count ? 6 : 16);
-                int columnBottom = OptionTextLayout.Reflow(controls.Where(control => control.X >= left && control.X < next), right);
+                var column = controls.Where(control => control.X >= left && control.X < next).ToArray();
+                int columnBottom = ReflowGameOptionColumn(column, right, btnSaveLoadGameOptions);
                 bottom = Math.Max(bottom, columnBottom);
             }
 
             OptionTextLayout.ScrollIfOverflowing(panel, bottom);
+        }
+
+        private static int ReflowGameOptionColumn(XNAControl[] column, int right, XNAClientButton presets)
+        {
+            var checkBoxes = column.OfType<GameLobbyCheckBox>().OrderBy(checkBox => checkBox.Y).ToArray();
+            if (checkBoxes.Length == 0 || column.Any(control => control is not GameLobbyCheckBox && control != presets))
+                return OptionTextLayout.Reflow(column, right);
+
+            const int rowHeight = 24;
+            const int rowGap = 6;
+            int y = checkBoxes[0].Y;
+            foreach (var checkBox in checkBoxes)
+            {
+                OptionTextLayout.WrapCaption(checkBox, right - checkBox.X);
+                checkBox.Y = y;
+                y += Math.Max(rowHeight, checkBox.Height + rowGap);
+            }
+
+            int bottom = checkBoxes[checkBoxes.Length - 1].Bottom;
+            if (column.Contains(presets))
+            {
+                presets.Y = bottom + 12;
+                OptionTextLayout.WrapCaption(presets, right - presets.X);
+                bottom = presets.Bottom;
+            }
+
+            return bottom;
         }
 
         public override void Update(GameTime gameTime)
