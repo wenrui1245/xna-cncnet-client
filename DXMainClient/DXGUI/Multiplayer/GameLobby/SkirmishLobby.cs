@@ -45,6 +45,9 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         {
             base.Initialize();
 
+            if (string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase))
+                ReflowGameOptions();
+
             MapPreviewBox.EnablePreviewZoom();
 
             lblMapPreviewHint = new XNALabel(WindowManager)
@@ -81,6 +84,39 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             ddPlayerSides[0].SelectedIndexChanged += PlayerSideChanged;
 
             PlayerExtraOptionsPanel?.SetIsHost(true);
+        }
+
+        private void ReflowGameOptions()
+        {
+            var panel = FindChild<XNAPanel>("GameOptionsPanel", optional: true);
+            if (panel == null)
+                return;
+
+            var controls = panel.Children.Where(control => control.Visible).ToArray();
+            var columns = new List<int>();
+            foreach (int x in controls.Where(control => control is GameLobbyCheckBox || control is GameLobbyDropDown)
+                .Select(control => control.X).Distinct().OrderBy(x => x))
+            {
+                // A small indent belongs to the same column as the option above it.
+                if (columns.Count == 0 || x - columns[columns.Count - 1] >= 28)
+                    columns.Add(x);
+            }
+
+            if (columns.Count == 0)
+                return;
+
+            columns[0] = Math.Min(columns[0], controls.Min(control => control.X));
+            int bottom = 0;
+            for (int i = 0; i < columns.Count; i++)
+            {
+                int left = columns[i];
+                int next = i + 1 < columns.Count ? columns[i + 1] : panel.Width;
+                int right = next - (i + 1 < columns.Count ? 6 : 16);
+                int columnBottom = OptionTextLayout.Reflow(controls.Where(control => control.X >= left && control.X < next), right);
+                bottom = Math.Max(bottom, columnBottom);
+            }
+
+            OptionTextLayout.ScrollIfOverflowing(panel, bottom);
         }
 
         public override void Update(GameTime gameTime)

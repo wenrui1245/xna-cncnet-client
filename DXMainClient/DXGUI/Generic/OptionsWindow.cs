@@ -171,7 +171,14 @@ namespace DTAClient.DXGUI.Generic
             base.GetINIAttributes(iniFile);
 
             foreach (var panel in optionsPanels)
+            {
                 panel.ParseUserOptions(iniFile);
+                if (useWideLayout)
+                {
+                    int bottom = OptionTextLayout.Reflow(panel.Children, panel.Width - 18);
+                    OptionTextLayout.ScrollIfOverflowing(panel, bottom);
+                }
+            }
         }
 
         private void TabControl_SelectedIndexChanged(object sender, EventArgs e)

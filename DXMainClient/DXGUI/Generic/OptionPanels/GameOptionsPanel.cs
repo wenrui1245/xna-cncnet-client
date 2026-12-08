@@ -236,11 +236,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 foreach (var (checkBox, indent) in columns[i])
                 {
                     int available = columnWidth - indent - columnMargin;
-                    if (checkBox.Width > available)
-                    {
-                        int textWidth = available - checkBox.TextPadding - (checkBox.CheckedTexture?.Width ?? 0);
-                        checkBox.Text = Renderer.FixText(checkBox.Text, checkBox.FontIndex, textWidth).Text;
-                    }
+                    OptionTextLayout.WrapCaption(checkBox, available);
 
                     checkBox.ClientRectangle = new Rectangle(x + indent, y, checkBox.Width, checkBox.Height);
                     y += Math.Max(22, checkBox.Height + 4);

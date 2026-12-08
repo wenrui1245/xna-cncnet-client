@@ -90,6 +90,12 @@ class StorageOptionsPanel : XNAOptionsPanel
         if (ReplayManager.IsSupported)
             nextSectionY = InitializeReplaySections(nextSectionY);
 
+        if (string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase))
+        {
+            int bottom = OptionTextLayout.Reflow(scrollPanel.Content.Children, Width - 18);
+            nextSectionY = Math.Max(nextSectionY, bottom + SECTION_SPACING);
+        }
+
         // A spacer so the last row does not sit flush against the bottom edge when scrolled down.
         var bottomMargin = new XNAPanel(WindowManager);
         bottomMargin.Name = nameof(bottomMargin);
