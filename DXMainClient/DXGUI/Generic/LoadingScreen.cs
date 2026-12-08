@@ -18,7 +18,7 @@ using System.Diagnostics;
 
 namespace DTAClient.DXGUI.Generic
 {
-    public class LoadingScreen : XNAWindow
+    public partial class LoadingScreen : XNAWindow
     {
         public LoadingScreen(
             CnCNetManager cncnetManager,
@@ -52,7 +52,10 @@ namespace DTAClient.DXGUI.Generic
         {
             ClientRectangle = new Rectangle(0, 0, 800, 600);
             Name = "LoadingScreen";
-            BackgroundTexture = AssetLoader.LoadTexture("loadingscreen.png");
+            if (string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase))
+                InitializeLogoAssembly();
+            else
+                BackgroundTexture = AssetLoader.LoadTexture("loadingscreen.png");
 
             base.Initialize();
 
@@ -86,6 +89,12 @@ namespace DTAClient.DXGUI.Generic
                 return;
 
             BackgroundTexture = AssetLoader.LoadTexture(randomTextures[random.Next(randomTextures.Count)]);
+        }
+
+        protected override void SetAttributesFromIni()
+        {
+            if (startupLogo == null)
+                base.SetAttributesFromIni();
         }
 
         private void InitUpdater()
@@ -128,6 +137,8 @@ namespace DTAClient.DXGUI.Generic
             }
 
             WindowManager.RemoveControl(this);
+            startupLogo?.Dispose();
+            startupBackdrop?.Dispose();
 
             Cursor.Visible = visibleSpriteCursor;
 
@@ -138,13 +149,19 @@ namespace DTAClient.DXGUI.Generic
         public override void Update(GameTime gameTime)
         {
             base.Update(gameTime);
+            if (startupLogo != null)
+            {
+                UpdateStartupBounds();
+                logoElapsed += (float)gameTime.ElapsedGameTime.TotalSeconds;
+            }
 
             bool updaterDone = updaterInitTask == null || updaterInitTask.Status == TaskStatus.RanToCompletion;
             bool mapLoadDone = mapLoadTask.Status == TaskStatus.RanToCompletion;
 
             if (updaterDone && mapLoadDone)
             {
-                Finish();
+                if (startupLogo == null || logoElapsed >= MinimumStartupSeconds)
+                    Finish();
                 return;
             }
 
