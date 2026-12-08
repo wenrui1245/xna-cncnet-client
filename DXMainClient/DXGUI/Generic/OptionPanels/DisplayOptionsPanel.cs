@@ -68,16 +68,23 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
             Name = "DisplayOptionsPanel";
 
+            bool spacious = YrSimdSettings.IsAvailable && Width >= 720;
+            int leftColumnX = spacious ? 28 : 12;
+            int rightColumnX = spacious ? Width / 2 + 24 : 285;
+            int topRowY = spacious ? 53 : 14;
+            int rowGap = spacious ? 24 : 16;
+            int dropDownHeight = spacious ? 21 : 19;
+
             var lblIngameResolution = new XNALabel(WindowManager);
             lblIngameResolution.Name = nameof(lblIngameResolution);
-            lblIngameResolution.ClientRectangle = new Rectangle(12, 14, 0, 0);
+            lblIngameResolution.ClientRectangle = new Rectangle(leftColumnX, topRowY, 0, 0);
             lblIngameResolution.Text = "In-game Resolution:".L10N("Client:DTAConfig:InGameResolution");
 
             ddIngameResolution = new XNAClientDropDown(WindowManager);
             ddIngameResolution.Name = nameof(ddIngameResolution);
             ddIngameResolution.ClientRectangle = new Rectangle(
-                lblIngameResolution.Right + 12,
-                lblIngameResolution.Y - 2, 120, 19);
+                spacious ? Math.Max(leftColumnX + 164, lblIngameResolution.Right + 20) : lblIngameResolution.Right + 12,
+                lblIngameResolution.Y - 2, spacious ? 170 : 120, dropDownHeight);
 
             // Add in-game resolutions
             {
@@ -109,7 +116,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             var lblDetailLevel = new XNALabel(WindowManager);
             lblDetailLevel.Name = nameof(lblDetailLevel);
             lblDetailLevel.ClientRectangle = new Rectangle(lblIngameResolution.X,
-                ddIngameResolution.Bottom + 16, 0, 0);
+                ddIngameResolution.Bottom + rowGap, 0, 0);
             lblDetailLevel.Text = "Detail Level:".L10N("Client:DTAConfig:DetailLevel");
 
             ddDetailLevel = new XNAClientDropDown(WindowManager);
@@ -126,7 +133,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             var lblRenderer = new XNALabel(WindowManager);
             lblRenderer.Name = nameof(lblRenderer);
             lblRenderer.ClientRectangle = new Rectangle(lblDetailLevel.X,
-                ddDetailLevel.Bottom + 16, 0, 0);
+                ddDetailLevel.Bottom + rowGap, 0, 0);
             lblRenderer.Text = "Renderer:".L10N("Client:DTAConfig:Renderer");
 
             ddRenderer = new XNAClientDropDown(WindowManager);
@@ -146,7 +153,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 });
             }
 
-            int rowBelowRenderer = ddRenderer.Bottom + 16;
+            int rowBelowRenderer = ddRenderer.Bottom + rowGap;
             int windowedModeY = rowBelowRenderer;
             XNALabel lblMaxSimdLevel = null;
             if (YrSimdSettings.IsAvailable)
@@ -163,8 +170,8 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                     Name = nameof(ddMaxSimdLevel),
                     ClientRectangle = new Rectangle(ddRenderer.X, lblMaxSimdLevel.Y - 2, ddRenderer.Width, ddRenderer.Height),
                     PreferredItemLabel = "(recommended)".L10N("Client:DTAConfig:Recommended"),
-                    ToolTipText = ("Maximum SIMD level for YR-SIMD. The game falls back to a lower level if needed. " +
-                        "Vanilla uses the original drawing code. Applies the next time the game starts.")
+                    ToolTipText = ("AVX2 is recommended for most PCs. The game uses a lower setting when needed. " +
+                        "Changes apply the next time you start a match.")
                         .L10N("Client:DTAConfig:MaxSimdLevelTooltip")
                 };
 
@@ -176,7 +183,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                     ddMaxSimdLevel.AddItem(new XNADropDownItem { Text = level, Tag = level });
                 }
 
-                windowedModeY = ddMaxSimdLevel.Bottom + 16;
+                windowedModeY = ddMaxSimdLevel.Bottom + rowGap;
             }
 
             chkWindowedMode = new XNAClientCheckBox(WindowManager);
@@ -204,15 +211,16 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             var lblClientResolution = new XNALabel(WindowManager);
             lblClientResolution.Name = nameof(lblClientResolution);
             lblClientResolution.ClientRectangle = new Rectangle(
-                285, 14, 0, 0);
+                rightColumnX, topRowY, 0, 0);
             lblClientResolution.Text = "Client Resolution:".L10N("Client:DTAConfig:ClientResolution");
 
             ddClientResolution = new XNAClientPreferredItemDropDown(WindowManager);
             ddClientResolution.Name = nameof(ddClientResolution);
+            int clientDropDownX = spacious ? Math.Max(rightColumnX + 142, lblClientResolution.Right + 14) : lblClientResolution.Right + 12;
             ddClientResolution.ClientRectangle = new Rectangle(
-                lblClientResolution.Right + 12,
+                clientDropDownX,
                 lblClientResolution.Y - 2,
-                Width - (lblClientResolution.Right + 24),
+                Width - clientDropDownX - (spacious ? 28 : 12),
                 ddIngameResolution.Height);
             ddClientResolution.AllowDropDown = false;
             ddClientResolution.PreferredItemLabel = "(recommended)".L10N("Client:DTAConfig:Recommended");
@@ -292,7 +300,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             ddClientTheme.Name = nameof(ddClientTheme);
             ddClientTheme.ClientRectangle = new Rectangle(
                 ddClientResolution.X,
-                rowBelowRenderer,
+                rowBelowRenderer - (spacious ? 2 : 0),
                 ddClientResolution.Width,
                 ddRenderer.Height);
 
@@ -310,7 +318,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             lblTranslation.Name = nameof(lblTranslation);
             lblTranslation.ClientRectangle = new Rectangle(
                 lblClientTheme.X,
-                ddClientTheme.Bottom + 16, 0, 0);
+                ddClientTheme.Bottom + rowGap, 0, 0);
             lblTranslation.Text = "Language:".L10N("Client:DTAConfig:Language");
 
             ddTranslation = new XNAClientDropDown(WindowManager);
@@ -350,7 +358,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             {
                 AddChild(lblMaxSimdLevel);
                 AddChild(ddMaxSimdLevel);
-                InitializeGraphicsGuides();
+                InitializeGraphicsGuides(lblRenderer, lblMaxSimdLevel, spacious);
             }
         }
 
@@ -590,6 +598,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
         public override void Load()
         {
+            graphicsGuide?.Disable();
             base.Load();
 
             LoadRenderer();

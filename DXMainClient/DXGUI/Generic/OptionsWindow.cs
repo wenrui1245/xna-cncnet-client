@@ -35,6 +35,7 @@ namespace DTAClient.DXGUI.Generic
         private const int COMPONENTS_INDEX = 6;
 
         private XNAClientTabControl tabControl;
+        private bool useWideLayout;
 
         private XNAOptionsPanel[] optionsPanels;
         private ComponentsPanel componentsPanel;
@@ -49,14 +50,19 @@ namespace DTAClient.DXGUI.Generic
         public override void Initialize()
         {
             Name = "OptionsWindow";
-            ClientRectangle = new Rectangle(0, 0, 576, 475);
+            useWideLayout = string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase);
+            int width = useWideLayout ? Math.Max(576, Math.Min(852, WindowManager.RenderResolutionX - 48)) : 576;
+            int height = useWideLayout ? Math.Max(475, Math.Min(568, WindowManager.RenderResolutionY - 44)) : 475;
+            ClientRectangle = new Rectangle(0, 0, width, height);
             BackgroundTexture = AssetLoader.LoadTextureUncached("optionsbg.png");
 
-            const int tabWidth = UIDesignConstants.BUTTON_WIDTH_78;
+            const int tabCount = 7;
+            int tabWidth = useWideLayout && Width >= 806 ? 110 : UIDesignConstants.BUTTON_WIDTH_78;
+            int tabX = useWideLayout ? (Width - tabCount * tabWidth) / 2 : 12;
 
             tabControl = new XNAClientTabControl(WindowManager);
             tabControl.Name = "tabControl";
-            tabControl.ClientRectangle = new Rectangle(12, 12, 0, 23);
+            tabControl.ClientRectangle = new Rectangle(tabX, 12, 0, 23);
             tabControl.FontIndex = 1;
             tabControl.ClickSound = new EnhancedSoundEffect("button.wav");
             tabControl.AddTab("Display".L10N("Client:DTAConfig:TabDisplay"), tabWidth);
@@ -72,14 +78,15 @@ namespace DTAClient.DXGUI.Generic
 
             var btnCancel = new XNAClientButton(WindowManager);
             btnCancel.Name = "btnCancel";
-            btnCancel.ClientRectangle = new Rectangle(Width - 104,
+            int buttonInset = useWideLayout ? 24 : 12;
+            btnCancel.ClientRectangle = new Rectangle(Width - UIDesignConstants.BUTTON_WIDTH_92 - buttonInset,
                 Height - 35, UIDesignConstants.BUTTON_WIDTH_92, UIDesignConstants.BUTTON_HEIGHT);
             btnCancel.Text = "Cancel".L10N("Client:DTAConfig:ButtonCancel");
             btnCancel.LeftClick += BtnBack_LeftClick;
 
             var btnSave = new XNAClientButton(WindowManager);
             btnSave.Name = "btnSave";
-            btnSave.ClientRectangle = new Rectangle(12, btnCancel.Y, UIDesignConstants.BUTTON_WIDTH_92, UIDesignConstants.BUTTON_HEIGHT);
+            btnSave.ClientRectangle = new Rectangle(buttonInset, btnCancel.Y, UIDesignConstants.BUTTON_WIDTH_92, UIDesignConstants.BUTTON_HEIGHT);
             btnSave.Text = "Save".L10N("Client:DTAConfig:ButtonSave");
             btnSave.LeftClick += BtnSave_LeftClick;
 
@@ -123,6 +130,33 @@ namespace DTAClient.DXGUI.Generic
             base.Initialize();
 
             CenterOnParent();
+        }
+
+        protected override void DrawPanel()
+        {
+            const int cornerSize = 40;
+            var texture = BackgroundTexture;
+            if (!useWideLayout || texture == null ||
+                texture.Width <= cornerSize * 2 || texture.Height <= cornerSize * 2)
+            {
+                base.DrawPanel();
+                return;
+            }
+
+            // Keep the corners and edge thickness at their native size.
+            Span<int> sourceX = stackalloc int[] { 0, cornerSize, texture.Width - cornerSize, texture.Width };
+            Span<int> sourceY = stackalloc int[] { 0, cornerSize, texture.Height - cornerSize, texture.Height };
+            Span<int> targetX = stackalloc int[] { 0, cornerSize, Width - cornerSize, Width };
+            Span<int> targetY = stackalloc int[] { 0, cornerSize, Height - cornerSize, Height };
+            for (int y = 0; y < 3; y++)
+            {
+                for (int x = 0; x < 3; x++)
+                {
+                    var source = new Rectangle(sourceX[x], sourceY[y], sourceX[x + 1] - sourceX[x], sourceY[y + 1] - sourceY[y]);
+                    var target = new Rectangle(targetX[x], targetY[y], targetX[x + 1] - targetX[x], targetY[y + 1] - targetY[y]);
+                    DrawTexture(texture, source, target, RemapColor);
+                }
+            }
         }
 
         public void SetTopBar(XNAControl topBar) => this.topBar = topBar;
