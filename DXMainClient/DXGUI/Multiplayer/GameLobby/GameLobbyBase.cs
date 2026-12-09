@@ -13,6 +13,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Buffers.Binary;
 using System.Linq;
+using System.Text.RegularExpressions;
+using ClientCore.I18N;
 using ClientCore.Sorting;
 using DTAClient.DXGUI.Multiplayer.CnCNet;
 using DTAClient.Online.EventArguments;
@@ -56,6 +58,8 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         protected readonly string BTN_LAUNCH_NOT_READY = "Not Ready".L10N("Client:Main:ButtonNotReady");
 
         private readonly string FavoriteMapsLabel = "Favorites".L10N("Client:Main:Favorites");
+        private readonly bool sortMapsByPlayerCount = string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase);
+        private static readonly Regex mapPlayerCountPrefix = new(@"^\s*(?:\([1-8]\)|\[[1-8]\]|（[1-8]）|［[1-8]］)\s*", RegexOptions.Compiled);
 
         /// <summary>
         /// Creates a new instance of the game lobby base.
@@ -472,7 +476,10 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         private void BtnMapSortAlphabetically_LeftClick(object sender, EventArgs e)
         {
-            UserINISettings.Instance.MapSortState.Value = (int)btnMapSortAlphabetically.GetState();
+            SortDirection direction = btnMapSortAlphabetically.GetState();
+            if (sortMapsByPlayerCount && direction == SortDirection.None)
+                direction = SortDirection.Asc;
+            UserINISettings.Instance.MapSortState.Value = (int)direction;
 
             RefreshMapSortAlphabeticallyBtn();
             UserINISettings.Instance.SaveSettings();
@@ -481,8 +488,12 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         private void RefreshMapSortAlphabeticallyBtn()
         {
-            if (Enum.IsDefined(typeof(SortDirection), UserINISettings.Instance.MapSortState.Value))
-                btnMapSortAlphabetically.SetState((SortDirection)UserINISettings.Instance.MapSortState.Value);
+            SortDirection direction = (SortDirection)UserINISettings.Instance.MapSortState.Value;
+            if (sortMapsByPlayerCount && direction != SortDirection.Desc)
+                direction = SortDirection.Asc;
+
+            if (Enum.IsDefined(typeof(SortDirection), direction))
+                btnMapSortAlphabetically.SetState(direction);
         }
 
         private void MapLoader_MapChanged(object sender, MapChangedEventArgs e)
@@ -737,11 +748,15 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
         protected List<GameModeMap> GetSortedGameModeMaps()
         {
             var gameModeMaps = searchAllGameModes ? GameModeMaps.ToList() : gameModeMapFilter.GetGameModeMaps();
+            var direction = (SortDirection)UserINISettings.Instance.MapSortState.Value;
+
+            if (sortMapsByPlayerCount)
+                return SortMapsByPlayerCount(gameModeMaps, direction);
 
             // Only apply sort if the map list sort button is available.
             if (btnMapSortAlphabetically.Enabled && btnMapSortAlphabetically.Visible)
             {
-                switch ((SortDirection)UserINISettings.Instance.MapSortState.Value)
+                switch (direction)
                 {
                     case SortDirection.Asc:
                         gameModeMaps = gameModeMaps.OrderBy(gmm => gmm.Map.Name).ToList();
@@ -753,6 +768,22 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             }
 
             return gameModeMaps;
+        }
+
+        private static List<GameModeMap> SortMapsByPlayerCount(List<GameModeMap> maps, SortDirection direction)
+        {
+            // Capacity is already the primary sort key. Ignore the "(2)" or "[2]" prefix in localized titles.
+            static string GetTitle(GameModeMap entry) => mapPlayerCountPrefix.Replace(entry.Map.Name ?? string.Empty, string.Empty);
+
+            var titleComparer = StringComparer.Create(Translation.Instance.Culture, ignoreCase: true);
+            var byCapacity = maps.OrderBy(entry => entry.MaxPlayers);
+            var byTitle = direction == SortDirection.Desc
+                ? byCapacity.ThenByDescending(GetTitle, titleComparer)
+                : byCapacity.ThenBy(GetTitle, titleComparer);
+
+            return byTitle.ThenBy(entry => entry.Map.BaseFilePath, StringComparer.Ordinal)
+                .ThenBy(entry => entry.GameMode.Name, StringComparer.Ordinal)
+                .ToList();
         }
 
         protected void ListMaps()
