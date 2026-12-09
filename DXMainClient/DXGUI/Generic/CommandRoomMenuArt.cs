@@ -9,21 +9,18 @@ using Image = SixLabors.ImageSharp.Image;
 
 namespace DTAClient.DXGUI.Generic;
 
-/// <summary>Draws the open holographic rails and the illuminated achievement trophy.</summary>
+/// <summary>Draws projected menu lettering and the illuminated achievement trophy.</summary>
 internal sealed class CommandRoomMenuArt : IDisposable
 {
-    private static readonly Color CoolRail = new(79, 215, 237);
-    private static readonly Color HotRail = new(171, 246, 255);
-    private static readonly Vector2[] Rail = [new(0.035f, 0.31f), new(0.115f, 0.11f), new(0.221f, 0.11f),
-        new(0.244f, 0.155f), new(0.765f, 0.155f), new(0.806f, 0.11f)];
-
+    private readonly GraphicsDevice device;
+    private readonly RasterizerState scanRasterizer = new() { CullMode = CullMode.None, ScissorTestEnable = true };
     private readonly Texture2D halo;
-    private readonly Texture2D glass;
     private readonly Texture2D trophy;
     private readonly Texture2D litTrophy;
 
     public CommandRoomMenuArt(GraphicsDevice device, Texture2D halo)
     {
+        this.device = device;
         this.halo = halo;
         try
         {
@@ -48,7 +45,6 @@ internal sealed class CommandRoomMenuArt : IDisposable
                 }
             });
             litTrophy = AssetLoader.TextureFromImage(image) ?? throw new InvalidDataException("Could not light the achievement trophy.");
-            glass = CreateGlass(device);
         }
         catch
         {
@@ -59,96 +55,92 @@ internal sealed class CommandRoomMenuArt : IDisposable
 
     private static byte LightChannel(byte value, float light) => (byte)Math.Min(255f, value * (1f + light));
 
-    private static Texture2D CreateGlass(GraphicsDevice device)
-    {
-        const int width = 224;
-        const int height = 64;
-        var pixels = new Color[width * height];
-        var tint = new Color(6, 29, 44);
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                float side = Math.Min(x, width - 1 - x) / (float)width;
-                float edge = Math.Min(y, height - 1 - y) / (float)height;
-                float horizontal = MathHelper.SmoothStep(0f, 1f, Math.Min(1f, side * 9f));
-                float vertical = MathHelper.SmoothStep(0f, 1f, Math.Min(1f, Math.Max(0f, edge - 0.04f) * 9f));
-                pixels[y * width + x] = tint * (horizontal * vertical * (y % 4 == 0 ? 0.76f : 0.94f));
-            }
-        }
-
-        var texture = new Texture2D(device, width, height);
-        texture.SetData(pixels);
-        return texture;
-    }
-
     public void DrawButton(Rectangle bounds, string title, string subtitle, float hover, float phase, float opacity)
     {
-        Renderer.DrawTexture(glass, bounds, Color.White * opacity);
-        var railColor = Color.Lerp(CoolRail, HotRail, hover) * (opacity * MathHelper.Lerp(0.71f, 1f, hover));
-        int thickness = Math.Max(1, (int)Math.Round(bounds.Height * 0.020f));
+        float height = bounds.Height;
+        float lift = height * hover * 0.055f;
+        var main = new ProjectedText(title, 3, new Vector2(bounds.Center.X, bounds.Y + height * 0.418f - lift), height * 0.35f, bounds.Width * 0.83f);
+        var detail = new ProjectedText(subtitle, 1, new Vector2(bounds.Center.X, bounds.Y + height * 0.676f - lift), height * 0.13f, bounds.Width * 0.75f);
+        int footprintWidth = Math.Max(1, (int)(main.Bounds.Width * (1.13f + 0.14f * hover)));
+        var spill = new Rectangle(bounds.Center.X - footprintWidth / 2, bounds.Y + (int)(height * 0.69f), footprintWidth, Math.Max(1, (int)(height * 0.23f)));
+        Renderer.DrawTexture(halo, spill, new Color(61, 229, 255) * (opacity * (0.35f + 0.21f * hover)));
 
-        Vector2 At(Vector2 uv) => new(bounds.X + bounds.Width * uv.X, bounds.Y + bounds.Height * uv.Y);
-
-        void DrawSegment(Vector2 start, Vector2 end, Color color, int width) => Renderer.DrawLine(At(start), At(end), color, width);
-
-        for (int side = 0; side < 2; side++)
+        // Light from the projector gives the glyphs visible depth over the illuminated terrain.
+        var thickness = new Vector2(-0.041f, 0.065f) * height;
+        for (int layer = 5; layer >= 1; layer--)
         {
-            Vector2 Mirror(Vector2 p) => side == 0 ? p : Vector2.One - p;
-
-            for (int i = 1; i < Rail.Length; i++)
-            {
-                Vector2 start = Mirror(Rail[i - 1]);
-                Vector2 end = Mirror(Rail[i]);
-                DrawSegment(start, end, railColor * (0.09f + 0.10f * hover), thickness * 5);
-                DrawSegment(start, end, railColor, thickness);
-            }
-
-            for (int accent = 0; accent < 3; accent++)
-            {
-                float x = 0.125f + accent * 0.023f;
-                DrawSegment(Mirror(new Vector2(x, 0.236f)), Mirror(new Vector2(x + 0.022f, 0.171f)), railColor * 0.87f, thickness);
-            }
-
-            for (int arrow = 0; arrow < 2; arrow++)
-            {
-                float x = 0.096f + arrow * 0.027f;
-                Vector2 head = Mirror(new Vector2(x + 0.021f, 0.5f));
-                DrawSegment(Mirror(new Vector2(x, 0.44f)), head, railColor, thickness);
-                DrawSegment(head, Mirror(new Vector2(x, 0.56f)), railColor, thickness);
-            }
+            float depth = layer / 5f;
+            Color color = Color.Lerp(new Color(40, 176, 205), new Color(4, 38, 64), depth) * (opacity * 0.58f);
+            main.Draw(color, thickness * depth);
+            detail.Draw(color * 0.74f, thickness * (depth * 0.52f));
         }
+
+        main.DrawFace(Color.Lerp(new Color(182, 242, 252), Color.White, hover * 0.83f) * opacity);
+        detail.DrawFace(new Color(126, 224, 243) * opacity);
 
         if (hover > 0f && phase < 0.62f)
-        {
-            // Sweep a single oblique glint, clipping it to the face of the hologram.
-            const float slope = 0.17f;
-            float x = MathHelper.Lerp(0.02f - slope, 0.98f, phase / 0.62f);
-            float bottom = Math.Max(0.08f, 1f - (0.95f - x) / slope);
-            float top = Math.Min(0.92f, 1f - (0.05f - x) / slope);
-            if (top > bottom)
-            {
-                var start = new Vector2(x + slope * (1f - bottom), bottom);
-                var end = new Vector2(x + slope * (1f - top), top);
-                DrawSegment(start, end, HotRail * (opacity * hover * 0.27f), thickness * 4);
-                DrawSegment(start, end, Color.White * (opacity * hover), Math.Max(1, thickness / 2));
-            }
-        }
-
-        DrawTitle(title, 3, At(new Vector2(0.5f, 0.436f)), bounds.Height * 0.31f, bounds.Width * 0.64f,
-            new Color(213, 252, 255) * opacity);
-        DrawTitle(subtitle, 1, At(new Vector2(0.5f, 0.661f)), bounds.Height * 0.126f, bounds.Width * 0.66f,
-            new Color(147, 225, 235) * opacity);
+            DrawLetterSweep(main, detail, phase / 0.62f, hover * opacity);
     }
 
-    private static void DrawTitle(string text, int font, Vector2 center, float height, float width, Color color)
+    private void DrawLetterSweep(ProjectedText main, ProjectedText detail, float phase, float opacity)
     {
-        if (string.IsNullOrEmpty(text))
+        Rectangle letters = Rectangle.Union(main.Bounds, detail.Bounds);
+        Rectangle visible = Rectangle.Intersect(letters, device.Viewport.Bounds);
+        if (visible.Width <= 0 || visible.Height <= 0)
             return;
 
-        Vector2 size = Renderer.GetTextDimensions(text, font);
-        float scale = Math.Min(height / size.Y, width / size.X);
-        Renderer.DrawStringWithShadow(text, font, center - size * (scale * 0.5f), color, scale);
+        // Narrow scissor bands form a diagonal highlight across the glyphs without lighting the air beside them.
+        int bandHeight = Math.Max(2, letters.Height / 12);
+        int bandWidth = Math.Max(2, letters.Height / 10);
+        float lean = letters.Height * 0.51f;
+        float x = MathHelper.Lerp(letters.Left - lean - bandWidth, letters.Right, phase);
+        Rectangle previous = device.ScissorRectangle;
+        Renderer.PushSettings(new SpriteBatchSettings(SpriteSortMode.Immediate, BlendState.AlphaBlend,
+            SamplerState.LinearClamp, DepthStencilState.None, scanRasterizer, null));
+        try
+        {
+            for (int y = visible.Top; y < visible.Bottom; y += bandHeight)
+            {
+                int left = (int)(x + (letters.Bottom - y) * 0.51f);
+                var band = Rectangle.Intersect(visible, new Rectangle(left, y, bandWidth, bandHeight));
+                if (band.Width <= 0 || band.Height <= 0)
+                    continue;
+
+                device.ScissorRectangle = band;
+                main.Draw(Color.White * opacity, Vector2.Zero);
+                detail.Draw(Color.White * opacity, Vector2.Zero);
+            }
+        }
+        finally
+        {
+            device.ScissorRectangle = previous;
+            Renderer.PopSettings();
+        }
+    }
+
+    private readonly struct ProjectedText
+    {
+        private readonly string text;
+        private readonly int font;
+        private readonly Vector2 position;
+        private readonly float scale;
+
+        public ProjectedText(string text, int font, Vector2 center, float height, float width)
+        {
+            this.text = text ?? string.Empty;
+            this.font = font;
+            Vector2 size = Renderer.GetTextDimensions(this.text, font);
+            scale = Math.Min(height / Math.Max(1f, size.Y), width / Math.Max(1f, size.X));
+            size *= scale;
+            position = center - size * 0.5f;
+            Bounds = new Rectangle((int)position.X, (int)position.Y, (int)Math.Ceiling(size.X), (int)Math.Ceiling(size.Y));
+        }
+
+        public Rectangle Bounds { get; }
+
+        public void Draw(Color color, Vector2 offset) => Renderer.DrawString(text, font, position + offset, color, scale);
+
+        public void DrawFace(Color color) => Renderer.DrawStringWithShadow(text, font, position, color, scale);
     }
 
     public void DrawTrophy(Rectangle bounds, float hover, float opacity)
@@ -172,7 +164,7 @@ internal sealed class CommandRoomMenuArt : IDisposable
 
     public void Dispose()
     {
-        glass?.Dispose();
+        scanRasterizer.Dispose();
         trophy?.Dispose();
         litTrophy?.Dispose();
     }
