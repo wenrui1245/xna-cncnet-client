@@ -1,6 +1,7 @@
 using ClientCore;
 using ClientGUI;
 using DTAClient.Domain.Multiplayer.CnCNet;
+using DTAClient.DXGUI.Generic;
 using ClientCore.Extensions;
 using ClientCore.Launch;
 using Microsoft.Xna.Framework;
@@ -187,6 +188,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnLoadMPGame.ClientRectangle = new Rectangle(btnLoadMPGameX, btnCreateGame.Y, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT);
             btnLoadMPGame.Text = "Load Game".L10N("Client:Main:LoadGame");
             btnLoadMPGame.LeftClick += BtnLoadMPGame_LeftClick;
+
+            CompactHologramButton.ApplyTo(btnDisplayAdvancedOptions, btnCreateGame, btnCancel, btnLoadMPGame);
 
             AddChild(tbGameName);
             AddChild(lblRoomName);

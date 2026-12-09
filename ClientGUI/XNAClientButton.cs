@@ -4,12 +4,14 @@ using Rampastring.Tools;
 using System;
 using ClientCore;
 using ClientCore.Extensions;
+using Microsoft.Xna.Framework;
 
 namespace ClientGUI
 {
     public class XNAClientButton : XNAButton, IToolTipContainer
     {
         public ToolTip ToolTip { get; private set; }
+        public Func<XNAClientButton, GameTime, bool> DrawStyle { get; set; }
 
         private string _initialToolTipText;
         public string ToolTipText
@@ -49,6 +51,14 @@ namespace ClientGUI
                 Width = IdleTexture.Width;
 
             ToolTip = new ToolTip(WindowManager, this) { Text = _initialToolTipText };
+        }
+
+        public override void Draw(GameTime gameTime)
+        {
+            if (DrawStyle?.Invoke(this, gameTime) == true)
+                DrawChildren(gameTime);
+            else
+                base.Draw(gameTime);
         }
 
         protected override void ParseControlINIAttribute(IniFile iniFile, string key, string value)

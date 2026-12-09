@@ -68,11 +68,28 @@ internal sealed class CommandRoomCamera : IDisposable
         }
     }
 
-    private static Vector3 TraceArt(float x, float y)
+    private static Vector3 ArtRay(float x, float y)
     {
         float horizontal = (x - ArtWidth * 0.5f) / FocalLength;
         float vertical = (ArtHeight * 0.5f - y) / FocalLength;
-        var ray = new Vector3(horizontal, vertical * StandingCos - StandingSin, -StandingCos - vertical * StandingSin);
+        return new Vector3(horizontal, vertical * StandingCos - StandingSin, -StandingCos - vertical * StandingSin);
+    }
+
+    public static Vector3 TablePoint(float y, float x = ArtWidth * 0.5f)
+    {
+        Vector3 ray = ArtRay(x, y);
+        return new Vector3(0f, StandingHeight, 0f) + ray * (-StandingHeight / ray.Y);
+    }
+
+    public static Vector3 ProjectorPoint(float x, float y, float distance)
+    {
+        Vector3 ray = ArtRay(x, y);
+        return new Vector3(0f, StandingHeight, 0f) + ray * (-distance / ray.Z);
+    }
+
+    private static Vector3 TraceArt(float x, float y)
+    {
+        Vector3 ray = ArtRay(x, y);
         float wall = Math.Min(-BackWallDepth / ray.Z, SideWallHalfWidth / Math.Max(0.001f, Math.Abs(ray.X)));
         float depth = Math.Min(-StandingHeight / ray.Y, wall);
         // Keep the painted tabletop, rim and room in one continuous projection.
@@ -105,17 +122,16 @@ internal sealed class CommandRoomCamera : IDisposable
         return new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
     }
 
-    public void Draw(Texture2D room, Rectangle fittedCanvas, float progress)
+    public void Draw(Texture2D room, float progress, CommandRoomTerrain terrain, double elapsed)
     {
         Renderer.EndDraw();
-        Viewport originalViewport = device.Viewport;
         try
         {
-            device.Viewport = new Viewport(fittedCanvas.X, fittedCanvas.Y, fittedCanvas.Width, fittedCanvas.Height);
-            effect.View = View(progress);
+            Matrix view = View(progress);
+            effect.View = view;
             effect.Texture = room;
             device.BlendState = BlendState.Opaque;
-            device.DepthStencilState = DepthStencilState.None;
+            device.DepthStencilState = DepthStencilState.Default;
             device.RasterizerState = RasterizerState.CullNone;
             foreach (EffectPass pass in effect.CurrentTechnique.Passes)
             {
@@ -123,10 +139,11 @@ internal sealed class CommandRoomCamera : IDisposable
                 device.SamplerStates[0] = SamplerState.LinearClamp;
                 device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, vertices, 0, vertices.Length, indices, 0, indices.Length / 3);
             }
+
+            terrain.Draw(view, Projection, elapsed);
         }
         finally
         {
-            device.Viewport = originalViewport;
             Renderer.BeginDraw();
         }
     }

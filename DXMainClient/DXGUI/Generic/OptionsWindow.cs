@@ -60,7 +60,7 @@ namespace DTAClient.DXGUI.Generic
             int tabWidth = useWideLayout && Width >= 806 ? 110 : UIDesignConstants.BUTTON_WIDTH_78;
             int tabX = useWideLayout ? (Width - tabCount * tabWidth) / 2 : 12;
 
-            tabControl = new XNAClientTabControl(WindowManager);
+            tabControl = CompactHologramTabControl.Create(WindowManager);
             tabControl.Name = "tabControl";
             tabControl.ClientRectangle = new Rectangle(tabX, 12, 0, 23);
             tabControl.FontIndex = 1;

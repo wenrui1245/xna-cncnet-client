@@ -197,6 +197,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnLogout.Text = "Log Out".L10N("Client:Main:LogOut");
             btnLogout.LeftClick += BtnLogout_LeftClick;
 
+            CompactHologramButton.ApplyTo(btnNewGame, btnJoinGame, btnLogout);
+
             var gameListRectangle = new Rectangle(
                 btnNewGame.X, 41,
                 btnJoinGame.Right - btnNewGame.X, btnNewGame.Y - 47

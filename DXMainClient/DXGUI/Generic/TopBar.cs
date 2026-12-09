@@ -179,6 +179,8 @@ namespace DTAClient.DXGUI.Generic
             btnOptions.Text = "Options (F12)".L10N("Client:Main:OptionsF12");
             btnOptions.LeftClick += BtnOptions_LeftClick;
 
+            CompactHologramButton.ApplyTo(btnMainButton, btnCnCNetLobby, btnPrivateMessages, btnOptions, btnLogout);
+
             lblConnectionStatus = new XNALabel(WindowManager);
             lblConnectionStatus.Name = "lblConnectionStatus";
             lblConnectionStatus.FontIndex = 1;

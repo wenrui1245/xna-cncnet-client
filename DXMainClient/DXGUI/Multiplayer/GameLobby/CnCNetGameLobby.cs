@@ -284,6 +284,8 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             if (btnNegotiationStatus != null)
                 btnNegotiationStatus?.LeftClick += (s, e) => ToggleNegotiationStatus(string.Empty);
 
+            CompactHologramButton.ApplyTo(btnLockGame, btnChangeTunnel, btnGameLobbySettings, btnNegotiationStatus);
+
             PostInitialize();
         }
 

@@ -114,31 +114,26 @@ namespace DTAClient.DXGUI.Generic
             int buttonY = replaySupport ? Height - BUTTON_HEIGHT - MARGIN : 345;
             int launchX = (Width - ((BUTTON_WIDTH * 4) + (BUTTON_SPACING * 3))) / 2;
 
-            btnLaunch = new XNAClientButton(WindowManager);
-            btnLaunch.Name = nameof(btnLaunch);
-            btnLaunch.ClientRectangle = new Rectangle(launchX, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT);
-            btnLaunch.Text = "Load".L10N("Client:Main:ButtonLoad");
+            XNAClientButton CreateAction(string name, int x, string text, EventHandler<InputEventArgs> onClick)
+            {
+                XNAClientButton button = CompactHologramButton.Create(WindowManager);
+                button.Name = name;
+                button.ClientRectangle = new Rectangle(x, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT);
+                button.Text = text;
+                button.LeftClick += onClick;
+                return button;
+            }
+
+            btnLaunch = CreateAction(nameof(btnLaunch), launchX, "Load".L10N("Client:Main:ButtonLoad"), BtnLaunch_LeftClick);
             btnLaunch.AllowClick = false;
-            btnLaunch.LeftClick += BtnLaunch_LeftClick;
 
-            btnDelete = new XNAClientButton(WindowManager);
-            btnDelete.Name = nameof(btnDelete);
-            btnDelete.ClientRectangle = new Rectangle(btnLaunch.Right + 10, btnLaunch.Y, 110, 23);
-            btnDelete.Text = "Delete".L10N("Client:Main:ButtonDelete");
+            btnDelete = CreateAction(nameof(btnDelete), btnLaunch.Right + BUTTON_SPACING, "Delete".L10N("Client:Main:ButtonDelete"), BtnDelete_LeftClick);
             btnDelete.AllowClick = false;
-            btnDelete.LeftClick += BtnDelete_LeftClick;
 
-            btnOpenFolder = new XNAClientButton(WindowManager);
-            btnOpenFolder.Name = nameof(btnOpenFolder);
-            btnOpenFolder.ClientRectangle = new Rectangle(btnDelete.Right + 10, btnLaunch.Y, 110, 23);
-            btnOpenFolder.Text = "Open Folder".L10N("Client:Main:ButtonOpenFolder");
-            btnOpenFolder.LeftClick += BtnOpenFolder_LeftClick;
-
-            btnCancel = new XNAClientButton(WindowManager);
-            btnCancel.Name = nameof(btnCancel);
-            btnCancel.ClientRectangle = new Rectangle(btnOpenFolder.Right + 10, btnLaunch.Y, 110, 23);
-            btnCancel.Text = "Cancel".L10N("Client:Main:ButtonCancel");
-            btnCancel.LeftClick += BtnCancel_LeftClick;
+            btnOpenFolder = CreateAction(nameof(btnOpenFolder), btnDelete.Right + BUTTON_SPACING,
+                "Open Folder".L10N("Client:Main:ButtonOpenFolder"), BtnOpenFolder_LeftClick);
+            btnCancel = CreateAction(nameof(btnCancel), btnOpenFolder.Right + BUTTON_SPACING,
+                "Cancel".L10N("Client:Main:ButtonCancel"), BtnCancel_LeftClick);
 
             if (tabControl != null)
                 AddChild(tabControl);
@@ -174,7 +169,7 @@ namespace DTAClient.DXGUI.Generic
 
         private void CreateReplayControls()
         {
-            tabControl = new XNAClientTabControl(WindowManager);
+            tabControl = CompactHologramTabControl.Create(WindowManager);
             tabControl.Name = nameof(tabControl);
             tabControl.ClientRectangle = new Rectangle(MARGIN, MARGIN, 0, BUTTON_HEIGHT);
             tabControl.FontIndex = 1;

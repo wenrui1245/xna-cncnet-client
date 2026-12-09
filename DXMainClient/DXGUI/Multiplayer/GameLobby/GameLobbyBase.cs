@@ -3,6 +3,7 @@ using ClientCore.Statistics;
 using ClientGUI;
 using DTAClient.Domain;
 using DTAClient.Domain.Multiplayer;
+using DTAClient.DXGUI.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Rampastring.Tools;
@@ -409,6 +410,9 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             DropDowns.ForEach(dd => dd.SelectedIndexChanged += Dropdown_SelectedIndexChanged);
 
             InitializeGameOptionPresetUI();
+
+            if (this is SkirmishLobby or CnCNetGameLobby)
+                CompactHologramButton.ApplyTo(btnLaunchGame, btnLeaveGame, btnPickRandomMap, btnSaveLoadGameOptions);
         }
 
         /// <summary>
