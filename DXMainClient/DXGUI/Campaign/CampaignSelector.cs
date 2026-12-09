@@ -15,6 +15,7 @@ using ClientGUI.Settings;
 using ClientUpdater;
 
 using DTAClient.Domain;
+using DTAClient.DXGUI.Generic;
 
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -422,6 +423,7 @@ namespace DTAClient.DXGUI.Campaign
             cheaterWindow.YesClicked += CheaterWindow_YesClicked;
             cheaterWindow.Disable();
 
+            CompactHologramButton.ApplyTo(btnLaunch, btnAllLocations, btnCancel, btnReturn);
             LoadSettings();
         }
 

@@ -98,6 +98,7 @@ internal sealed class TechTreeWindow : XNAWindow
             ClientRectangle = new Rectangle(0, 0, UIDesignConstants.BUTTON_WIDTH_133, UIDesignConstants.BUTTON_HEIGHT),
             Text = "Back".L10N("Client:TechTree:Back")
         };
+        CompactHologramButton.ApplyTo(closeButton);
         closeButton.LeftClick += (_, _) => Close();
         AddChild(closeButton);
         base.Initialize();
