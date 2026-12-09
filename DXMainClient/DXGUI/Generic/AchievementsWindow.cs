@@ -11,6 +11,7 @@ using ClientCore;
 using ClientCore.Achievements;
 using ClientCore.Extensions;
 using ClientCore.I18N;
+using ClientCore.Launch;
 
 using ClientGUI;
 
@@ -160,11 +161,11 @@ namespace DTAClient.DXGUI.Generic
             base.Initialize();
             WindowManager.CenterControlOnScreen(this);
             WindowManager.AddAndInitializeControl(notification);
-            GameProcessLogic.GameProcessStarting += GameStarting;
+            GameSessionManager.GameStarting += GameStarting;
 #if WINFORMS
-            GameProcessLogic.GameProcessStarted += StartDesktopNotifications;
+            GameSessionManager.GameStarted += StartDesktopNotifications;
 #endif
-            GameProcessLogic.GameProcessExited += GameExited;
+            GameSessionManager.GameExited += GameExited;
             AccountSession.SessionChanged += AccountChanged;
         }
 
@@ -256,9 +257,9 @@ namespace DTAClient.DXGUI.Generic
                 : "Cloud sync is unavailable. Local progress is saved; reopen this page or log in again to retry.".L10N("Client:Achievements:CloudPending");
         }
 
-        private void GameStarting()
+        private void GameStarting(LaunchRequest request)
         {
-            bool recordThisLaunch = AccountAchievements.ConfigureCurrentLaunch();
+            bool recordThisLaunch = AccountAchievements.ConfigureCurrentLaunch(request);
             if (FeatureEnabled)
             {
                 lock (gameSync)
@@ -277,7 +278,7 @@ namespace DTAClient.DXGUI.Generic
             lock (gameSync)
             {
                 StopDesktopPolling();
-                if (gameManager is not { } current || gameSession is not { } session || !GameProcessLogic.IsGameProcessRunning)
+                if (gameManager is not { } current || gameSession is not { } session || !GameSessionManager.IsGameRunning)
                     return;
 
                 string title = "Achievement unlocked".L10N("Client:Achievements:UnlockedNotification");
@@ -296,7 +297,7 @@ namespace DTAClient.DXGUI.Generic
             try
             {
                 if (!ReferenceEquals(session, gameSession) || !ReferenceEquals(current, gameManager) ||
-                    !GameProcessLogic.IsGameProcessRunning)
+                    !GameSessionManager.IsGameRunning)
                     return;
 
                 var unlocked = current.PollGame(session);
@@ -477,9 +478,9 @@ namespace DTAClient.DXGUI.Generic
 
         public override void Kill()
         {
-            GameProcessLogic.GameProcessStarting -= GameStarting;
+            GameSessionManager.GameStarting -= GameStarting;
 #if WINFORMS
-            GameProcessLogic.GameProcessStarted -= StartDesktopNotifications;
+            GameSessionManager.GameStarted -= StartDesktopNotifications;
             lock (gameSync)
             {
                 StopDesktopPolling();
@@ -488,7 +489,7 @@ namespace DTAClient.DXGUI.Generic
                 desktopNotification.Dispose();
             }
 #endif
-            GameProcessLogic.GameProcessExited -= GameExited;
+            GameSessionManager.GameExited -= GameExited;
             AccountSession.SessionChanged -= AccountChanged;
             notification.Kill();
             WindowManager.RemoveControl(notification);

@@ -24,9 +24,13 @@ jobs:
       shell: pwsh
       run: ./Scripts/Build.ps1
 
-    - name: Run tests
+    - name: Test War of Dawn client
       shell: pwsh
       run: dotnet test Tests/Client.Tests/Client.Tests.csproj -c Release -f net8.0-windows --nologo
+
+    - name: Test client launch logic
+      shell: pwsh
+      run: dotnet test ClientCore.Tests/ClientCore.Tests.csproj --configuration UniversalGLRelease
 
     - uses: actions/upload-artifact@v7
       name: Upload Client Artifacts

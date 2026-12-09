@@ -9,6 +9,8 @@ using System.Text.Json;
 
 using ClientCore;
 using ClientCore.Achievements;
+using ClientCore.Launch;
+using ClientCore.Launch.Spawner;
 
 using DTAClient.DXGUI.Multiplayer.GameLobby;
 
@@ -59,12 +61,8 @@ namespace DTAClient.Online
             map.SetStringValue("AchievementContext", "MapID", mapId);
         }
 
-        public static void ConfigureCampaign(IniFile spawn, string scenario, bool hard)
+        private static void ConfigureCampaign(IniFile spawn, string scenario, bool hard)
         {
-            AchievementCatalog catalog = LoadCatalog();
-            if (!catalog.Enabled || !catalog.CloudSync)
-                return;
-
             string mission = Path.GetFileNameWithoutExtension(scenario).ToUpperInvariant();
             string[] ra2 = { "ALL01T", "ALL02S", "ALL03U", "ALL04U", "ALL05S", "ALL06U", "ALL07T", "ALL08U", "ALL09T", "ALL10S", "ALL11T", "ALL12S",
                 "SOV01T", "SOV02T", "SOV03U", "SOV04S", "SOV05U", "SOV06T", "SOV07S", "SOV08U", "SOV09U", "SOV10T", "SOV11S", "SOV12S" };
@@ -79,14 +77,33 @@ namespace DTAClient.Online
             spawn.SetIntValue("AccountAchievements", "CampaignHard", hard ? 1 : 0);
         }
 
-        public static bool ConfigureCurrentLaunch()
+        public static bool ConfigureCurrentLaunch(LaunchRequest request)
         {
-            if (!LoadCatalog().CloudSync)
+            AchievementCatalog catalog = LoadCatalog();
+            if (!catalog.CloudSync)
                 return true;
 
-            string path = SafePath.CombineFilePath(ProgramConstants.GamePath, ProgramConstants.SPAWNER_SETTINGS);
-            var spawn = new IniFile(path);
-            bool replay = !string.IsNullOrEmpty(spawn.GetStringValue("Settings", "ReplayFile", ""));
+            var spawn = new IniFile(SpawnFiles.SpawnIniFile.FullName, new UTF8Encoding(false), applyBaseIni: false);
+            bool replay = request is ReplayLaunchRequest;
+            if (catalog.Enabled)
+            {
+                string mapPath = SpawnFiles.SpawnMapFile.FullName;
+                switch (request)
+                {
+                    case MissionLaunchRequest mission:
+                        ConfigureCampaign(spawn, mission.Scenario, mission.ComputerDifficulty == 0);
+                        break;
+                    case SavedMissionLaunchRequest { CustomMissionID: null }:
+                        var achievementMap = new IniFile(mapPath);
+                        ConfigureMap(achievementMap);
+                        achievementMap.WriteIniFile();
+                        break;
+                    case ReplayLaunchRequest:
+                        IsolateReplay(mapPath);
+                        break;
+                }
+            }
+
             bool enabled = !replay && AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0;
             spawn.SetStringValue("AccountAchievements", "Profile", replay ? "replay" : Profile);
             spawn.SetBooleanValue("AccountAchievements", "Enabled", enabled);
@@ -94,10 +111,9 @@ namespace DTAClient.Online
             return enabled;
         }
 
-        public static void IsolateReplay(string path)
+        private static void IsolateReplay(string path)
         {
-            AchievementCatalog catalog = LoadCatalog();
-            if (!catalog.Enabled || !catalog.CloudSync || !File.Exists(path))
+            if (!File.Exists(path))
                 return;
 
             var map = new IniFile(path, MapCodeHelper.GetMapEncoding(path));
