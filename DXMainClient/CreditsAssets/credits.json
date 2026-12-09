@@ -1591,6 +1591,15 @@
     },
     {
       "group": "Platforms",
+      "name": "凌风之云awa（wenrui1245）",
+      "items": [
+        {"zh": "Phobos-Recloud · 基于 Phobos-Recya 的曙光之战引擎扩展分支，负责模组适配与功能维护。", "kind": "Other", "url": "https://github.com/wenrui1245/Phobos-Recloud/tree/Mix-ECpack", "en": "Phobos-Recloud · War of Dawn’s engine extension fork based on Phobos-Recya, with mod-specific features and compatibility fixes."},
+        {"zh": "CnCNet Spawner · 曙光之战使用的 CnCNet Spawner 分支，提供对局启动和录像回放适配。", "kind": "Other", "url": "https://github.com/wenrui1245/yrpp-spawner/tree/wod-replays", "en": "CnCNet Spawner · War of Dawn’s fork of CnCNet Spawner, with match launch and replay support adapted for the mod."},
+        {"zh": "曙光之战客户端 · 基于 CnCNet Client 的曙光之战定制客户端，包含战役地球仪、科技树和账号成就。", "kind": "Other", "url": "https://github.com/wenrui1245/xna-cncnet-client/tree/develop", "en": "War of Dawn Client · War of Dawn’s custom fork of the CnCNet Client, featuring the campaign globe, tech tree, and account achievements."}
+      ]
+    },
+    {
+      "group": "Platforms",
       "name": "万物互通整合包（EC）开发组",
       "items": [
         {"zh": "钢铁之锤", "kind": "Other", "en": "钢铁之锤"},
@@ -1625,9 +1634,9 @@
     },
     {
       "group": "Platforms",
-      "name": "云游四海、小行星、凌风之云awa",
+      "name": "凌风之云awa、小行星",
       "items": [
-        {"zh": "Kaleidoscope平台", "kind": "Public", "en": "Kaleidoscope engine extension"}
+        {"zh": "Kaleidoscope · 曙光之战私有引擎扩展平台。", "kind": "Private", "en": "Kaleidoscope · Private engine extension for War of Dawn."}
       ]
     },
     {
