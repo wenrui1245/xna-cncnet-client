@@ -60,6 +60,10 @@ namespace DTAClient.DXGUI.Campaign
         private XNALabel lblGlobeMissions;
         private XNAClientDropDown ddCampaignSpeed;
         private Action layoutCampaignGlobe;
+        private bool openingFromCommandRoom;
+
+        protected override bool AnimateOpening => !openingFromCommandRoom;
+        internal bool CanPreviewInCommandRoom => Initialized && campaignGlobe != null;
 
         private XNAPanel pnlMissionPreview;
         private bool pnlMissionPreviewBackgroundTextureNeedsDispose = false;
@@ -529,7 +533,24 @@ namespace DTAClient.DXGUI.Campaign
         {
             base.OnVisibleChanged(sender, e);
             if (Visible)
-                campaignGlobe?.PlayIntro();
+                campaignGlobe?.ResetIntro(play: !openingFromCommandRoom);
+        }
+
+        internal void OpenFromCommandRoom()
+        {
+            // The preview has already expanded to this window's final size and position.
+            var backdrop = Parent as DarkeningPanel;
+            openingFromCommandRoom = true;
+            backdrop?.ToggleFade(false);
+            try
+            {
+                Enable();
+            }
+            finally
+            {
+                backdrop?.ToggleFade(true);
+                openingFromCommandRoom = false;
+            }
         }
 
         private void BtnCancel_LeftClick(object sender, EventArgs e)
@@ -1118,9 +1139,31 @@ namespace DTAClient.DXGUI.Campaign
                 cb.Checked = settingsIni.GetBooleanValue("GameOptions", cb.Name, cb.Checked);
         }
 
-        public override void Draw(GameTime gameTime)
+        internal void RenderCommandRoomPreview(GameTime gameTime, RenderTarget2D target)
         {
-            base.Draw(gameTime);
+            // Draw the existing controls at their full resolution while the window is closed.
+            // Only its origin changes, so the list, globe and other controls keep their layout.
+            Rectangle originalBounds = ClientRectangle;
+            var bounds = new Rectangle(0, 0, Width, Height);
+            campaignGlobe?.ResetIntro(play: false);
+            ClientRectangle = bounds;
+            Renderer.PushRenderTarget(target);
+            try
+            {
+                GraphicsDevice.Clear(Color.Transparent);
+                if (BackgroundTexture != null)
+                    Renderer.DrawTexture(BackgroundTexture, bounds, RemapColor);
+
+                DrawChildren(gameTime);
+
+                if (DrawBorders)
+                    Renderer.DrawRectangle(bounds, BorderColor, BorderThickness.Value);
+            }
+            finally
+            {
+                Renderer.PopRenderTarget();
+                ClientRectangle = originalBounds;
+            }
         }
 
         private void UpdateMissionPreview(string missionPreviewFileName)

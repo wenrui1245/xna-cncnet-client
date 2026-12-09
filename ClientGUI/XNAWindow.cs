@@ -50,6 +50,8 @@ namespace ClientGUI
             UpdateMotionBackdrop();
         }
 
+        protected virtual bool AnimateOpening => true;
+
         protected void CloseWithMotion(Action afterClose = null)
         {
             void Finish()
@@ -97,7 +99,10 @@ namespace ClientGUI
                 return;
 
             if (Visible)
-                StartOpeningMotion();
+            {
+                if (AnimateOpening)
+                    StartOpeningMotion();
+            }
             else
             {
                 motion?.Stop();

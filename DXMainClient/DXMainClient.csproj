@@ -37,7 +37,7 @@
     <None Remove="Icons\*.png" />
     <EmbeddedResource Include="Icons\*.png" />
     <EmbeddedResource Include="MainMenuAssets\*.png" />
-    <EmbeddedResource Include="CommandRoomAssets\room.png;CommandRoomAssets\windows.jpg" />
+    <EmbeddedResource Include="CommandRoomAssets\room.png;CommandRoomAssets\windows.jpg;CommandRoomAssets\campaign-title.png" />
     <EmbeddedResource Include="StartupAssets\war-of-dawn-logo.png" />
     <EmbeddedResource Include="CampaignAssets\world.png;CampaignAssets\moon.jpg" />
     <EmbeddedResource Include="CampaignAssets\countries.png;CampaignAssets\countries.tsv;CampaignAssets\country-ids.txt" />

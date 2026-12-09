@@ -20,6 +20,10 @@ internal sealed class CommandRoomScene : IDisposable
     private const int ArtHeight = 1080;
     private static readonly Rectangle Windows = new(450, 90, 1360, 330);
     private static readonly Rectangle TitleScreen = new(1570, 361, 240, 111);
+    private static readonly Rectangle CampaignScreen = new(114, 151, 307, 148);
+    private static readonly Rectangle CampaignTitle = new(123, 154, 292, 52);
+    private static readonly Rectangle VersionReadout = new(1739, 416, 70, 34);
+    private static readonly Rectangle PlayersReadout = new(800, 413, 266, 38);
     private static readonly Color Aqua = new(85, 233, 243);
     private static readonly Color ScreenWhite = new(195, 252, 255);
     private static readonly Color Amber = new(255, 162, 91);
@@ -42,6 +46,7 @@ internal sealed class CommandRoomScene : IDisposable
     private readonly Texture2D sun;
     private readonly Texture2D moon;
     private readonly Texture2D logo;
+    private readonly Texture2D campaignTitle;
     private float scale;
     private Vector2 origin;
 
@@ -52,6 +57,7 @@ internal sealed class CommandRoomScene : IDisposable
             room = ReadTexture("CommandRoomAssets.room.png");
             windows = ReadTexture("CommandRoomAssets.windows.jpg");
             logo = ReadTexture("StartupAssets.war-of-dawn-logo.png", holographic: true);
+            campaignTitle = ReadTexture("CommandRoomAssets.campaign-title.png");
             halo = CreateCelestialTexture(graphicsDevice, (x, y, radius) => Color.White * (float)Math.Pow(Math.Max(0, 1f - radius), 2.4));
             sun = CreateCelestialTexture(graphicsDevice, (x, y, radius) => new Color(255, 245, 208)
                 * MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((1f - radius) * 6f, 0f, 1f)));
@@ -124,10 +130,15 @@ internal sealed class CommandRoomScene : IDisposable
             * (DiscAlpha(radius) * shadow);
     }
 
-    public static Rectangle GetTitleScreenBounds(Rectangle viewport)
+    public static Rectangle GetTitleScreenBounds(Rectangle viewport) => Project(TitleScreen, viewport);
+    public static Rectangle GetCampaignScreenBounds(Rectangle viewport) => Project(CampaignScreen, viewport);
+    public static Rectangle GetVersionReadoutBounds(Rectangle viewport) => Project(VersionReadout, viewport);
+    public static Rectangle GetPlayersReadoutBounds(Rectangle viewport) => Project(PlayersReadout, viewport);
+
+    private static Rectangle Project(Rectangle art, Rectangle viewport)
     {
         (Vector2 position, float factor) = Fit(viewport);
-        return Project(TitleScreen, position, factor);
+        return Project(art, position, factor);
     }
 
     private static (Vector2 Position, float Scale) Fit(Rectangle viewport)
@@ -145,7 +156,9 @@ internal sealed class CommandRoomScene : IDisposable
         Renderer.DrawTexture(room, Rect(new Rectangle(0, 0, ArtWidth, ArtHeight)), Color.White);
         DrawProjection(elapsedSeconds);
         DrawRadar(elapsedSeconds);
+        Renderer.DrawTexture(campaignTitle, Rect(CampaignTitle), Color.White);
         DrawTitle(elapsedSeconds);
+        DrawReadout(PlayersReadout, bottomRule: true);
         DrawClock(localTime);
     }
 
@@ -204,8 +217,8 @@ internal sealed class CommandRoomScene : IDisposable
 
     private void DrawRadar(double elapsed)
     {
-        Vector2 center = new(177, 224);
-        const float radius = 50f;
+        Vector2 center = new(177, 248);
+        const float radius = 40f;
         float angle = (float)(elapsed % 4.6 / 4.6) * MathHelper.TwoPi;
         for (int ring = 1; ring <= 3; ring++)
             Circle(center, radius * ring / 3f, Aqua * (ring == 3 ? 0.51f : 0.24f));
@@ -221,7 +234,7 @@ internal sealed class CommandRoomScene : IDisposable
 
         for (int i = 0; i < RadarContacts.Length; i++)
         {
-            Vector2 contact = RadarContacts[i] + new Vector2((float)Math.Sin(elapsed * 0.6 + i) * 3f,
+            Vector2 contact = RadarContacts[i] * 0.78f + new Vector2((float)Math.Sin(elapsed * 0.6 + i) * 3f,
                 (float)Math.Cos(elapsed * 0.45 + i * 1.7) * 3.5f);
             float age = (angle - (float)Math.Atan2(contact.Y, contact.X) + MathHelper.TwoPi) % MathHelper.TwoPi;
             float echo = 0.26f + 0.69f * (float)Math.Exp(-age * 1.65f);
@@ -234,24 +247,28 @@ internal sealed class CommandRoomScene : IDisposable
 
     private void DrawForceDistribution(double elapsed)
     {
-        Line(new Vector2(238, 173), new Vector2(238, 275), Aqua * 0.27f);
+        Vector2 Reposition(Vector2 position) => new(position.X, 209f + (position.Y - 173f) * 0.77f);
+
+        void MapLine(Vector2 from, Vector2 to, Color color) => Line(Reposition(from), Reposition(to), color);
+
+        MapLine(new Vector2(238, 173), new Vector2(238, 275), Aqua * 0.27f);
         for (int x = 250; x <= 406; x += 13)
-            Line(new Vector2(x, 173), new Vector2(x, 274), Aqua * 0.095f);
+            MapLine(new Vector2(x, 173), new Vector2(x, 274), Aqua * 0.095f);
         for (int y = 173; y <= 274; y += 13)
-            Line(new Vector2(250, y), new Vector2(406, y), Aqua * 0.095f);
+            MapLine(new Vector2(250, y), new Vector2(406, y), Aqua * 0.095f);
         for (int i = 1; i < Coast.Length; i++)
-            Line(Coast[i - 1], Coast[i], Aqua * 0.53f);
+            MapLine(Coast[i - 1], Coast[i], Aqua * 0.53f);
 
         Vector2 first = new(281, 197);
         Vector2 second = new(327, 218);
         Vector2 third = new(361, 251);
-        Line(first, second, Aqua * 0.35f);
-        Line(second, third, Aqua * 0.35f);
-        Line(new Vector2(367, 198), second, Aqua * 0.28f);
+        MapLine(first, second, Aqua * 0.35f);
+        MapLine(second, third, Aqua * 0.35f);
+        MapLine(new Vector2(367, 198), second, Aqua * 0.28f);
         for (int i = 0; i < HostileSectors.Length; i++)
         {
             float phase = (float)((elapsed * (0.18 + i * 0.04) + i * 0.23) % 1.0);
-            Vector2 position = HostileSectors[i] +
+            Vector2 position = Reposition(HostileSectors[i]) +
                 new Vector2((float)Math.Cos(elapsed * 0.50 + i) * 4f, (float)Math.Sin(elapsed * 0.66 + i) * 3f);
             Color hostile = new(255, 122, 107);
             Glow(position, 18f + phase * 5f, hostile * (0.46f - phase * 0.20f));
@@ -262,13 +279,25 @@ internal sealed class CommandRoomScene : IDisposable
 
     private void DrawTitle(double elapsed)
     {
-        var logoArea = new Rectangle(1614, 372, 152, 50);
-        Glow(new Vector2(1690, 404), 99f, Aqua * 0.23f);
+        var logoArea = new Rectangle(1597, 372, 152, 50);
+        Glow(new Vector2(1673, 404), 96f, Aqua * 0.23f);
         Renderer.DrawTexture(logo, Rect(logoArea), Color.White);
         int scanY = logoArea.Y + (int)(elapsed * 15 % logoArea.Height);
         Line(new Vector2(logoArea.Left, scanY), new Vector2(logoArea.Right, scanY), Aqua * 0.39f);
-        CenterText("曙光之战", new Vector2(1690, 435), 3, 27f, 180f, ScreenWhite);
-        CenterText("War Of Dawn", new Vector2(1690, 457), 1, 13f, 160f, Aqua);
+        CenterText("曙光之战", new Vector2(1673, 435), 3, 27f, 145f, ScreenWhite);
+        CenterText("War Of Dawn", new Vector2(1673, 457), 1, 13f, 142f, Aqua);
+        DrawReadout(VersionReadout, bottomRule: false);
+    }
+
+    private void DrawReadout(Rectangle bounds, bool bottomRule)
+    {
+        Renderer.FillRectangle(Rect(bounds), new Color(5, 22, 30) * 0.83f);
+        Renderer.DrawRectangle(Rect(bounds), Aqua * 0.32f);
+        if (bottomRule)
+        {
+            Line(new Vector2(bounds.Left, bounds.Bottom), new Vector2(bounds.Left + 23, bounds.Bottom), Aqua * 0.76f);
+            Line(new Vector2(bounds.Right - 23, bounds.Bottom), new Vector2(bounds.Right, bounds.Bottom), Aqua * 0.76f);
+        }
     }
 
     private void DrawClock(DateTime localTime)
@@ -308,5 +337,6 @@ internal sealed class CommandRoomScene : IDisposable
         sun?.Dispose();
         moon?.Dispose();
         logo?.Dispose();
+        campaignTitle?.Dispose();
     }
 }

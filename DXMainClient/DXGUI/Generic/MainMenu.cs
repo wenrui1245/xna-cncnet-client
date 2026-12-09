@@ -38,6 +38,7 @@ namespace DTAClient.DXGUI.Generic
 
         private XNAControl[] footerControls = Array.Empty<XNAControl>();
         private CommandRoomScene commandRoom;
+        private CommandRoomCampaignButton commandRoomCampaign;
         private (MainMenuButton Button, Rectangle Bounds)[] commandRoomButtons = Array.Empty<(MainMenuButton, Rectangle)>();
         private double commandRoomTime;
 
@@ -97,6 +98,7 @@ namespace DTAClient.DXGUI.Generic
             isMediaPlayerAvailable = IsMediaPlayerAvailable();
         }
 
+        private XNALabel lblCnCNetStatus;
         private XNALabel lblCnCNetPlayerCount;
         private XNALinkLabel lblUpdateStatus;
         private XNALinkLabel lblVersion;
@@ -263,7 +265,7 @@ namespace DTAClient.DXGUI.Generic
             btnExit.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnExit.LeftClick += BtnExit_LeftClick;
 
-            XNALabel lblCnCNetStatus = new XNALabel(WindowManager);
+            lblCnCNetStatus = new XNALabel(WindowManager);
             lblCnCNetStatus.Name = nameof(lblCnCNetStatus);
             lblCnCNetStatus.Text = "DTA players on CnCNet:".L10N("Client:Main:CnCNetOnlinePlayersCountText");
             lblCnCNetStatus.ClientRectangle = new Rectangle(12, 9, 0, 0);
@@ -325,7 +327,7 @@ namespace DTAClient.DXGUI.Generic
 
             if (commandRoom != null)
             {
-                LayoutCommandRoomButtons();
+                LayoutCommandRoomControls();
                 WindowManager.RenderResolutionChanged += CommandRoom_RenderResolutionChanged;
             }
 
@@ -386,8 +388,26 @@ namespace DTAClient.DXGUI.Generic
                 commandRoom = new CommandRoomScene(WindowManager.GraphicsDevice);
                 terminal?.Disable();
                 Children.FirstOrDefault(control => control.Name == "imgOriginalLogo")?.Disable();
-                commandRoomButtons = Children.OfType<MainMenuButton>().Where(button => button.Visible)
-                    .Select(button => (button, button.ClientRectangle)).ToArray();
+                Children.FirstOrDefault(control => control.Name == "lblVersionLabel")?.Disable();
+                lblVersion.IdleColor = new Color(161, 232, 241);
+                lblVersion.HoverColor = Color.White;
+                lblCnCNetStatus.TextColor = new Color(169, 217, 228);
+                lblCnCNetPlayerCount.TextColor = new Color(133, 243, 248);
+
+                var column = Children.OfType<MainMenuButton>().Where(button => button.Visible).OrderBy(button => button.Y).ToList();
+                int campaignIndex = column.IndexOf((MainMenuButton)btnNewCampaign);
+                int campaignY = btnNewCampaign.Y;
+                int rowHeight = campaignIndex >= 0 && campaignIndex + 1 < column.Count
+                    ? column[campaignIndex + 1].Y - campaignY : 0;
+                commandRoomButtons = column.Where(button => button != btnNewCampaign).Select(button => (button,
+                    new Rectangle(button.X, button.Y > campaignY ? button.Y - rowHeight : button.Y, button.Width, button.Height))).ToArray();
+
+                btnNewCampaign.Disable();
+                commandRoomCampaign = new CommandRoomCampaignButton(WindowManager, campaignTagSelector)
+                {
+                    Name = nameof(commandRoomCampaign)
+                };
+                AddChild(commandRoomCampaign);
             }
             catch (Exception ex) when (ex is IOException or SixLabors.ImageSharp.ImageFormatException)
             {
@@ -406,7 +426,31 @@ namespace DTAClient.DXGUI.Generic
         private void CommandRoom_RenderResolutionChanged(object sender, EventArgs e)
         {
             WindowManager.CenterControlOnScreen(this);
+            LayoutCommandRoomControls();
+        }
+
+        private void LayoutCommandRoomControls()
+        {
+            Rectangle screen = CommandRoomScene.GetCampaignScreenBounds(CommandRoomViewport);
+            screen.Offset(-X, -Y);
+            commandRoomCampaign.ClientRectangle = screen;
+            PositionCommandRoomReadouts();
             LayoutCommandRoomButtons();
+        }
+
+        private void PositionCommandRoomReadouts()
+        {
+            Point versionCenter = CommandRoomScene.GetVersionReadoutBounds(CommandRoomViewport).Center;
+            lblVersion.X = versionCenter.X - X - lblVersion.Width / 2;
+            lblVersion.Y = versionCenter.Y - Y - lblVersion.Height / 2;
+
+            Point playersCenter = CommandRoomScene.GetPlayersReadoutBounds(CommandRoomViewport).Center;
+            const int gap = 6;
+            int playerReadoutWidth = lblCnCNetStatus.Width + gap + lblCnCNetPlayerCount.Width;
+            lblCnCNetStatus.X = playersCenter.X - X - playerReadoutWidth / 2;
+            lblCnCNetStatus.Y = playersCenter.Y - Y - lblCnCNetStatus.Height / 2;
+            lblCnCNetPlayerCount.X = lblCnCNetStatus.Right + gap;
+            lblCnCNetPlayerCount.Y = playersCenter.Y - Y - lblCnCNetPlayerCount.Height / 2;
         }
 
         private void LayoutCommandRoomButtons()
@@ -437,9 +481,9 @@ namespace DTAClient.DXGUI.Generic
             if (!Initialized)
                 return;
 
+            (commandRoomCampaign ?? (XNAButton)btnNewCampaign).HotKey = enableHotkeys ? Keys.C : Keys.None;
             if (enableHotkeys)
             {
-                btnNewCampaign.HotKey = Keys.C;
                 btnLoadGame.HotKey = Keys.L;
                 btnSkirmish.HotKey = Keys.S;
                 btnCnCNet.HotKey = Keys.M;
@@ -452,7 +496,6 @@ namespace DTAClient.DXGUI.Generic
             }
             else
             {
-                btnNewCampaign.HotKey = Keys.None;
                 btnLoadGame.HotKey = Keys.None;
                 btnSkirmish.HotKey = Keys.None;
                 btnCnCNet.HotKey = Keys.None;
@@ -784,6 +827,9 @@ namespace DTAClient.DXGUI.Generic
                     lblCnCNetPlayerCount.Text = "N/A".L10N("Client:Main:N/A");
                 else
                     lblCnCNetPlayerCount.Text = e.PlayerCount.ToString();
+
+                if (commandRoom != null)
+                    PositionCommandRoomReadouts();
             }
         }
 
@@ -793,6 +839,7 @@ namespace DTAClient.DXGUI.Generic
         private void Clean()
         {
             WindowManager.RenderResolutionChanged -= CommandRoom_RenderResolutionChanged;
+            commandRoomCampaign?.CancelPreview();
             commandRoom?.Dispose();
             commandRoom = null;
             Updater.FileIdentifiersUpdated -= Updater_FileIdentifiersUpdated;
@@ -1009,6 +1056,8 @@ namespace DTAClient.DXGUI.Generic
             lblUpdateStatus.Text = string.Format("{0} was succesfully updated to v.{1}".L10N("Client:Main:UpdateSuccess"),
                 MainClientConstants.GAME_NAME_SHORT, Updater.GameVersion);
             lblVersion.Text = Updater.GameVersion;
+            if (commandRoom != null)
+                PositionCommandRoomReadouts();
             UpdateInProgress = false;
             lblUpdateStatus.Enabled = true;
             lblUpdateStatus.DrawUnderline = false;
@@ -1286,6 +1335,13 @@ namespace DTAClient.DXGUI.Generic
                 commandRoomTime = gameTime.TotalGameTime.TotalSeconds;
                 base.Draw(gameTime);
             }
+        }
+
+        protected override void OnVisibleChanged(object sender, EventArgs args)
+        {
+            base.OnVisibleChanged(sender, args);
+            if (!Visible)
+                commandRoomCampaign?.CancelPreview();
         }
 
         protected override void DrawPanel()

@@ -131,9 +131,9 @@ internal sealed class CampaignGlobe : XNAControl
         return [full, half, Downsample(half)];
     }
 
-    public void PlayIntro()
+    public void ResetIntro(bool play)
     {
-        introElapsed = 0f;
+        introElapsed = play ? 0f : IntroDuration;
         pressing = dragging = false;
     }
 
