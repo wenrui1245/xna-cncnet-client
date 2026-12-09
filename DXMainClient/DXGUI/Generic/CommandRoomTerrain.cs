@@ -12,6 +12,7 @@ internal sealed class CommandRoomTerrain : IDisposable
     private const int Columns = 96;
     private const int Rows = 64;
     private const int MarkerSegments = 32;
+    private const int ContactsPerSide = 8;
     private static readonly Vector3[] TableOutline =
     [
         CommandRoomCamera.TablePoint(473f, 500f), CommandRoomCamera.TablePoint(585f, 370f),
@@ -20,6 +21,8 @@ internal sealed class CommandRoomTerrain : IDisposable
     ];
     private static readonly Vector3 Emitter = CommandRoomCamera.ProjectorPoint(960f, 105f);
     private static readonly Vector2[] Markers = [new(0.26f, 0.31f), new(0.565f, 0.105f), new(0.80f, 0.44f)];
+    private static readonly Vector2[] ContactRing = [new(1f, 0f), new(0.707f, 0.707f), new(0f, 1f), new(-0.707f, 0.707f),
+        new(-1f, 0f), new(-0.707f, -0.707f), new(0f, -1f), new(0.707f, -0.707f)];
     private static readonly Ridge[] Ridges =
     [
         new(new(0.12f, 0.22f), new(0.44f, 0.115f), 0.073f, 0.28f),
@@ -41,6 +44,7 @@ internal sealed class CommandRoomTerrain : IDisposable
     private readonly VertexPositionColor[] markerLines = new VertexPositionColor[Markers.Length * (MarkerSegments * 4 + 2)];
     private readonly VertexPositionColor[] beam = new VertexPositionColor[96];
     private readonly VertexPositionColor[] scan = new VertexPositionColor[Columns * 4];
+    private readonly VertexPositionColor[] contacts = new VertexPositionColor[ContactsPerSide * 2 * 2 * ContactRing.Length * 3];
 
     public CommandRoomTerrain(GraphicsDevice graphicsDevice)
     {
@@ -189,7 +193,7 @@ internal sealed class CommandRoomTerrain : IDisposable
         }
     }
 
-    public void Draw(Matrix view, Matrix projection, double elapsed)
+    public void Draw(Matrix view, Matrix projection, double elapsed, float contactOpacity)
     {
         effect.View = view;
         effect.Projection = projection;
@@ -204,6 +208,8 @@ internal sealed class CommandRoomTerrain : IDisposable
         DrawMarkers(elapsed);
         DrawProjector(elapsed);
         DrawScan(elapsed);
+        if (contactOpacity > 0f)
+            DrawContacts(view, elapsed, contactOpacity);
     }
 
     private void DrawMarkers(double elapsed)
@@ -291,6 +297,51 @@ internal sealed class CommandRoomTerrain : IDisposable
         }
 
         device.DrawUserPrimitives(PrimitiveType.LineList, scan, 0, index / 2);
+    }
+
+    private void DrawContacts(Matrix view, double elapsed, float opacity)
+    {
+        int index = 0;
+        var right = new Vector3(view.M11, view.M21, view.M31);
+        var up = new Vector3(view.M12, view.M22, view.M32);
+        for (int side = 0; side < 2; side++)
+        {
+            float direction = side == 0 ? -1f : 1f;
+            Color signal = side == 0 ? new Color(72, 143, 255) : new Color(255, 76, 87);
+            for (int contact = 0; contact < ContactsPerSide; contact++)
+            {
+                int rank = contact % 4;
+                float lane = contact < 4 ? 0.35f : 0.68f;
+                double phase = (contact < 4 ? 1.00 : 0.88) * elapsed + rank * 0.64 + side * 1.63;
+                float closing = 0.5f + 0.5f * (float)Math.Sin(phase);
+                float v = lane + (rank - 1.5f) * 0.034f + 0.018f * (float)Math.Sin(phase * 1.33 + contact);
+                float u = River(lane) + direction * (0.107f - 0.074f * closing + 0.010f * (rank % 2));
+                float pulse = 0.84f + 0.16f * (float)Math.Sin(phase * 3.5);
+                Vector3 position = Position(u, v) + new Vector3(0f, 0.015f, 0f);
+                AddContactDisc(ref index, position, right, up, 0.018f, signal * (0.42f * opacity), Color.Transparent);
+                Color center = Color.Lerp(signal, Color.White, 0.24f);
+                AddContactDisc(ref index, position, right, up, 0.0072f, center * (pulse * opacity), signal * (0.72f * opacity));
+            }
+        }
+
+        device.BlendState = BlendState.AlphaBlend;
+        device.DrawUserPrimitives(PrimitiveType.TriangleList, contacts, 0, index / 3);
+    }
+
+    private void AddContactDisc(ref int index, Vector3 center, Vector3 right, Vector3 up, float radius, Color inside, Color outside)
+    {
+        Vector3 OnRim(int step)
+        {
+            Vector2 point = ContactRing[step % ContactRing.Length];
+            return center + (right * point.X + up * point.Y) * radius;
+        }
+
+        for (int step = 0; step < ContactRing.Length; step++)
+        {
+            contacts[index++] = new VertexPositionColor(center, inside);
+            contacts[index++] = new VertexPositionColor(OnRim(step), outside);
+            contacts[index++] = new VertexPositionColor(OnRim(step + 1), outside);
+        }
     }
 
     public void Dispose() => effect.Dispose();

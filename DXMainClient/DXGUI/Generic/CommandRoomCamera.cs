@@ -136,7 +136,7 @@ internal sealed class CommandRoomCamera : IDisposable
                 device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, vertices, 0, vertices.Length, indices, 0, indices.Length / 3);
             }
 
-            terrain.Draw(view, Projection, elapsed);
+            terrain.Draw(view, Projection, elapsed, MathHelper.SmoothStep(0f, 1f, Math.Min(1f, progress * 3.5f)));
         }
         finally
         {
