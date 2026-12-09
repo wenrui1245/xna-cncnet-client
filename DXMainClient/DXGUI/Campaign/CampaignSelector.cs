@@ -61,6 +61,7 @@ namespace DTAClient.DXGUI.Campaign
         private XNAClientDropDown ddCampaignSpeed;
         private Action layoutCampaignGlobe;
         private bool openingFromCommandRoom;
+        private Action returnToCommandRoom;
 
         protected override bool AnimateOpening => !openingFromCommandRoom;
         internal bool CanPreviewInCommandRoom => Initialized && campaignGlobe != null;
@@ -534,13 +535,16 @@ namespace DTAClient.DXGUI.Campaign
             base.OnVisibleChanged(sender, e);
             if (Visible)
                 campaignGlobe?.ResetIntro(play: !openingFromCommandRoom);
+            else
+                returnToCommandRoom = null;
         }
 
-        internal void OpenFromCommandRoom()
+        internal void OpenFromCommandRoom(Action onReturn)
         {
             // The preview has already expanded to this window's final size and position.
             var backdrop = Parent as DarkeningPanel;
             openingFromCommandRoom = true;
+            returnToCommandRoom = onReturn;
             backdrop?.ToggleFade(false);
             try
             {
@@ -556,7 +560,25 @@ namespace DTAClient.DXGUI.Campaign
         private void BtnCancel_LeftClick(object sender, EventArgs e)
         {
             SaveSettings();
-            CloseWithMotion();
+            if (returnToCommandRoom == null)
+            {
+                CloseWithMotion();
+                return;
+            }
+
+            var returnAction = returnToCommandRoom;
+            var backdrop = Parent as DarkeningPanel;
+            backdrop?.ToggleFade(false);
+            try
+            {
+                Disable();
+            }
+            finally
+            {
+                backdrop?.ToggleFade(true);
+            }
+
+            returnAction();
         }
 
         private void BtnReturn_LeftClick(object sender, EventArgs e)

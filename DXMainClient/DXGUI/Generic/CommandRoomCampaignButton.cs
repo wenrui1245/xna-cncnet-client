@@ -19,6 +19,7 @@ internal sealed class CommandRoomCampaignButton : XNAButton
     private float hover;
     private float zoomElapsed = -1f;
     private bool menuInputEnabled;
+    private bool returning;
 
     public CommandRoomCampaignButton(WindowManager windowManager, CampaignTagSelector campaigns) : base(windowManager)
     {
@@ -34,6 +35,12 @@ internal sealed class CommandRoomCampaignButton : XNAButton
         if (zoomElapsed >= 0f || campaigns.MissionSelector is not { CanPreviewInCommandRoom: true } || campaigns.IsOpen)
             return;
 
+        StartZoom(false);
+    }
+
+    private void StartZoom(bool shrink)
+    {
+        returning = shrink;
         zoomElapsed = 0f;
         menuInputEnabled = Parent.InputEnabled;
         Parent.InputEnabled = false;
@@ -49,9 +56,18 @@ internal sealed class CommandRoomCampaignButton : XNAButton
             zoomElapsed += elapsed;
             if (zoomElapsed >= ZoomDuration)
             {
-                CancelPreview();
-                if (!campaigns.IsOpen)
-                    campaigns.MissionSelector.OpenFromCommandRoom();
+                Parent.InputEnabled = menuInputEnabled;
+                zoomElapsed = -1f;
+                if (returning)
+                {
+                    hover = 1f;
+                }
+                else
+                {
+                    CancelPreview();
+                    if (!campaigns.IsOpen)
+                        campaigns.MissionSelector.OpenFromCommandRoom(() => StartZoom(true));
+                }
             }
             return;
         }
@@ -85,6 +101,8 @@ internal sealed class CommandRoomCampaignButton : XNAButton
         if (zooming)
         {
             float progress = MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp(zoomElapsed / ZoomDuration, 0f, 1f));
+            if (returning)
+                progress = 1f - progress;
             destination = Interpolate(miniature, window.GetWindowRectangle(), progress);
             var viewport = new Rectangle(0, 0, WindowManager.RenderResolutionX, WindowManager.RenderResolutionY);
             Renderer.FillRectangle(viewport, Color.Black * (progress * (128f / 255f)));

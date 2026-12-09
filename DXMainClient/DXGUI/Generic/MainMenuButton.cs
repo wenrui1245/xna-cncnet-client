@@ -27,6 +27,16 @@ internal sealed class MainMenuButton(WindowManager windowManager) : XNAClientBut
     private bool mouseOver;
     private float phase;
     private float glow;
+    private CommandRoomMenuArt roomArt;
+    private string hologramTitle;
+    private string hologramSubtitle;
+
+    public void UseCommandRoomArt(CommandRoomMenuArt art, string title = null, string subtitle = null)
+    {
+        roomArt = art;
+        hologramTitle = title;
+        hologramSubtitle = subtitle;
+    }
 
     public void ApplyTerminalStyle(bool primary)
     {
@@ -61,11 +71,11 @@ internal sealed class MainMenuButton(WindowManager windowManager) : XNAClientBut
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
-        if (outlinePoints == null)
+        if (outlinePoints == null && roomArt == null)
             return;
 
         float seconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        bool hovering = mouseOver && IsDirectlyActive && Enabled && AllowClick && !Cursor.LeftDown;
+        bool hovering = Visible && mouseOver && IsDirectlyActive && Enabled && AllowClick && !Cursor.LeftDown;
         glow = MathHelper.Clamp(glow + seconds * (hovering ? 10f : -7f), 0f, 1f);
 
         if (glow > 0f)
@@ -94,6 +104,17 @@ internal sealed class MainMenuButton(WindowManager windowManager) : XNAClientBut
 
     public override void Draw(GameTime gameTime)
     {
+        if (roomArt != null)
+        {
+            float opacity = Enabled && AllowClick ? Alpha : Alpha * 0.55f;
+            if (hologramTitle != null)
+                roomArt.DrawButton(RenderRectangle(), hologramTitle, hologramSubtitle, glow, phase, opacity);
+            else
+                roomArt.DrawTrophy(RenderRectangle(), glow, opacity);
+
+            return;
+        }
+
         base.Draw(gameTime);
         if (glow <= 0f || !Enabled || !AllowClick || Parent?.Enabled == false)
             return;

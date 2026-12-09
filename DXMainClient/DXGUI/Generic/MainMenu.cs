@@ -35,12 +35,27 @@ namespace DTAClient.DXGUI.Generic
         private const float MEDIA_PLAYER_VOLUME_FADE_STEP = 0.01f;
         private const float MEDIA_PLAYER_VOLUME_EXIT_FADE_STEP = 0.025f;
         private const double UPDATE_RE_CHECK_THRESHOLD = 30.0;
+        private const float TableTravelSeconds = 0.95f;
+        private static readonly Rectangle EnterTableBounds = new(661, 548, 598, 186);
+        private static readonly Rectangle TrophyBounds = new(74, 522, 211, 176);
+        private static readonly Rectangle BackFromTableBounds = new(1503, 864, 277, 98);
+        private static readonly Color RoomVersionColor = new(161, 232, 241);
+        private static readonly Color RoomPlayersLabelColor = new(169, 217, 228);
+        private static readonly Color RoomPlayersCountColor = new(133, 243, 248);
 
         private XNAControl[] footerControls = Array.Empty<XNAControl>();
         private CommandRoomScene commandRoom;
         private CommandRoomCampaignButton commandRoomCampaign;
-        private (MainMenuButton Button, Rectangle Bounds)[] commandRoomButtons = Array.Empty<(MainMenuButton, Rectangle)>();
+        private MainMenuButton enterTable;
+        private MainMenuButton exitTable;
+        private MainMenuButton roomTrophy;
+        private MainMenuButton[] tableButtons = Array.Empty<MainMenuButton>();
         private double commandRoomTime;
+        private float tableTravel;
+        private bool tableRequested;
+        private bool inputBeforeTableTravel;
+
+        private float TablePitch => MathHelper.SmoothStep(0f, 1f, tableTravel);
 
         /// <summary>
         /// Creates a new instance of the main menu.
@@ -325,22 +340,29 @@ namespace DTAClient.DXGUI.Generic
                 (WindowManager.RenderResolutionY - Height) / 2,
                 Width, Height);
 
+            if (achievementsWindow.FeatureEnabled)
+            {
+                if (commandRoom != null)
+                {
+                    roomTrophy = AddCommandRoomButton(nameof(roomTrophy), null, null, () => achievementsWindow.Open());
+                }
+                else
+                {
+                    var achievementsButton = new AchievementButton(WindowManager)
+                    {
+                        Name = "btnAchievements",
+                        ClientRectangle = new Rectangle(380, Height - 82, UIDesignConstants.BUTTON_WIDTH_160, 32),
+                        Text = "Achievements".L10N("Client:Achievements:Title")
+                    };
+                    achievementsButton.LeftClick += (_, _) => achievementsWindow.Open();
+                    AddChild(achievementsButton);
+                }
+            }
+
             if (commandRoom != null)
             {
                 LayoutCommandRoomControls();
                 WindowManager.RenderResolutionChanged += CommandRoom_RenderResolutionChanged;
-            }
-
-            if (achievementsWindow.FeatureEnabled)
-            {
-                var achievementsButton = new AchievementButton(WindowManager)
-                {
-                    Name = "btnAchievements",
-                    ClientRectangle = new Rectangle(380, Height - 82, UIDesignConstants.BUTTON_WIDTH_160, 32),
-                    Text = "Achievements".L10N("Client:Achievements:Title")
-                };
-                achievementsButton.LeftClick += (_, _) => achievementsWindow.Open();
-                AddChild(achievementsButton);
             }
 
             footerControls = Children.Where(control => control == lblUpdateStatus ||
@@ -379,9 +401,6 @@ namespace DTAClient.DXGUI.Generic
                 !string.Equals(UserINISettings.Instance.ClientTheme.Value, "Defaults Theme", StringComparison.OrdinalIgnoreCase))
                 return;
 
-            foreach (var button in Children.OfType<MainMenuButton>().Where(button => button.Visible))
-                button.ApplyTerminalStyle(button == btnCnCNet);
-
             var terminal = Children.OfType<XNAPanel>().FirstOrDefault(panel => panel.Name == "pnlTerminal");
             try
             {
@@ -389,29 +408,41 @@ namespace DTAClient.DXGUI.Generic
                 terminal?.Disable();
                 Children.FirstOrDefault(control => control.Name == "imgOriginalLogo")?.Disable();
                 Children.FirstOrDefault(control => control.Name == "lblVersionLabel")?.Disable();
-                lblVersion.IdleColor = new Color(161, 232, 241);
-                lblVersion.HoverColor = Color.White;
-                lblCnCNetStatus.TextColor = new Color(169, 217, 228);
-                lblCnCNetPlayerCount.TextColor = new Color(133, 243, 248);
-
-                var column = Children.OfType<MainMenuButton>().Where(button => button.Visible).OrderBy(button => button.Y).ToList();
-                int campaignIndex = column.IndexOf((MainMenuButton)btnNewCampaign);
-                int campaignY = btnNewCampaign.Y;
-                int rowHeight = campaignIndex >= 0 && campaignIndex + 1 < column.Count
-                    ? column[campaignIndex + 1].Y - campaignY : 0;
-                commandRoomButtons = column.Where(button => button != btnNewCampaign).Select(button => (button,
-                    new Rectangle(button.X, button.Y > campaignY ? button.Y - rowHeight : button.Y, button.Width, button.Height))).ToArray();
-
                 btnNewCampaign.Disable();
+                tableButtons = Children.OfType<MainMenuButton>().Where(button => button.Visible).OrderBy(button => button.Y).ToArray();
+                foreach (var button in tableButtons)
+                {
+                    (string chinese, string english) = button.Name switch
+                    {
+                        nameof(btnCnCNet) => ("在线游戏", "PLAY ONLINE"),
+                        nameof(btnCredits) => ("说明文档", "DOCUMENTATION"),
+                        nameof(btnSkirmish) => ("遭遇战", "SKIRMISH"),
+                        nameof(btnLoadGame) => ("载入／回放游戏", "LOAD / REPLAYS"),
+                        nameof(btnLan) => ("局域网", "LAN"),
+                        nameof(btnExtras) => ("额外选项", "EXTRAS"),
+                        nameof(btnOptions) => ("设置", "OPTIONS"),
+                        nameof(btnMapEditor) => ("地图编辑器", "MAP EDITOR"),
+                        nameof(btnStatistics) => ("统计", "STATISTICS"),
+                        "btnExit" => ("退出游戏", "EXIT GAME"),
+                        _ => (button.Text, string.Empty)
+                    };
+                    button.UseCommandRoomArt(commandRoom.MenuArt, chinese, english);
+                }
+
                 commandRoomCampaign = new CommandRoomCampaignButton(WindowManager, campaignTagSelector)
                 {
                     Name = nameof(commandRoomCampaign)
                 };
                 AddChild(commandRoomCampaign);
+                enterTable = AddCommandRoomButton(nameof(enterTable), "进入游戏", "ENTER GAME", () => SetTableView(true));
+                exitTable = AddCommandRoomButton(nameof(exitTable), "返回", "BACK", () => SetTableView(false));
             }
             catch (Exception ex) when (ex is IOException or SixLabors.ImageSharp.ImageFormatException)
             {
                 Logger.Log("Could not load the command room: " + ex.Message);
+                foreach (var button in Children.OfType<MainMenuButton>().Where(button => button.Visible))
+                    button.ApplyTerminalStyle(button == btnCnCNet);
+
                 if (terminal != null)
                 {
                     terminal.BackgroundTexture = MainMenuButton.LoadTerminalTexture("frame.png");
@@ -419,6 +450,21 @@ namespace DTAClient.DXGUI.Generic
                     terminal.DrawBorders = false;
                 }
             }
+        }
+
+        private MainMenuButton AddCommandRoomButton(string name, string title, string subtitle, Action click)
+        {
+            var button = new MainMenuButton(WindowManager)
+            {
+                Name = name,
+                AdaptiveText = false,
+                Width = UIDesignConstants.BUTTON_WIDTH_133,
+                HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav")
+            };
+            button.UseCommandRoomArt(commandRoom.MenuArt, title, subtitle);
+            button.LeftClick += (_, _) => click();
+            AddChild(button);
+            return button;
         }
 
         private Rectangle CommandRoomViewport => new(0, 0, WindowManager.RenderResolutionX, WindowManager.RenderResolutionY);
@@ -431,20 +477,17 @@ namespace DTAClient.DXGUI.Generic
 
         private void LayoutCommandRoomControls()
         {
-            Rectangle screen = CommandRoomScene.GetCampaignScreenBounds(CommandRoomViewport);
-            screen.Offset(-X, -Y);
-            commandRoomCampaign.ClientRectangle = screen;
-            PositionCommandRoomReadouts();
             LayoutCommandRoomButtons();
+            UpdateCommandRoomView();
         }
 
         private void PositionCommandRoomReadouts()
         {
-            Point versionCenter = CommandRoomScene.GetVersionReadoutBounds(CommandRoomViewport).Center;
+            Point versionCenter = CommandRoomScene.GetVersionReadoutBounds(CommandRoomViewport, TablePitch).Center;
             lblVersion.X = versionCenter.X - X - lblVersion.Width / 2;
             lblVersion.Y = versionCenter.Y - Y - lblVersion.Height / 2;
 
-            Point playersCenter = CommandRoomScene.GetPlayersReadoutBounds(CommandRoomViewport).Center;
+            Point playersCenter = CommandRoomScene.GetPlayersReadoutBounds(CommandRoomViewport, TablePitch).Center;
             const int gap = 6;
             int playerReadoutWidth = lblCnCNetStatus.Width + gap + lblCnCNetPlayerCount.Width;
             lblCnCNetStatus.X = playersCenter.X - X - playerReadoutWidth / 2;
@@ -455,25 +498,75 @@ namespace DTAClient.DXGUI.Generic
 
         private void LayoutCommandRoomButtons()
         {
-            if (commandRoomButtons.Length == 0)
+            const int columns = 4;
+            const int horizontalStep = 405;
+            const int verticalStep = 171;
+            int rows = (tableButtons.Length + columns - 1) / columns;
+            for (int i = 0; i < tableButtons.Length; i++)
+            {
+                int row = i / columns;
+                int col = i % columns;
+                int rowCount = Math.Min(columns, tableButtons.Length - row * columns);
+                int centerX = 960 + col * horizontalStep - (rowCount - 1) * horizontalStep / 2;
+                int centerY = 540 + row * verticalStep - (rows - 1) * verticalStep / 2;
+                PlaceRoomControl(tableButtons[i], CommandRoomScene.Project(new Rectangle(centerX - 181, centerY - 58, 362, 116), CommandRoomViewport));
+            }
+
+            PlaceRoomControl(exitTable, CommandRoomScene.Project(BackFromTableBounds, CommandRoomViewport));
+        }
+
+        private void PlaceRoomControl(XNAControl control, Rectangle bounds)
+        {
+            bounds.Offset(-X, -Y);
+            control.ClientRectangle = bounds;
+        }
+
+        private void UpdateCommandRoomView()
+        {
+            Rectangle viewport = CommandRoomViewport;
+            float pitch = TablePitch;
+            float cockpit = 1f - MathHelper.SmoothStep(0f, 1f, Math.Min(1f, tableTravel / 0.35f));
+            float overhead = MathHelper.SmoothStep(0f, 1f, Math.Max(0f, (tableTravel - 0.72f) / 0.28f));
+            PlaceRoomControl(enterTable, CommandRoomScene.ProjectCockpit(EnterTableBounds, viewport, pitch));
+            PlaceRoomControl(commandRoomCampaign, CommandRoomScene.GetCampaignScreenBounds(viewport, pitch));
+
+            SetRoomButtonOpacity(enterTable, cockpit);
+            commandRoomCampaign.Visible = cockpit > 0f;
+            commandRoomCampaign.Enabled = tableTravel == 0f;
+            if (roomTrophy != null)
+            {
+                PlaceRoomControl(roomTrophy, CommandRoomScene.ProjectCockpit(TrophyBounds, viewport, pitch));
+                SetRoomButtonOpacity(roomTrophy, cockpit);
+            }
+
+            lblVersion.Visible = lblCnCNetStatus.Visible = lblCnCNetPlayerCount.Visible = cockpit > 0f;
+            lblVersion.IdleColor = RoomVersionColor * cockpit;
+            lblVersion.HoverColor = Color.White * cockpit;
+            lblVersion.TextColor = RoomVersionColor * cockpit;
+            lblCnCNetStatus.TextColor = RoomPlayersLabelColor * cockpit;
+            lblCnCNetPlayerCount.TextColor = RoomPlayersCountColor * cockpit;
+            PositionCommandRoomReadouts();
+
+            foreach (var button in tableButtons)
+                SetRoomButtonOpacity(button, overhead);
+
+            SetRoomButtonOpacity(exitTable, overhead);
+        }
+
+        private static void SetRoomButtonOpacity(MainMenuButton button, float opacity)
+        {
+            button.Alpha = opacity;
+            button.Visible = opacity > 0f;
+        }
+
+        private void SetTableView(bool overhead)
+        {
+            if (tableRequested == overhead)
                 return;
 
-            // Keep the existing button column usable until the table-mounted menu is designed.
-            Rectangle viewport = CommandRoomViewport;
-            int originalTop = commandRoomButtons.Min(entry => entry.Bounds.Top);
-            int originalBottom = commandRoomButtons.Max(entry => entry.Bounds.Bottom);
-            const int margin = 12;
-            int top = Math.Max(originalTop + Y, CommandRoomScene.GetTitleScreenBounds(viewport).Bottom + margin);
-            float verticalScale = MathHelper.Clamp((viewport.Bottom - margin - top) /
-                (float)(originalBottom - originalTop), 0.4f, 1f);
-            foreach (var entry in commandRoomButtons)
-            {
-                Rectangle original = entry.Bounds;
-                entry.Button.ClientRectangle = new Rectangle(
-                    Math.Min(original.X, viewport.Right - X - margin - original.Width),
-                    top - Y + (int)Math.Round((original.Y - originalTop) * verticalScale),
-                    original.Width, (int)Math.Round(original.Height * verticalScale));
-            }
+            tableRequested = overhead;
+            inputBeforeTableTravel = InputEnabled;
+            InputEnabled = false;
         }
 
         private void SetButtonHotkeys(bool enableHotkeys)
@@ -1305,7 +1398,27 @@ namespace DTAClient.DXGUI.Generic
                 FadeMusic(gameTime);
 
             base.Update(gameTime);
+            if (commandRoom != null)
+                AdvanceCommandRoomCamera(gameTime);
+
             KeepFooterOnScreen();
+        }
+
+        private void AdvanceCommandRoomCamera(GameTime gameTime)
+        {
+            if (tableRequested && tableTravel == 1f && IsActive && Keyboard.PressedKeys.Contains(Keys.Escape))
+                SetTableView(false);
+
+            float destination = tableRequested ? 1f : 0f;
+            if (tableTravel == destination)
+                return;
+
+            float step = (float)gameTime.ElapsedGameTime.TotalSeconds / TableTravelSeconds;
+            tableTravel = tableRequested ? Math.Min(destination, tableTravel + step) : Math.Max(destination, tableTravel - step);
+            if (tableTravel == destination)
+                InputEnabled = inputBeforeTableTravel;
+
+            UpdateCommandRoomView();
         }
 
         private void KeepFooterOnScreen()
@@ -1347,7 +1460,7 @@ namespace DTAClient.DXGUI.Generic
         protected override void DrawPanel()
         {
             if (commandRoom != null)
-                commandRoom.Draw(CommandRoomViewport, DateTime.Now, commandRoomTime);
+                commandRoom.DrawTableView(CommandRoomViewport, DateTime.Now, commandRoomTime, TablePitch);
             else
                 base.DrawPanel();
         }

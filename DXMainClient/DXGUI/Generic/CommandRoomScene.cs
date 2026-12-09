@@ -19,7 +19,6 @@ internal sealed class CommandRoomScene : IDisposable
     private const int ArtWidth = 1920;
     private const int ArtHeight = 1080;
     private static readonly Rectangle Windows = new(450, 90, 1360, 330);
-    private static readonly Rectangle TitleScreen = new(1570, 361, 240, 111);
     private static readonly Rectangle CampaignScreen = new(114, 151, 307, 148);
     private static readonly Rectangle CampaignTitle = new(123, 154, 292, 52);
     private static readonly Rectangle VersionReadout = new(1739, 416, 70, 34);
@@ -47,6 +46,8 @@ internal sealed class CommandRoomScene : IDisposable
     private readonly Texture2D moon;
     private readonly Texture2D logo;
     private readonly Texture2D campaignTitle;
+    private readonly CommandRoomTable table;
+    public CommandRoomMenuArt MenuArt { get; }
     private float scale;
     private Vector2 origin;
 
@@ -62,6 +63,8 @@ internal sealed class CommandRoomScene : IDisposable
             sun = CreateCelestialTexture(graphicsDevice, (x, y, radius) => new Color(255, 245, 208)
                 * MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((1f - radius) * 6f, 0f, 1f)));
             moon = CreateCelestialTexture(graphicsDevice, PaintMoon);
+            table = new CommandRoomTable(graphicsDevice, room);
+            MenuArt = new CommandRoomMenuArt(graphicsDevice, halo);
         }
         catch
         {
@@ -130,15 +133,26 @@ internal sealed class CommandRoomScene : IDisposable
             * (DiscAlpha(radius) * shadow);
     }
 
-    public static Rectangle GetTitleScreenBounds(Rectangle viewport) => Project(TitleScreen, viewport);
-    public static Rectangle GetCampaignScreenBounds(Rectangle viewport) => Project(CampaignScreen, viewport);
-    public static Rectangle GetVersionReadoutBounds(Rectangle viewport) => Project(VersionReadout, viewport);
-    public static Rectangle GetPlayersReadoutBounds(Rectangle viewport) => Project(PlayersReadout, viewport);
+    public static Rectangle GetCampaignScreenBounds(Rectangle viewport, float pitch) => ProjectCockpit(CampaignScreen, viewport, pitch);
+    public static Rectangle GetVersionReadoutBounds(Rectangle viewport, float pitch) => ProjectCockpit(VersionReadout, viewport, pitch);
+    public static Rectangle GetPlayersReadoutBounds(Rectangle viewport, float pitch) => ProjectCockpit(PlayersReadout, viewport, pitch);
 
-    private static Rectangle Project(Rectangle art, Rectangle viewport)
+    public static Rectangle Project(Rectangle art, Rectangle viewport)
     {
         (Vector2 position, float factor) = Fit(viewport);
         return Project(art, position, factor);
+    }
+
+    public static Rectangle ProjectCockpit(Rectangle art, Rectangle viewport, float pitch)
+    {
+        (Vector2 position, float factor) = FitCockpit(viewport, pitch);
+        return Project(art, position, factor);
+    }
+
+    private static (Vector2 Position, float Scale) FitCockpit(Rectangle viewport, float pitch)
+    {
+        (Vector2 position, float factor) = Fit(viewport);
+        return (position - new Vector2(960f * 0.27f, 268f) * (pitch * factor), factor * (1f + 0.27f * pitch));
     }
 
     private static (Vector2 Position, float Scale) Fit(Rectangle viewport)
@@ -149,9 +163,32 @@ internal sealed class CommandRoomScene : IDisposable
     }
 
     public void Draw(Rectangle viewport, DateTime localTime, double elapsedSeconds)
+        => DrawTableView(viewport, localTime, elapsedSeconds, 0f);
+
+    public void DrawTableView(Rectangle viewport, DateTime localTime, double elapsedSeconds, float pitch)
     {
-        (origin, scale) = Fit(viewport);
-        Renderer.FillRectangle(viewport, new Color(6, 11, 18));
+        (origin, scale) = FitCockpit(viewport, pitch);
+        var background = new Color(6, 11, 18);
+        Renderer.FillRectangle(viewport, background);
+        if (pitch < 1f)
+        {
+            DrawRoom(localTime, elapsedSeconds);
+            if (pitch > 0f)
+                Renderer.FillRectangle(viewport, background * MathHelper.SmoothStep(0f, 1f, Math.Min(1f, pitch * 1.45f)));
+        }
+
+        if (pitch > 0f)
+        {
+            Rectangle overhead = Project(CommandRoomTable.OverheadBounds, viewport);
+            table.Draw(origin, scale, overhead, pitch);
+            float detail = MathHelper.SmoothStep(0f, 1f, Math.Max(0f, (pitch - 0.72f) / 0.28f));
+            if (detail > 0f)
+                DrawTableGuides(overhead, detail);
+        }
+    }
+
+    private void DrawRoom(DateTime localTime, double elapsedSeconds)
+    {
         DrawSky(localTime, elapsedSeconds);
         Renderer.DrawTexture(room, Rect(new Rectangle(0, 0, ArtWidth, ArtHeight)), Color.White);
         DrawProjection(elapsedSeconds);
@@ -160,6 +197,19 @@ internal sealed class CommandRoomScene : IDisposable
         DrawTitle(elapsedSeconds);
         DrawReadout(PlayersReadout, bottomRule: true);
         DrawClock(localTime);
+    }
+
+    private static void DrawTableGuides(Rectangle bounds, float opacity)
+    {
+        Renderer.DrawRectangle(bounds, Aqua * (opacity * 0.27f));
+        int length = Math.Max(2, bounds.Width / 32);
+        var top = new Vector2(bounds.Left, bounds.Top);
+        var bottom = new Vector2(bounds.Right, bounds.Bottom);
+        Color edge = Aqua * (opacity * 0.65f);
+        Renderer.DrawLine(top, top + new Vector2(length, 0), edge, 2);
+        Renderer.DrawLine(top, top + new Vector2(0, length), edge, 2);
+        Renderer.DrawLine(bottom, bottom - new Vector2(length, 0), edge, 2);
+        Renderer.DrawLine(bottom, bottom - new Vector2(0, length), edge, 2);
     }
 
     private void DrawSky(DateTime localTime, double elapsed)
@@ -331,6 +381,8 @@ internal sealed class CommandRoomScene : IDisposable
 
     public void Dispose()
     {
+        MenuArt?.Dispose();
+        table?.Dispose();
         room?.Dispose();
         windows?.Dispose();
         halo?.Dispose();
