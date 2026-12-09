@@ -76,7 +76,7 @@ namespace DTAClient.DXGUI.Generic
             tabControl.SelectedTabIndex = DISPLAY_INDEX;
             tabControl.SelectedIndexChanged += TabControl_SelectedIndexChanged;
 
-            var btnCancel = new XNAClientButton(WindowManager);
+            var btnCancel = CompactHologramButton.Create(WindowManager);
             btnCancel.Name = "btnCancel";
             int buttonInset = useWideLayout ? 24 : 12;
             btnCancel.ClientRectangle = new Rectangle(Width - UIDesignConstants.BUTTON_WIDTH_92 - buttonInset,
@@ -84,7 +84,7 @@ namespace DTAClient.DXGUI.Generic
             btnCancel.Text = "Cancel".L10N("Client:DTAConfig:ButtonCancel");
             btnCancel.LeftClick += BtnBack_LeftClick;
 
-            var btnSave = new XNAClientButton(WindowManager);
+            var btnSave = CompactHologramButton.Create(WindowManager);
             btnSave.Name = "btnSave";
             btnSave.ClientRectangle = new Rectangle(buttonInset, btnCancel.Y, UIDesignConstants.BUTTON_WIDTH_92, UIDesignConstants.BUTTON_HEIGHT);
             btnSave.Text = "Save".L10N("Client:DTAConfig:ButtonSave");
