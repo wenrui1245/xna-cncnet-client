@@ -37,6 +37,9 @@ namespace DTAClient.DXGUI.Generic
         private const double UPDATE_RE_CHECK_THRESHOLD = 30.0;
 
         private XNAControl[] footerControls = Array.Empty<XNAControl>();
+        private CommandRoomScene commandRoom;
+        private (MainMenuButton Button, Rectangle Bounds)[] commandRoomButtons = Array.Empty<(MainMenuButton, Rectangle)>();
+        private double commandRoomTime;
 
         /// <summary>
         /// Creates a new instance of the main menu.
@@ -320,6 +323,12 @@ namespace DTAClient.DXGUI.Generic
                 (WindowManager.RenderResolutionY - Height) / 2,
                 Width, Height);
 
+            if (commandRoom != null)
+            {
+                LayoutCommandRoomButtons();
+                WindowManager.RenderResolutionChanged += CommandRoom_RenderResolutionChanged;
+            }
+
             if (achievementsWindow.FeatureEnabled)
             {
                 var achievementsButton = new AchievementButton(WindowManager)
@@ -371,11 +380,55 @@ namespace DTAClient.DXGUI.Generic
             foreach (var button in Children.OfType<MainMenuButton>().Where(button => button.Visible))
                 button.ApplyTerminalStyle(button == btnCnCNet);
 
-            if (Children.OfType<XNAPanel>().FirstOrDefault(panel => panel.Name == "pnlTerminal") is XNAPanel terminal)
+            var terminal = Children.OfType<XNAPanel>().FirstOrDefault(panel => panel.Name == "pnlTerminal");
+            try
             {
-                terminal.BackgroundTexture = MainMenuButton.LoadTerminalTexture("frame.png");
-                terminal.PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
-                terminal.DrawBorders = false;
+                commandRoom = new CommandRoomScene(WindowManager.GraphicsDevice);
+                terminal?.Disable();
+                Children.FirstOrDefault(control => control.Name == "imgOriginalLogo")?.Disable();
+                commandRoomButtons = Children.OfType<MainMenuButton>().Where(button => button.Visible)
+                    .Select(button => (button, button.ClientRectangle)).ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or SixLabors.ImageSharp.ImageFormatException)
+            {
+                Logger.Log("Could not load the command room: " + ex.Message);
+                if (terminal != null)
+                {
+                    terminal.BackgroundTexture = MainMenuButton.LoadTerminalTexture("frame.png");
+                    terminal.PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
+                    terminal.DrawBorders = false;
+                }
+            }
+        }
+
+        private Rectangle CommandRoomViewport => new(0, 0, WindowManager.RenderResolutionX, WindowManager.RenderResolutionY);
+
+        private void CommandRoom_RenderResolutionChanged(object sender, EventArgs e)
+        {
+            WindowManager.CenterControlOnScreen(this);
+            LayoutCommandRoomButtons();
+        }
+
+        private void LayoutCommandRoomButtons()
+        {
+            if (commandRoomButtons.Length == 0)
+                return;
+
+            // Keep the existing button column usable until the table-mounted menu is designed.
+            Rectangle viewport = CommandRoomViewport;
+            int originalTop = commandRoomButtons.Min(entry => entry.Bounds.Top);
+            int originalBottom = commandRoomButtons.Max(entry => entry.Bounds.Bottom);
+            const int margin = 12;
+            int top = Math.Max(originalTop + Y, CommandRoomScene.GetTitleScreenBounds(viewport).Bottom + margin);
+            float verticalScale = MathHelper.Clamp((viewport.Bottom - margin - top) /
+                (float)(originalBottom - originalTop), 0.4f, 1f);
+            foreach (var entry in commandRoomButtons)
+            {
+                Rectangle original = entry.Bounds;
+                entry.Button.ClientRectangle = new Rectangle(
+                    Math.Min(original.X, viewport.Right - X - margin - original.Width),
+                    top - Y + (int)Math.Round((original.Y - originalTop) * verticalScale),
+                    original.Width, (int)Math.Round(original.Height * verticalScale));
             }
         }
 
@@ -739,6 +792,9 @@ namespace DTAClient.DXGUI.Generic
         /// </summary>
         private void Clean()
         {
+            WindowManager.RenderResolutionChanged -= CommandRoom_RenderResolutionChanged;
+            commandRoom?.Dispose();
+            commandRoom = null;
             Updater.FileIdentifiersUpdated -= Updater_FileIdentifiersUpdated;
 
             if (cncnetPlayerCountCancellationSource != null) cncnetPlayerCountCancellationSource.Cancel();
@@ -1227,8 +1283,17 @@ namespace DTAClient.DXGUI.Generic
         {
             lock (locker)
             {
+                commandRoomTime = gameTime.TotalGameTime.TotalSeconds;
                 base.Draw(gameTime);
             }
+        }
+
+        protected override void DrawPanel()
+        {
+            if (commandRoom != null)
+                commandRoom.Draw(CommandRoomViewport, DateTime.Now, commandRoomTime);
+            else
+                base.DrawPanel();
         }
 
         /// <summary>
