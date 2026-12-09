@@ -1,0 +1,1641 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "group": "Team",
+      "name": "凌风之云awa",
+      "items": [
+        {"zh": "曾用网名wen_rui1245，MOD创立者、所有者、常驻开发人员、代码师、游戏及任务设计师", "kind": "Other", "en": "Formerly known as wen_rui1245. Mod founder, owner, core developer, programmer, and game and mission designer."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/1647860932"},
+        {"zh": "抖音号：46971277948", "en": "Douyin ID: 46971277948", "kind": "Other"}
+      ]
+    },
+    {
+      "group": "Team",
+      "name": "云游四海",
+      "items": [
+        {"zh": "Voxel美工、2D美工、代码师", "kind": "Other", "en": "Voxel artist, 2D artist, and programmer"},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/423573823"}
+      ]
+    },
+    {
+      "group": "Team",
+      "name": "小行星",
+      "items": [
+        {"zh": "扩展平台开发者", "kind": "Other", "en": "Engine extension developer"}
+      ]
+    },
+    {
+      "group": "Team",
+      "name": "日落星旋",
+      "items": [
+        {"zh": "战役策划", "kind": "Other", "en": "Campaign designer"},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/2140930220"}
+      ]
+    },
+    {
+      "group": "Team",
+      "name": "曙光之战开发组",
+      "items": [
+        {"zh": "由凌风之云awa和云游四海建立的开发组", "kind": "Other", "en": "Development team founded by 凌风之云awa and 云游四海"},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/1219443415"}
+      ],
+      "nameEn": "War of Dawn Development Team"
+    },
+    {
+      "group": "Supporters",
+      "name": "沈大榔头",
+      "items": [
+        {"zh": "爱发电赞助。", "kind": "Other", "en": "Supported the mod on Afdian."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "半个艺术家",
+      "items": [
+        {"zh": "爱发电赞助。", "kind": "Other", "en": "Supported the mod on Afdian."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "爱发电用户_6Bbd",
+      "items": [
+        {"zh": "爱发电赞助。", "kind": "Other", "en": "Supported the mod on Afdian."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "SeE_Friyam",
+      "items": [
+        {"zh": "爱发电赞助。", "kind": "Other", "en": "Supported the mod on Afdian."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "HappyMeals",
+      "items": [
+        {"zh": "爱发电赞助。", "kind": "Other", "en": "Supported the mod on Afdian."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "苏维埃社会主义共和国联盟（爱发电用户_b7050）",
+      "items": [
+        {"zh": "爱发电赞助、QQ红包赞助。", "kind": "Other", "en": "Supported the mod on Afdian and via QQ Red Packets."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "青瑾",
+      "items": [
+        {"zh": "QQ红包赞助", "kind": "Other", "en": "Supported the mod via QQ Red Packets."}
+      ]
+    },
+    {
+      "group": "Supporters",
+      "name": "「プ、晴天",
+      "items": [
+        {"zh": "QQ红包赞助", "kind": "Other", "en": "Supported the mod via QQ Red Packets."}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "小木头",
+      "items": [
+        {"zh": "为本mod查出了大量bug", "kind": "Other", "en": "Found numerous bugs in the mod."}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "炎狱血…（炎锋是个小菜鸟）",
+      "items": [
+        {"zh": "为本mod查出了大量bug", "kind": "Other", "en": "Found numerous bugs in the mod."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/1318969405?spm_id_from=333.1369.0.0"}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "。鲁邦3.0。（lion736）",
+      "items": [
+        {"zh": "为本mod的EUF子阵营提供大量建议", "kind": "Other", "en": "Provided extensive feedback on the Eastern United Front subfaction."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/3546556647082964?spm_id_from=333.1369.0.0"}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "澣骦零星（创世之刻的ini策划）",
+      "items": [
+        {"zh": "为本mod的盟军阵营测试，提供了大量建设性建议", "kind": "Other", "en": "Playtested the Allied faction and provided extensive constructive feedback."}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "惊蛰.",
+      "items": [
+        {"zh": "为本mod测试联机功能", "kind": "Other", "en": "Tested online multiplayer."}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "zlknbd（上弦帅怪盗）",
+      "items": [
+        {"zh": "参与联机pvp测试", "kind": "Other", "en": "Playtested online PvP."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/2750573"}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "秋裤复制人10087号（秋裤复制人10087号）",
+      "items": [
+        {"zh": "参与联机pvp测试，为本mod查出了大量bug", "kind": "Other", "en": "Playtested online PvP and found numerous bugs."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/429514932"}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "黑守真雪（黑守真雪：黑守真雪进入了直播间）",
+      "items": [
+        {"zh": "好兄贵awa", "kind": "Other", "en": "A good friend of the team."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/12193551"}
+      ]
+    },
+    {
+      "group": "Testing",
+      "name": "云茹的本体蝾螈（小宋）",
+      "items": [
+        {"zh": "参与联机pvp测试，制作EUF的介绍视频", "kind": "Other", "en": "Playtested online PvP and made a video introducing the Eastern United Front."},
+        {"zh": "B站主页", "en": "Bilibili profile", "kind": "Other", "url": "https://space.bilibili.com/516783947"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Creator",
+      "items": [
+        {"zh": "鲭鱼干扰机", "kind": "Public", "en": "Mackerel Jammer"},
+        {"zh": "长弓干扰车", "kind": "Public", "en": "Longbow Jammer"},
+        {"zh": "阵风", "kind": "Public", "en": "Rafale"},
+        {"zh": "莫斯科级巡洋舰", "kind": "Public", "en": "Moscow-class Cruiser"},
+        {"zh": "游隼支援机", "kind": "Public", "en": "Peregrine Support Aircraft"},
+        {"zh": "赤盾防空系统", "kind": "Public", "en": "Chidun AA System"},
+        {"zh": "螳螂自行高炮", "kind": "Public", "en": "Mantis SPAAG"},
+        {"zh": "哨兵装甲车", "kind": "Public", "en": "Sentinel Armored Vehicle"},
+        {"zh": "臂铠防空系统", "kind": "Public", "en": "Pantair AA System"},
+        {"zh": "阿瑞斯空中炮台", "kind": "Public", "en": "Ares Air Turret"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "云游四海",
+      "items": [
+        {"zh": "白泽坦克", "kind": "Public", "en": "Baize Medium Tank"},
+        {"zh": "斗犬装甲车", "kind": "Public", "en": "Bulldog IFV"},
+        {"zh": "弧光攻城机甲", "kind": "Public", "en": "Arc Siege Mech"},
+        {"zh": "音波突击炮", "kind": "Public", "en": "Sonic Assault Cannon"},
+        {"zh": "冰霜坦克", "kind": "Public", "en": "Frost Hover Tank"},
+        {"zh": "光明星火炮", "kind": "Public", "en": "Daystar Artillery"},
+        {"zh": "新星激光炮", "kind": "Public", "en": "Supernova Laser Cannon"},
+        {"zh": "光棱坦克", "kind": "Public", "en": "Prism Tank"},
+        {"zh": "轻骑士坦克", "kind": "Private", "en": "Hussar Tank"},
+        {"zh": "毕方支援机", "kind": "Private", "en": "Bifang Support Aircraft"},
+        {"zh": "飓风战斗机", "kind": "Private", "en": "Hurricane Fighter"},
+        {"zh": "正义轨道炮", "kind": "Private"},
+        {"zh": "幻影坦克", "kind": "Private", "en": "Mirage Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "麓铭山上",
+      "items": [
+        {"zh": "阿帕奇武装直升机", "kind": "Public", "en": "Apache."},
+        {"zh": "幽灵运输载具", "kind": "Public", "en": "Ghost Transport."},
+        {"zh": "暴食者", "kind": "Public", "en": "Glutton."},
+        {"zh": "铁锤突击炮", "kind": "Public", "en": "Hammer Assault Cannon"},
+        {"zh": "月石冲击车", "kind": "Public", "en": "Moonstone Assault Vehicle"},
+        {"zh": "麒麟坦克", "kind": "Public", "en": "Qilin Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "滑稽的win10",
+      "items": [
+        {"zh": "雌鹿运输直升机螺旋桨", "kind": "Public", "en": "Hind Transport rotor"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "巧克力威化脆脆鲨（CCS_qkl）",
+      "items": [
+        {"zh": "艾布拉姆斯", "kind": "Public", "en": "Abrams Tank"},
+        {"zh": "破晓火力堡垒", "kind": "Public", "en": "Aurora Air Fortress"},
+        {"zh": "执政官指挥舰", "kind": "Public", "en": "Archon Command Ship"},
+        {"zh": "艾布拉姆斯", "kind": "Public", "en": "Abrams Tank"},
+        {"zh": "超时空监狱", "kind": "Public", "en": "Chrono Prison"},
+        {"zh": "东风导弹车", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Enterprise-企业",
+      "items": [
+        {"zh": "红箭导弹车", "kind": "Public", "en": "Red Arrow Missile Carrier"},
+        {"zh": "伯克级巡洋舰", "kind": "Public", "en": "Arleigh Burke-class Cruiser"},
+        {"zh": "超时空采矿车", "kind": "Public", "en": "Chrono Miner"},
+        {"zh": "鹞式战机", "kind": "Public", "en": "Harrier Fighter"},
+        {"zh": "镰刃武装直升机", "kind": "Public", "en": "Sickle Attack Helicopter"},
+        {"zh": "星座级巡洋舰", "kind": "Public"},
+        {"zh": "雷鸣攻击潜艇", "kind": "Public", "en": "Boomer Submarine"},
+        {"zh": "烈焰火箭炮", "kind": "Public", "en": "Blaze Rocket Launcher"},
+        {"zh": "武装采矿车", "kind": "Public", "en": "War Miner"},
+        {"zh": "重锤直升机", "kind": "Public", "en": "Sledge Attack Helicopter"},
+        {"zh": "磁能坦克", "kind": "Public", "en": "Tesla Tank"},
+        {"zh": "米格战机", "kind": "Public", "en": "Mig Fighter"},
+        {"zh": "侦察机", "kind": "Public", "en": "Spy Plane"},
+        {"zh": "基洛夫空艇", "kind": "Public", "en": "Kirov Airship"},
+        {"zh": "自爆卡车", "kind": "Public", "en": "Suicide Truck"},
+        {"zh": "海蠍号防空炮艇", "kind": "Public", "en": "Sea Scorpion AA Gunboat"},
+        {"zh": "祝融铁幕炮", "kind": "Public", "en": "Zhurong Iron Curtain Cannon"},
+        {"zh": "地狱火加农炮", "kind": "Public", "en": "Hellfire Howitzer."},
+        {"zh": "玄武装甲车", "kind": "Public", "en": "Xuanwu Armored Vehicle."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "1437",
+      "items": [
+        {"zh": "真理打击炮", "kind": "Public", "en": "Truth Strike Cannon"},
+        {"zh": "剑鱼突袭艇", "kind": "Public", "en": "Swordfish Raider Sub"},
+        {"zh": "毒素拖拉机", "kind": "Public", "en": "Toxin Tractor"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Atomic_Noodles",
+      "items": [
+        {"zh": "YR全部的载具、步兵、建筑重制包", "kind": "Public", "en": "Yuri's Revenge remaster pack for all vehicles, infantry, and buildings"},
+        {"zh": "标枪导弹兵", "kind": "Public", "en": "Javelin Missileer"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Azri_Apoc",
+      "items": [
+        {"zh": "武装悍马车", "kind": "Public", "en": "Armored Humvee."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Reincar",
+      "items": [
+        {"zh": "血偿者坦克", "kind": "Public", "en": "Blood Repayer"},
+        {"zh": "劫掠者摩托", "kind": "Public", "en": "Raider Motorcycle"},
+        {"zh": "傀儡预言帝", "kind": "Public", "en": "Puppet Prophet"},
+        {"zh": "谴责弩炮", "kind": "Public", "en": "Condemnation Ballista"},
+        {"zh": "不朽者火箭", "kind": "Public", "en": "Immortal Rocket Launcher"},
+        {"zh": "克洛诺斯轨道炮", "kind": "Public", "en": "Chronos Railgun"},
+        {"zh": "迪尔厄斯回收车", "kind": "Public", "en": "Darius Recycler"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "13220379104",
+      "items": [
+        {"zh": "心能防空炮战车", "kind": "Public", "en": "Psychic Anti‑Air Tank."},
+        {"zh": "波塞冬战列舰", "kind": "Public", "en": "Poseidon Prism Battleship."},
+        {"zh": "基洛夫空艇", "kind": "Public", "en": "Kirov Airship"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Windows233",
+      "items": [
+        {"zh": "旅行者战车", "kind": "Public", "en": "Traveler Vehicle"},
+        {"zh": "斯巴达导弹", "kind": "Public", "en": "Spartan Missile Carrier"},
+        {"zh": "托卡装甲车", "kind": "Public", "en": "Torka Vehicle"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "2244106363",
+      "items": [
+        {"zh": "斩蛇防空车", "kind": "Public", "en": "Susanoo AA Vehicle"},
+        {"zh": "火龙坦克", "kind": "Public"},
+        {"zh": "粉碎者战车", "kind": "Public", "en": "Grinder Vehicle"},
+        {"zh": "彩云直升机", "kind": "Public", "en": "Colored Cloud Helicopter"},
+        {"zh": "天鹰战机", "kind": "Public", "en": "Sky Eagle Fighter"},
+        {"zh": "磁暴卡车", "kind": "Public", "en": "Tesla Truck"},
+        {"zh": "无畏舰", "kind": "Public", "en": "Dreadnought"},
+        {"zh": "航空母舰", "kind": "Public", "en": "Allied Aircraft Carrier"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "槐楠以北",
+      "items": [
+        {"zh": "米格27战机", "kind": "Public", "en": "Mig‑27."},
+        {"zh": "伊尔攻击机", "kind": "Public", "en": "Il Attack Plane."},
+        {"zh": "潜龙战斗机", "kind": "Public", "en": "Qianlong Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "HoaTuyet",
+      "items": [
+        {"zh": "未来坦克γ", "kind": "Public", "en": "Future Tank γ."},
+        {"zh": "未来坦克Σ", "kind": "Public", "en": "Future Tank Σ"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "g",
+      "items": [
+        {"zh": "天狗战斗机", "kind": "Public", "en": "Tengu Fighter"},
+        {"zh": "天狗机甲", "kind": "Public", "en": "Tengu Mech"},
+        {"zh": "打击者直升机", "kind": "Public", "en": "Striker Helicopter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "布加迪",
+      "items": [
+        {"zh": "地道钻地车", "kind": "Public", "en": "Tunnel Digger"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "China的油鸡队员",
+      "items": [
+        {"zh": "猛禽战机", "kind": "Public", "en": "Raptor Fighter"},
+        {"zh": "闪电轰炸机", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Cort",
+      "items": [
+        {"zh": "超时空采矿车", "kind": "Public", "en": "Chrono Miner"},
+        {"zh": "鹞式战机", "kind": "Public", "en": "Harrier Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Moder.U",
+      "items": [
+        {"zh": "铁翅直升机", "kind": "Public", "en": "Ironwing Attack Helicopter"},
+        {"zh": "尘封轰炸机", "kind": "Public", "en": "Dust Bomber"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "APOCX",
+      "items": [
+        {"zh": "幽灵轰炸机", "kind": "Public", "en": "Spirit Bomber"},
+        {"zh": "伊拉克支援超武飞机", "kind": "Public", "en": "Mig Fighter (Iraqi support superweapon aircraft)"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Quiet",
+      "items": [
+        {"zh": "魔鬼鱼炮艇", "kind": "Public", "en": "Manta Ray Gunboat"},
+        {"zh": "河豚水雷", "kind": "Public", "en": "Pufferfish Mine"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Yukari",
+      "items": [
+        {"zh": "曙光轰炸机", "kind": "Public", "en": "Aurora Bomber."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "书向鸿笺",
+      "items": [
+        {"zh": "飓风坦克", "kind": "Public", "en": "Scourger Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Iniceboatu",
+      "items": [
+        {"zh": "将军战列舰", "kind": "Public", "en": "General-class Battleship"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "JASON",
+      "items": [
+        {"zh": "战斗要塞", "kind": "Public", "en": "Battle Fortress"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "MO2ResourcePack",
+      "items": [
+        {"zh": "天火坦克", "kind": "Public", "en": "Firehawk Tank."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Midian-P",
+      "items": [
+        {"zh": "鲨鱼潜艇", "kind": "Public", "en": "Shark Submarine"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "纯洁の司机",
+      "items": [
+        {"zh": "铁幕支援车", "kind": "Public", "en": "Iron Curtain Support Vehicle."},
+        {"zh": "磁暴快艇", "kind": "Public", "en": "Tesla Gunboat"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "ERES.KI.GAL",
+      "items": [
+        {"zh": "御锋堡垒", "kind": "Public", "en": "Aegis Fortress"},
+        {"zh": "克兰肯护卫舰", "kind": "Public", "en": "Kranken Corvette"},
+        {"zh": "卡欧斯导弹", "kind": "Public", "en": "Chaos Missile"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Yiliikayi·Lin`",
+      "items": [
+        {"zh": "天灾武装直升机", "kind": "Public", "en": "Scourge Attack Helicopter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "DDM",
+      "items": [
+        {"zh": "劫掠者中型坦克", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Fryone",
+      "items": [
+        {"zh": "幽灵采矿车", "kind": "Public", "en": "Ghost Miner"},
+        {"zh": "鞭打者坦克", "kind": "Public", "en": "Lasher Tank"},
+        {"zh": "灰熊坦克升级版", "kind": "Public", "en": "Grizzly Medium Tank - Improved"},
+        {"zh": "外贸犀牛坦克", "kind": "Public", "en": "Export Rhino Tank"},
+        {"zh": "盖特机炮坦克", "kind": "Public", "en": "Gattling Tank"},
+        {"zh": "乌拉诺斯空中炮台", "kind": "Public", "en": "Uranus Aerial Battery"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "YaminoSelyc",
+      "items": [
+        {"zh": "白虎坦克", "kind": "Public", "en": "Baihu Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "糙愰脏",
+      "items": [
+        {"zh": "犀牛坦克", "kind": "Public", "en": "Rhinoceros Tank"},
+        {"zh": "白泽支援战车", "kind": "Public", "en": "Baize Support Vehicle"},
+        {"zh": "亡魂战机", "kind": "Public", "en": "Wraith Fighter"},
+        {"zh": "隐形坦克", "kind": "Public", "en": "Stealth Tank"},
+        {"zh": "开膛手坦克", "kind": "Public", "en": "Ripper Medium Tank."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Zero18",
+      "items": [
+        {"zh": "抹香鲸支援潜艇", "kind": "Public", "en": "Sperm Whale Support Sub"},
+        {"zh": "蛟龙导弹潜艇", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "kiriha2",
+      "items": [
+        {"zh": "坦克杀手", "kind": "Public", "en": "Tank Destroyer"},
+        {"zh": "雪姬防空车", "kind": "Public", "en": "Yukihime AA Vehicle"},
+        {"zh": "神盾巡洋舰", "kind": "Public", "en": "Aegis Cruiser"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "baka_curve",
+      "items": [
+        {"zh": "米歇尔轰炸机", "kind": "Public", "en": "Mitchell Bomber"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "M1Abran",
+      "items": [
+        {"zh": "猎狮坦克", "kind": "Public", "en": "Lion Hunter Medium Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "滑稽磁力棒",
+      "items": [
+        {"zh": "赤炎坦克", "kind": "Public", "en": "Ignis Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Bu7loos",
+      "items": [
+        {"zh": "方棱轰炸机", "kind": "Public", "en": "Angularity Bomber"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "无铭",
+      "items": [
+        {"zh": "米格战机", "kind": "Public", "en": "Mig Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "不吐皮",
+      "items": [
+        {"zh": "威龙战机", "kind": "Public", "en": "Weilong Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "yixi",
+      "items": [
+        {"zh": "起重机车", "kind": "Public", "en": "Heavy Crane"},
+        {"zh": "烈火热能炮", "kind": "Public", "en": "Blaze Thermal Cannon"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Culverin",
+      "items": [
+        {"zh": "海鲲级支援舰", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "zhl1990",
+      "items": [
+        {"zh": "阿库拉级潜艇", "kind": "Public", "en": "Akula Submarine"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "liyigg",
+      "items": [
+        {"zh": "北海巨妖战舰", "kind": "Public", "en": "Kraken Battleship"},
+        {"zh": "毒刺战斗机", "kind": "Public", "en": "Stinger Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Enigma905530256",
+      "items": [
+        {"zh": "海蛇护卫舰", "kind": "Public", "en": "Razor Corvette"},
+        {"zh": "食人鱼潜艇", "kind": "Public", "en": "Shark Submarine"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "纸梦果冻",
+      "items": [
+        {"zh": "隙月火力压制车", "kind": "Public", "en": "Xiyue Fire Support Vehicle"},
+        {"zh": "青枫步战车", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "MudStone",
+      "items": [
+        {"zh": "怨灵突击炮", "kind": "Public", "en": "Wraith Assault Cannon"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "焚风副指挥",
+      "items": [
+        {"zh": "磁能要塞", "kind": "Public", "en": "Tesla Fortress"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "patriceent",
+      "items": [
+        {"zh": "蛮牛支援战车（炮台）", "kind": "Public", "en": "Bison Support Vehicle turret"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "cyanideT",
+      "items": [
+        {"zh": "冥鸦直升机", "kind": "Public", "en": "Plague Helicopter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "暴风硫",
+      "items": [
+        {"zh": "宙斯攻击机", "kind": "Public", "en": "Zeus Bomber"},
+        {"zh": "飞龙战斗机", "kind": "Public", "en": "Drake Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "scelusv",
+      "items": [
+        {"zh": "斯大林之拳", "kind": "Public", "en": "Stalin's Fist"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "misterliu",
+      "items": [
+        {"zh": "先进武装采矿车", "kind": "Public", "en": "Advanced War Miner"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "616525267",
+      "items": [
+        {"zh": "巡猎坦克", "kind": "Public", "en": "Hunt Tank"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "老娘可是最强",
+      "items": [
+        {"zh": "斯大林之拳", "kind": "Public", "en": "Stalin's Fist"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "1300215857",
+      "items": [
+        {"zh": "霹雳火火箭炮", "kind": "Public", "en": "Thunderbolt Rocket Artillery"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Kerbiter",
+      "items": [
+        {"zh": "海啸战舰", "kind": "Public", "en": "Tsunami Battleship"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "稻荷源",
+      "items": [
+        {"zh": "流星防空炮", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "failpen114",
+      "items": [
+        {"zh": "维修无人机", "kind": "Public", "en": "Repair Drone."}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Hoa Tuyết",
+      "items": [
+        {"zh": "突袭驱逐舰", "kind": "Public", "en": "Assault Destroyer"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "MadHQ",
+      "items": [
+        {"zh": "盟军前线阵地车", "kind": "Public", "en": "Allied Forward Base Vehicle"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "kihu",
+      "items": [
+        {"zh": "伊什塔尔空中炮艇", "kind": "Public", "en": "Ishtar Gunship"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "FrysArk01",
+      "items": [
+        {"zh": "戈尔贡之眼", "kind": "Public", "en": "Gorgon's Gaze"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "RWBulbul",
+      "items": [
+        {"zh": "蝗虫战斗机", "kind": "Public", "en": "Locust Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "Sokolov",
+      "items": [
+        {"zh": "暴君战斗机", "kind": "Public", "en": "Tyrant Fighter"}
+      ]
+    },
+    {
+      "group": "Voxels",
+      "name": "NucSpl",
+      "items": [
+        {"zh": "多功能车", "kind": "Public", "en": "Multi-purpose Infantry Fighting Vehicle"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Xuetianyi",
+      "items": [
+        {"zh": "盟军卫星通讯中心", "kind": "Public", "en": "Allied Satellite Communications Center."},
+        {"zh": "电磁脉冲站", "kind": "Public"},
+        {"zh": "地道口", "kind": "Public", "en": "Tunnel Entrance"},
+        {"zh": "空间节点", "kind": "Public", "en": "Space Node"},
+        {"zh": "超时空前线阵地", "kind": "Public", "en": "Chrono Frontline Outpost"},
+        {"zh": "护盾产生器", "kind": "Public", "en": "Shield Generator"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "雷德克里莫",
+      "items": [
+        {"zh": "建筑血条", "kind": "Public", "en": "Building health bars"},
+        {"zh": "苏军UI", "kind": "Public", "en": "Soviet UI"},
+        {"zh": "盟军UI", "kind": "Public", "en": "Allied UI"},
+        {"zh": "大量地图摆件", "kind": "Public", "en": "Numerous decorative map objects"},
+        {"zh": "铁路修正+挡土墙护坡地形", "kind": "Public", "en": "Railway fixes and retaining-wall terrain"},
+        {"zh": "城市高台方向拓展", "kind": "Public", "en": "Additional directions for elevated city terrain"},
+        {"zh": "水平方向溶洞地形", "kind": "Public", "en": "Horizontal cave terrain"},
+        {"zh": "可动红绿灯+可动树木+地形对象石头修正", "kind": "Public", "en": "Animated traffic lights and trees and fixes for terrain rocks"},
+        {"zh": "碎裂水泥地面污染", "kind": "Public", "en": "Cracked concrete ground decals"},
+        {"zh": "时间机器特效", "kind": "Public", "en": "Time Machine special effects"},
+        {"zh": "桶装火", "kind": "Public", "en": "Barrel fire"},
+        {"zh": "雪地版矿石", "kind": "Public", "en": "Snow theater ore"},
+        {"zh": "瓦砾污染", "kind": "Public", "en": "Rubble ground decals"},
+        {"zh": "苏维埃宫", "kind": "Public", "en": "Palace of Soviets"},
+        {"zh": "碎石水路拓展地形", "kind": "Public", "en": "Additional gravel waterway terrain"},
+        {"zh": "PG框架修正", "kind": "Public", "en": "PG framework fixes"},
+        {"zh": "alpha光", "kind": "Public", "en": "Alpha lighting"},
+        {"zh": "四叶草联合军团侧边栏素材", "kind": "Private", "en": "Four-leaf Clover Legion sidebar assets"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Trans_C",
+      "items": [
+        {"zh": "冰霜战斗机甲", "kind": "Public"},
+        {"zh": "掷弹兵", "kind": "Public", "en": "Grenadier"},
+        {"zh": "光棱重装步兵", "kind": "Public", "en": "Prism Heavy Infantry"},
+        {"zh": "科技防御塔系列", "kind": "Public", "en": "Tech defensive tower series"},
+        {"zh": "先锋政委", "kind": "Public", "en": "Vanguard Commissar"},
+        {"zh": "摄魂师", "kind": "Public", "en": "Soulstealer"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "DaubertMotion",
+      "items": [
+        {"zh": "弓箭少女", "kind": "Public", "en": "Archer Maiden"},
+        {"zh": "帝国武士", "kind": "Public", "en": "Imperial Warrior"},
+        {"zh": "游骑士", "kind": "Public", "en": "Peacekeeper"},
+        {"zh": "起重机", "kind": "Public", "en": "Repair Crane"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Medalmonkey",
+      "items": [
+        {"zh": "喷火工兵", "kind": "Public", "en": "Pyro"},
+        {"zh": "挚电步兵", "kind": "Public", "en": "Lightning Shock Trooper"},
+        {"zh": "利刃突击队", "kind": "Public", "en": "Blade Commando"},
+        {"zh": "暗影卫队", "kind": "Public", "en": "Shadow Guard"},
+        {"zh": "影子小队", "kind": "Public", "en": "Shadow Squad"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "cxtian39",
+      "items": [
+        {"zh": "多功能炮台", "kind": "Public", "en": "Multi-purpose Turret"},
+        {"zh": "收割机甲", "kind": "Public", "en": "Reaper Mech"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "ppap11404",
+      "items": [
+        {"zh": "各种动画（火花打击、空域封锁、各种爆炸等）", "kind": "Public", "en": "Various animations, including spark impacts, airspace denial, and explosions"},
+        {"zh": "基地标识", "kind": "Public", "en": "Base markers"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Quantum Ghost",
+      "items": [
+        {"zh": "维修动画", "kind": "Public", "en": "Repair animations"},
+        {"zh": "厄瑞玻斯机场", "kind": "Public", "en": "Erebus Airfield"},
+        {"zh": "废弃车辆覆盖物", "kind": "Public", "en": "Abandoned vehicle overlays"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "MustaphaTR",
+      "items": [
+        {"zh": "盟军发电厂升级：动力涡轮", "kind": "Public", "en": "Allied Power Plant Upgrade: Power Turbine"},
+        {"zh": "盟军闸门", "kind": "Public", "en": "Allied Gate"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "wow4ik81",
+      "items": [
+        {"zh": "矿石精炼器动画", "kind": "Public", "en": "Ore Purifier animation"},
+        {"zh": "盟军采矿场呼吸灯", "kind": "Public", "en": "Pulsing lights for the Allied Ore Refinery"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "膜术师协会",
+      "items": [
+        {"zh": "萤火虫无人机", "kind": "Public"},
+        {"zh": "卡曼奇", "kind": "Public", "en": "Paladin Support Aircraft"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "白杨",
+      "items": [
+        {"zh": "集装箱", "kind": "Public", "en": "Shipping containers"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "QuantumGhost",
+      "items": [
+        {"zh": "科技摆件", "kind": "Public", "en": "Decorative tech structures"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "McPwny",
+      "items": [
+        {"zh": "城市民房", "kind": "Public", "en": "Civilian city houses"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "haaman999",
+      "items": [
+        {"zh": "磁暴线圈", "kind": "Public", "en": "Tesla Coil"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Foehn焚风",
+      "items": [
+        {"zh": "定点炮台", "kind": "Public", "en": "Fixed Gun"},
+        {"zh": "爆炸动画", "kind": "Public", "en": "Explosion animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "knight",
+      "items": [
+        {"zh": "天宇", "kind": "Public", "en": "Tianyu."},
+        {"zh": "秋野星原", "kind": "Public", "en": "Akino Seigen"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Dny",
+      "items": [
+        {"zh": "光棱步兵", "kind": "Public", "en": "Prism Trooper."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "迪克凯特",
+      "items": [
+        {"zh": "信号弹", "kind": "Public", "en": "Signal flare"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "孤帆远影soon",
+      "items": [
+        {"zh": "各种爆炸动画", "kind": "Public", "en": "Various explosion animations"},
+        {"zh": "心灵擢升中心", "kind": "Public", "en": "Psychic Ascension Hub"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "IcePelosi",
+      "items": [
+        {"zh": "铁幕卫队", "kind": "Public", "en": "Iron Curtain Guard"},
+        {"zh": "超级磁暴线圈", "kind": "Public", "en": "Super Tesla Coil"},
+        {"zh": "邪恶机器人", "kind": "Public", "en": "Evil Robot"},
+        {"zh": "女皇级母舰", "kind": "Public", "en": "Queen-class Mothership"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Mc孤狼君",
+      "items": [
+        {"zh": "阿尔法小队", "kind": "Public", "en": "Alpha Squad"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "raminator",
+      "items": [
+        {"zh": "游击小队", "kind": "Public", "en": "Guerrilla"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Nooze",
+      "items": [
+        {"zh": "苏军要塞炮", "kind": "Public", "en": "Fortress Gun"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Bu7loos",
+      "items": [
+        {"zh": "探测塔", "kind": "Public", "en": "Detection Tower"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "萌新一么",
+      "items": [
+        {"zh": "单位血条", "kind": "Public", "en": "Unit health bars"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "比那名居天子",
+      "items": [
+        {"zh": "原版特效改色", "kind": "Public", "en": "Recolors of original special effects"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "StormDriver",
+      "items": [
+        {"zh": "重装大兵", "kind": "Public", "en": "Guardian GI"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Firelaw",
+      "items": [
+        {"zh": "护盾动画", "kind": "Public", "en": "Shield animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Alaricccc",
+      "items": [
+        {"zh": "爆炸动画", "kind": "Public", "en": "Explosion animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Nevermore",
+      "items": [
+        {"zh": "合成缸", "kind": "Public", "en": "Synthesis Vault."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "巧克力威化脆脆鲨（CCS_qkl）",
+      "items": [
+        {"zh": "超武侧边栏pcx素材", "kind": "Public", "en": "Superweapon sidebar PCX assets"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "ATinyMOD",
+      "items": [
+        {"zh": "可部署的超时空军团兵", "kind": "Public", "en": "Deployable Chrono Legionnaire"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "MadHQ",
+      "items": [
+        {"zh": "厄瑞玻斯矿石精炼厂", "kind": "Public", "en": "Erebus Ore Refinery"},
+        {"zh": "盟军前线阵地", "kind": "Public", "en": "Allied Forward Base"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "DarkZimmer550 & Nooze",
+      "items": [
+        {"zh": "苏军机场", "kind": "Public", "en": "Soviet Airfield."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Omega Bolt & Mig Eater",
+      "items": [
+        {"zh": "盟军空指部", "kind": "Public", "en": "Allied Air Command"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Omega Bolt",
+      "items": [
+        {"zh": "平原地形", "kind": "Public", "en": "Plains terrain"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Lao-Tze & lsraphel",
+      "items": [
+        {"zh": "契特卡伊", "kind": "Public", "en": "Chitzkoi"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "风行云/Knight",
+      "items": [
+        {"zh": "激光飞行兵", "kind": "Public", "en": "Laser Flying Soldier"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "lsraphel",
+      "items": [
+        {"zh": "鱼叉机炮兵", "kind": "Public", "en": "Harpoon Gunner"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "kenosis",
+      "items": [
+        {"zh": "毒爆虱", "kind": "Public", "en": "Bloatick"},
+        {"zh": "寂静猎手", "kind": "Public", "en": "Silent Hunter"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "凌风之云awa",
+      "items": [
+        {"zh": "单位血条改进", "kind": "Private", "en": "Improved unit health bars"},
+        {"zh": "侧边栏迷你建造条", "kind": "Private", "en": "Compact sidebar production progress bar"},
+        {"zh": "科技建筑指示动画", "kind": "Private", "en": "Tech building indicator animations"},
+        {"zh": "任务载入界面素材", "kind": "Private", "en": "Mission loading screen assets"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "云游四海",
+      "items": [
+        {"zh": "单位选择框", "kind": "Private", "en": "Unit selection boxes"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "GreatSword_高",
+      "items": [
+        {"zh": "AE动画", "kind": "Public", "en": "Attach-effect animations"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Corvo",
+      "items": [
+        {"zh": "核爆卡车", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Loongrise",
+      "items": [
+        {"zh": "心灵震荡塔", "kind": "Public", "en": "Psionic Shock Tower"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "深蓝de写轮眼",
+      "items": [
+        {"zh": "步兵碎片动画", "kind": "Public", "en": "Infantry debris animations"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Lec2002",
+      "items": [
+        {"zh": "苏军间谍", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "wxj123",
+      "items": [
+        {"zh": "终焉审判者", "kind": "Public", "en": "Doomsday Inquisitor"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Vinifera7",
+      "items": [
+        {"zh": "苏军闸门", "kind": "Public", "en": "Soviet Gate"},
+        {"zh": "厄瑞玻斯闸门", "kind": "Public", "en": "Erebus Gate"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "MasterHaosis",
+      "items": [
+        {"zh": "雷尼尔", "kind": "Public", "en": "Rainear"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Quiet",
+      "items": [
+        {"zh": "幽灵", "kind": "Public", "en": "Ghost"},
+        {"zh": "卡西利奥", "kind": "Public", "en": "Casilio"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "DonutArnold",
+      "items": [
+        {"zh": "爆炸动画", "kind": "Public", "en": "Explosion animation"},
+        {"zh": "喷火动画", "kind": "Public", "en": "Flamethrower animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Volkov_T",
+      "items": [
+        {"zh": "厄瑞玻斯心能塔", "kind": "Public", "en": "Erebus Psionic Cannon"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "QuantumGhost",
+      "items": [
+        {"zh": "各种爆炸特效", "kind": "Public", "en": "Various explosion effects"},
+        {"zh": "音波突击炮抛射体及弹头动画", "kind": "Public", "en": "Sonic Assault Cannon projectile and warhead animations"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Anti-Surface",
+      "items": [
+        {"zh": "各种爆炸特效", "kind": "Public", "en": "Various explosion effects"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "SirlerK",
+      "items": [
+        {"zh": "一套地形", "kind": "Public", "en": "Terrain set"},
+        {"zh": "悬崖地形补充 - 垂直方向", "kind": "Public", "en": "Additional cliff terrain for the vertical orientation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "cyanideT",
+      "items": [
+        {"zh": "原版月球地形扩充", "kind": "Public", "en": "Expanded original lunar terrain"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "KAF",
+      "items": [
+        {"zh": "月球的室内悬崖地形", "kind": "Public", "en": "Indoor cliff terrain for lunar maps"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Fryone",
+      "items": [
+        {"zh": "苏盟军兵营开门动画", "kind": "Public", "en": "Door-opening animations for the Soviet Barracks and Allied Barracks"},
+        {"zh": "核子反应炉烟雾动画", "kind": "Public", "en": "Nuclear Reactor smoke animation"},
+        {"zh": "盖特机炮炮塔", "kind": "Public", "en": "Gattling Cannon turret"},
+        {"zh": "心控动画", "kind": "Public", "en": "Mind control animation"},
+        {"zh": "盟军兵营动画", "kind": "Public", "en": "Allied Barracks animation"},
+        {"zh": "箱子动画", "kind": "Public", "en": "Crate animations"},
+        {"zh": "应急碉堡", "kind": "Public", "en": "Emergency Bunker"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Yosef Anan",
+      "items": [
+        {"zh": "两个旗帜", "kind": "Public", "en": "Two flags"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Apollo",
+      "items": [
+        {"zh": "原版动画重制", "kind": "Public", "en": "Remastered original animations"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Volkov_T-666",
+      "items": [
+        {"zh": "爆炸特效", "kind": "Public", "en": "Explosion effects"},
+        {"zh": "单位受维修动画", "kind": "Public", "en": "Effects for units being repaired"},
+        {"zh": "生化反应炉动画", "kind": "Public", "en": "Bio Reactor animation"},
+        {"zh": "冷冻直升机", "kind": "Public", "en": "Cryo Copter."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "snmiglight & Morton & Volkov T-666",
+      "items": [
+        {"zh": "建造读条动画", "kind": "Public", "en": "Production progress bar animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Graion Dilach",
+      "items": [
+        {"zh": "盟军发电厂动画", "kind": "Public", "en": "Allied Power Plant animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "snmiglight",
+      "items": [
+        {"zh": "建造格子", "kind": "Public", "en": "Building placement grid"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "牛了个奶",
+      "items": [
+        {"zh": "新城市单格水上道路地形块", "kind": "Public", "en": "New single-tile urban road over water"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "s-per",
+      "items": [
+        {"zh": "震荡突击队", "kind": "Public", "en": "Concussion Commando"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "戴玲子",
+      "items": [
+        {"zh": "艾琳", "kind": "Public", "en": "Aileen"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "mlcc520",
+      "items": [
+        {"zh": "火焰喷射塔", "kind": "Public", "en": "Soviet Flame Tower."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "狼族之心",
+      "items": [
+        {"zh": "苏军船坞建造动画改进", "kind": "Public", "en": "Improved Soviet Naval Shipyard construction animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "QuantumGhost",
+      "items": [
+        {"zh": "音波突击炮抛射体", "kind": "Public", "en": "Sonic Assault Cannon projectile"},
+        {"zh": "弹头动画", "kind": "Public", "en": "Warhead animation"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "SPCNZ114",
+      "items": [
+        {"zh": "赤先锋", "kind": "Public", "en": "Red Vanguard"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "DaFool",
+      "items": [
+        {"zh": "灵魂操控者", "kind": "Public", "en": "Soul Manipulator"},
+        {"zh": "辐射突击者", "kind": "Public", "en": "Radiation Assaulter"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "暴风硫",
+      "items": [
+        {"zh": "战地情报局", "kind": "Public", "en": "Field Intelligence Bureau."}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "巧克力威化脆脆鲨（CCS_qkl）",
+      "items": [
+        {"zh": "地热发电厂", "kind": "Public", "en": "Geothermal Power Plant"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "eqgaobingzun",
+      "items": [
+        {"zh": "豌豆射手", "kind": "Public", "en": "Peashooter"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "SMxReaver",
+      "items": [
+        {"zh": "四叶草发电站", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "OverWatch",
+      "items": [
+        {"zh": "特务攻击动画", "kind": "Public", "en": "Agent attack animation"},
+        {"zh": "病毒研究所", "kind": "Public"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "Droke",
+      "items": [
+        {"zh": "迷幻塔", "kind": "Public", "en": "Mirage Tower"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "啦啦怪",
+      "items": [
+        {"zh": "谭雅", "kind": "Public", "en": "Tanya"}
+      ]
+    },
+    {
+      "group": "Sprites",
+      "name": "小行星",
+      "items": [
+        {"zh": "心灵支配超武动画", "kind": "Private", "en": "Mind Domination superweapon animation"},
+        {"zh": "凝固汽油弹动画", "kind": "Private", "en": "Napalm bomb animation"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "红警采矿车",
+      "items": [
+        {"zh": "(6)资源争夺战2023", "kind": "Private", "en": "(6) Resource Battle 2023"},
+        {"zh": "(4)一大块岛屿", "kind": "Private", "en": "(4) A Big Island"},
+        {"zh": "(6)城市攻防战", "kind": "Private", "en": "(6) City Offense and Defense"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "云游四海",
+      "items": [
+        {"zh": "（2）无限岛", "kind": "Private", "en": "(2) Infinite Island"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "Stocking",
+      "items": [
+        {"zh": "（2）镜像", "kind": "Public", "en": "(2) Mirror"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "Wanbohan2000",
+      "items": [
+        {"zh": "（8）罪恶都市", "kind": "Public", "en": "(8) Vice City"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "槐楠以北",
+      "items": [
+        {"zh": "(3)华盛顿", "kind": "Public", "en": "(3) Washington"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "风之哀意",
+      "items": [
+        {"zh": "(2)公平对决", "kind": "Public", "en": "(2) Fair Duel"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "IDCK",
+      "items": [
+        {"zh": "(8)梦醒时分", "kind": "Public", "en": "(8) Dream Awake"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "poi150",
+      "items": [
+        {"zh": "(8)寸土必争", "kind": "Public", "en": "(8) Contested Land"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "yuuka-muse",
+      "items": [
+        {"zh": "(8)半边对决2", "kind": "Public", "en": "(8) Half-Side Duel 2"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "shekolevsky",
+      "items": [
+        {"zh": "(8)未知区域", "kind": "Public", "en": "(8) Unknown Area"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "笑面教授",
+      "items": [
+        {"zh": "(6)一次性的路", "kind": "Public", "en": "(6) Disposable Way"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "MadHQ",
+      "items": [
+        {"zh": "RA2原版复刻战役V3", "kind": "Public", "en": "Original Red Alert 2 campaigns remade, version 3"}
+      ]
+    },
+    {
+      "group": "Maps",
+      "name": "zixiany",
+      "items": [
+        {"zh": "四张遭遇战1v1地图", "kind": "Public", "en": "Four 1v1 skirmish maps"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "云游四海",
+      "items": [
+        {"zh": "子阵营国旗与载入图", "kind": "Private", "en": "Subfaction flags and loading screens"},
+        {"zh": "四叶草联合军团logo", "kind": "Private", "en": "Four-leaf Clover Legion logo"},
+        {"zh": "mod客户端的加载界面", "kind": "Private", "en": "Mod client loading screen"},
+        {"zh": "本mod的logo", "kind": "Private", "en": "Mod logo"},
+        {"zh": "三首音乐（曙光、黎明之刻、击碎黑暗）", "kind": "Private", "en": "Three music tracks (First Light, Moment of Dawn, and Shatter the Darkness)"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "Reincar",
+      "items": [
+        {"zh": "开膛手坦克单位语音", "kind": "Public", "en": "Ripper Medium Tank voice lines"},
+        {"zh": "基因射线车单位语音", "kind": "Public", "en": "Gene Tamperer voice lines"},
+        {"zh": "泰坦重型坦克单位语音", "kind": "Public", "en": "Titan Heavy Tank voice lines"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "神盾滑稽舰",
+      "items": [
+        {"zh": "激光飞行兵语音", "kind": "Public", "en": "Laser Flying Soldier voice lines"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "Artizy2333",
+      "items": [
+        {"zh": "EVA语音", "kind": "Public", "en": "EVA voice lines"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "flactine",
+      "items": [
+        {"zh": "单位受损EVA语音", "kind": "Public", "en": "EVA voice lines for unit damage"},
+        {"zh": "IFV维修语音", "kind": "Public", "en": "IFV repair voice lines"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "ruanhuhu",
+      "items": [
+        {"zh": "修复客户端CNC大厅的创建房间界面素材缺失的bug", "kind": "Other", "en": "Fixed missing assets in the CnCNet lobby's Create Game dialog."}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "凌风之云awa",
+      "items": [
+        {"zh": "“Enemy capture our building.”EVA语音", "kind": "Private", "en": "“Enemy capture our building.” EVA voice line"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "Alex06、DonutArnold、ErastusMercy、苍琅雪、Red Alert Jake",
+      "items": [
+        {"zh": "三阵营建造厂图标", "kind": "Public", "en": "Construction Yard icons for the three factions"}
+      ]
+    },
+    {
+      "group": "Other",
+      "name": "河野姬若",
+      "items": [
+        {"zh": "红箭导弹车语音", "kind": "Private", "en": "Red Arrow Missile Carrier voice lines"},
+        {"zh": "库可夫级导弹艇语音", "kind": "Private", "en": "Kukov-class Missile Boat voice lines"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "Toveena",
+      "items": [
+        {"zh": "部分代码借鉴", "kind": "Public", "en": "Provided code used as a reference"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "AlexB",
+      "items": [
+        {"zh": "Ares平台", "kind": "Public", "en": "Ares engine extension"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "Phobos团队及其社区、绯红热茶、航味麻酱",
+      "items": [
+        {"zh": "Phobos-Recya平台", "kind": "Other", "url": "https://github.com/CrimRecya/Phobos-Mix", "en": "Phobos-Recya engine extension"}
+      ],
+      "nameEn": "Phobos Team and Community, 绯红热茶, 航味麻酱"
+    },
+    {
+      "group": "Platforms",
+      "name": "CnC Net Client制作组",
+      "items": [
+        {"zh": "客户端", "kind": "Other", "url": "https://github.com/CnCNet/xna-cncnet-client", "en": "CnCNet Client"},
+        {"zh": "CnCNet-Spawner", "kind": "Other", "url": "https://github.com/CnCNet/yrpp-spawner", "en": "CnCNet-Spawner"},
+        {"zh": "启动器", "kind": "Other", "url": "https://github.com/CnCNet/xna-cncnet-client-launcher", "en": "CnCNet Client Launcher"}
+      ],
+      "nameEn": "CnCNet Client Team"
+    },
+    {
+      "group": "Platforms",
+      "name": "万物互通整合包（EC）开发组",
+      "items": [
+        {"zh": "钢铁之锤", "kind": "Other", "en": "钢铁之锤"},
+        {"zh": "Sidoupiar", "kind": "Other", "en": "Sidoupiar"},
+        {"zh": "航味麻酱", "kind": "Other", "en": "航味麻酱"},
+        {"zh": "绯红热茶", "kind": "Other", "en": "绯红热茶"},
+        {"zh": "头猫", "kind": "Other", "en": "头猫"}
+      ],
+      "nameEn": "EC Development Team"
+    },
+    {
+      "group": "Platforms",
+      "name": "WingHwy",
+      "items": [
+        {"zh": "RBPolish平台", "kind": "Public", "en": "RBPolish engine extension"},
+        {"zh": "Vcycle平台", "kind": "Public", "en": "Vcycle engine extension"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "Handama、secsome",
+      "items": [
+        {"zh": "Fa2sp（HDM Edition）", "kind": "Other", "url": "https://github.com/handama/FA2sp", "en": "FA2sp (HDM Edition)"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "头猫",
+      "items": [
+        {"zh": "ReShade插件", "kind": "Public", "en": "ReShade plug-in"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "云游四海、小行星、凌风之云awa",
+      "items": [
+        {"zh": "Kaleidoscope平台", "kind": "Public", "en": "Kaleidoscope engine extension"}
+      ]
+    },
+    {
+      "group": "Platforms",
+      "name": "Westwood Studios",
+      "items": [
+        {"zh": "西木工作室开发了红色警戒2，没有他们，就没有这个MOD", "kind": "Other", "en": "Westwood Studios developed Red Alert 2, which made this mod possible."}
+      ]
+    }
+  ]
+}

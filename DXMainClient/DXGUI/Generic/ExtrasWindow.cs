@@ -2,6 +2,7 @@ using ClientCore;
 using ClientGUI;
 using DTAClient.Domain;
 using ClientCore.Extensions;
+using ClientCore.I18N;
 using Microsoft.Xna.Framework;
 using Rampastring.XNAUI;
 using Rampastring.Tools;
@@ -15,6 +16,7 @@ namespace DTAClient.DXGUI.Generic
     {
         private StatisticsWindow statisticsWindow;
         private TechTreeWindow techTreeWindow;
+        private CreditsWindow creditsWindow;
 
         public ExtrasWindow(WindowManager windowManager, StatisticsWindow statisticsWindow) : base(windowManager)
         {
@@ -59,14 +61,15 @@ namespace DTAClient.DXGUI.Generic
             base.Initialize();
 
             if (string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
-                AddTechTreeButton(btnExStatistics, btnExCancel);
+                AddResourceButtons(btnExStatistics, btnExCredits, btnExCancel);
 
             CenterOnParent();
             UseWindowMotion(new Vector2(0, 14), 170f);
         }
 
-        private void AddTechTreeButton(XNAClientButton template, XNAClientButton cancel)
+        private void AddResourceButtons(XNAClientButton template, XNAClientButton credits, XNAClientButton cancel)
         {
+            credits.Text = Translation.Instance.LocaleCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "鸣谢名单" : "Credits";
             int gap = Math.Max(12, template.Height / 3);
             int bottom = Children.OfType<XNAClientButton>()
                 .Where(button => button.Visible && button != cancel)
@@ -83,12 +86,31 @@ namespace DTAClient.DXGUI.Generic
                 TextColorHover = template.TextColorHover,
                 ClientRectangle = new Rectangle(template.X, bottom + gap, template.Width, template.Height)
             };
-            if (cancel.Visible && cancel.ClientRectangle.Intersects(button.ClientRectangle))
-                cancel.Y = button.Bottom + gap;
-
-            Height = Math.Max(Height, Math.Max(button.Bottom, cancel.Bottom) + 12);
             button.LeftClick += BtnExTechTree_LeftClick;
             AddChild(button);
+
+            if (!credits.Visible || credits.Width <= 0 || credits.Height <= 0)
+            {
+                int rightColumn = Children.OfType<XNAClientButton>()
+                    .Where(child => child.Visible && child != cancel && child.X >= template.Right + gap)
+                    .Select(child => child.X).DefaultIfEmpty(-1).Min();
+                bool fitsBesideTree = rightColumn >= 0 && rightColumn + template.Width <= Width - 12;
+                credits.ClientRectangle = new Rectangle(fitsBesideTree ? rightColumn : template.X,
+                    fitsBesideTree ? button.Y : button.Bottom + gap, template.Width, template.Height);
+                credits.IdleTexture = template.IdleTexture;
+                credits.HoverTexture = template.HoverTexture;
+                credits.HoverSoundEffect = template.HoverSoundEffect;
+                credits.FontIndex = template.FontIndex;
+                credits.TextColorIdle = template.TextColorIdle;
+                credits.TextColorHover = template.TextColorHover;
+                credits.Enable();
+            }
+
+            if (cancel.Visible && (cancel.ClientRectangle.Intersects(button.ClientRectangle) ||
+                cancel.ClientRectangle.Intersects(credits.ClientRectangle)))
+                cancel.Y = Math.Max(button.Bottom, credits.Bottom) + gap;
+
+            Height = Math.Max(Height, Math.Max(Math.Max(button.Bottom, credits.Bottom), cancel.Bottom) + 12);
         }
 
         private void BtnExTechTree_LeftClick(object sender, EventArgs e)
@@ -128,7 +150,20 @@ namespace DTAClient.DXGUI.Generic
 
         private void BtnExCredits_LeftClick(object sender, EventArgs e)
         {
-            ProcessLauncher.StartShellProcess(ClientConfiguration.Instance.CreditsURL);
+            if (!string.Equals(ClientConfiguration.Instance.LongGameName, "War of Dawn", StringComparison.OrdinalIgnoreCase))
+            {
+                ProcessLauncher.StartShellProcess(ClientConfiguration.Instance.CreditsURL);
+                return;
+            }
+
+            if (creditsWindow == null)
+            {
+                creditsWindow = new CreditsWindow(WindowManager, Enable);
+                DarkeningPanel.AddAndInitializeWithControl(WindowManager, creditsWindow);
+            }
+
+            Disable();
+            creditsWindow.Open();
         }
 
         private void BtnExCancel_LeftClick(object sender, EventArgs e)
