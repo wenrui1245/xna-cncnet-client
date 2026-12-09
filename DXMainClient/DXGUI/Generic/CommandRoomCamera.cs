@@ -81,11 +81,7 @@ internal sealed class CommandRoomCamera : IDisposable
         return new Vector3(0f, StandingHeight, 0f) + ray * (-StandingHeight / ray.Y);
     }
 
-    public static Vector3 ProjectorPoint(float x, float y, float distance)
-    {
-        Vector3 ray = ArtRay(x, y);
-        return new Vector3(0f, StandingHeight, 0f) + ray * (-distance / ray.Z);
-    }
+    public static Vector3 ProjectorPoint(float x, float y) => TraceArt(x, y);
 
     private static Vector3 TraceArt(float x, float y)
     {

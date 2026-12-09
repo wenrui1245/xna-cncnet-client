@@ -18,7 +18,7 @@ internal sealed class CommandRoomTerrain : IDisposable
         CommandRoomCamera.TablePoint(672f, 275f), CommandRoomCamera.TablePoint(686f, 231f),
         CommandRoomCamera.TablePoint(818f, 117f), CommandRoomCamera.TablePoint(886f, 181f)
     ];
-    private static readonly Vector3 Emitter = CommandRoomCamera.ProjectorPoint(960f, 105f, 1.97f);
+    private static readonly Vector3 Emitter = CommandRoomCamera.ProjectorPoint(960f, 105f);
     private static readonly Vector2[] Markers = [new(0.26f, 0.31f), new(0.565f, 0.105f), new(0.80f, 0.44f)];
     private static readonly Ridge[] Ridges =
     [
