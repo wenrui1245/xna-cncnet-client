@@ -706,7 +706,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             sb.Append(RandomSeed);
             sb.Append(Map?.SHA1 ?? string.Empty);
-            sb.Append(GameMode?.Name ?? string.Empty);
+            sb.Append(GameModeNames.ForNetwork(GameModeMap));
             sb.Append(FrameSendRate);
             sb.Append(Convert.ToInt32(RemoveStartingLocations));
             sb.Append(ddDifficulty?.SelectedIndex ?? -1);
@@ -1150,7 +1150,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             RandomSeed = randomSeed;
 
             string mapSHA1 = parts[parts.Length - (GAME_OPTION_SPECIAL_FLAG_COUNT - 1)];
-            string gameMode = parts[parts.Length - (GAME_OPTION_SPECIAL_FLAG_COUNT - 2)];
+            string gameMode = GameModeNames.Canonical(parts[parts.Length - (GAME_OPTION_SPECIAL_FLAG_COUNT - 2)]);
 
             GameModeMap gameModeMap = GameModeMaps.FirstOrDefault(gmm => gmm.GameMode.Name == gameMode && gmm.Map.SHA1 == mapSHA1);
 

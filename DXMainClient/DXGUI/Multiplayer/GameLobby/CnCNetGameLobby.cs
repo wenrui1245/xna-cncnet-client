@@ -1924,7 +1924,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             sb.Append(Convert.ToInt32(Map?.Official ?? false));
             sb.Append(Map?.SHA1 ?? string.Empty);
-            sb.Append(GameMode?.Name ?? string.Empty);
+            sb.Append(GameModeNames.ForNetwork(GameModeMap));
             sb.Append(FrameSendRate);
             sb.Append(MaxAhead);
             sb.Append(ProtocolVersion);
@@ -1964,7 +1964,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             string mapSHA1 = parts[partIndex + 1];
 
-            string gameMode = parts[partIndex + 2];
+            string gameMode = GameModeNames.Canonical(parts[partIndex + 2]);
 
             int frameSendRate = Conversions.IntFromString(parts[partIndex + 3], FrameSendRate);
             if (frameSendRate != FrameSendRate)

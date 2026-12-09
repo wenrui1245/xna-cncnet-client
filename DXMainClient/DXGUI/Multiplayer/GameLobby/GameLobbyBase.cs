@@ -560,17 +560,8 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         private bool ShouldShowMapInCurrentFilter(Map map)
         {
-            if (map?.GameModes == null || gameModeMapFilter == null)
-                return false;
-
-            return map.GameModes.Any(gameModeName =>
-            {
-                var gameMode = MapLoader.GameModes.FirstOrDefault(gm => gm.Name == gameModeName);
-                if (gameMode == null) return false;
-
-                return gameModeMapFilter.GetGameModeMaps().Any(gmm =>
-                    gmm.GameMode.Name == gameMode.Name && gmm.Map.SHA1 == map.SHA1);
-            });
+            return map != null && gameModeMapFilter != null &&
+                gameModeMapFilter.GetGameModeMaps().Any(gmm => gmm.Map == map);
         }
 
         private static XNADropDownItem CreateGameFilterItem(string text, GameModeMapFilter filter)

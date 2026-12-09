@@ -103,7 +103,7 @@ namespace DTAClient.Domain.Multiplayer
             IniSection section = forcedOptionsIni.GetSection(Name) ?? new IniSection(Name);
 
             UntranslatedUIName = section.GetStringValue("UIName", Name);
-            UIName = UntranslatedUIName.L10N($"INI:GameModes:{Name}:UIName");
+            UIName = GameModeNames.Translate(Name, UntranslatedUIName);
 
             InitializeBaseSettingsFromIniSection(section, isCustomMap: false);
 

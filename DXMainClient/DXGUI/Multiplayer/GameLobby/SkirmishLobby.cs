@@ -410,6 +410,14 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
                 gameModeMapFilterName = skirmishSettingsIni.GetStringValue("Settings", "GameMode", string.Empty); // legacy
 
             var gameModeMapFilter = ddGameModeMapFilter.Items.Find(i => i.Text == gameModeMapFilterName)?.Tag as GameModeMapFilter;
+            if (gameModeMapFilter == null)
+            {
+                string modeName = GameModeNames.Canonical(gameModeMapFilterName);
+                GameMode mode = GameModeMaps.GameModes.FirstOrDefault(gm => gm.Name == modeName);
+                if (mode != null)
+                    gameModeMapFilter = ddGameModeMapFilter.Items.Find(i => i.Text == mode.UIName)?.Tag as GameModeMapFilter;
+            }
+
             if (gameModeMapFilter == null || !gameModeMapFilter.Any())
                 gameModeMapFilter = GetDefaultGameModeMapFilter();
 

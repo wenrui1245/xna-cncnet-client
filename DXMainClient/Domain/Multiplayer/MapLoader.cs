@@ -120,7 +120,8 @@ namespace DTAClient.Domain.Multiplayer
         /// <summary>
         /// List of gamemodes allowed to be used on custom maps in order for them to display in map list.
         /// </summary>
-        private string[] AllowedGameModes = ClientConfiguration.Instance.AllowedCustomGameModes.Split(',');
+        private readonly string[] allowedGameModes = ClientConfiguration.Instance.AllowedCustomGameModes
+            .Split(',').Select(GameModeNames.Canonical).ToArray();
 
         public const int MapPreviewCacheCapacity = 100;
 
@@ -183,6 +184,7 @@ namespace DTAClient.Domain.Multiplayer
             tileDataCache.Value.Save();
 
             Logger.Log("MapLoader: Post-processing game mode map collections.");
+            MigrateGameModeFavorites();
             PublishSnapshot(_initialGameModes);
             _initialGameModes = null;
 
@@ -529,8 +531,8 @@ namespace DTAClient.Domain.Multiplayer
             {
                 foreach (string key in gameModes)
                 {
-                    string gameModeName = mpMapsIni.GetStringValue(GameModesSection, key, string.Empty);
-                    if (!string.IsNullOrEmpty(gameModeName))
+                    string gameModeName = GameModeNames.Canonical(mpMapsIni.GetStringValue(GameModesSection, key, string.Empty));
+                    if (!string.IsNullOrEmpty(gameModeName) && !_initialGameModes.Any(mode => mode.Name == gameModeName))
                     {
                         GameMode gm = new GameMode(gameModeName);
                         _initialGameModes.Add(gm);
@@ -817,13 +819,14 @@ namespace DTAClient.Domain.Multiplayer
 
                 foreach (string gameModeAlias in gameModeAliases)
                 {
-                    if (!map.Official && !(AllowedGameModes.Contains(gameMode) || AllowedGameModes.Contains(gameModeAlias)))
+                    string modeName = GameModeNames.Canonical(gameModeAlias);
+                    if (!map.Official && !(allowedGameModes.Contains(GameModeNames.Canonical(gameMode)) || allowedGameModes.Contains(modeName)))
                         continue;
 
-                    GameMode gm = gameModes.FirstOrDefault(g => g.Name == gameModeAlias);
+                    GameMode gm = gameModes.FirstOrDefault(g => g.Name == modeName);
                     if (gm == null)
                     {
-                        gm = new GameMode(gameModeAlias);
+                        gm = new GameMode(modeName);
                         gameModes.Add(gm);
                     }
 
@@ -831,14 +834,50 @@ namespace DTAClient.Domain.Multiplayer
                     if (!map.Official && !new GameModeMap(gm, map).CheckIsValid())
                         continue;
 
-                    gm.Maps.Add(map);
                     added = true;
+                    if (gm.Maps.Contains(map))
+                        continue;
+
+                    gm.Maps.Add(map);
                     if (enableLogging)
                         Logger.Log("AddMapToGameModes: Added map " + map.UntranslatedName + " to game mode " + gm.Name);
                 }
             }
 
             return added;
+        }
+
+        private static void MigrateGameModeFavorites()
+        {
+            if (!GameModeNames.MergeBattleModes)
+                return;
+
+            var settings = UserINISettings.Instance;
+            var favorites = settings.FavoriteMaps;
+            bool changed = false;
+
+            for (int i = favorites.Count - 1; i >= 0; i--)
+            {
+                string favorite = favorites[i];
+                int separator = favorite.LastIndexOf(':');
+                if (separator < 0)
+                    continue;
+
+                string previousMode = favorite.Substring(separator + 1);
+                string modeName = GameModeNames.Canonical(previousMode);
+                if (modeName == previousMode)
+                    continue;
+
+                string replacement = favorite.Substring(0, separator + 1) + modeName;
+                if (favorites.Contains(replacement))
+                    favorites.RemoveAt(i);
+                else
+                    favorites[i] = replacement;
+                changed = true;
+            }
+
+            if (changed)
+                settings.WriteFavoriteMaps();
         }
 
         /// <summary>

@@ -624,14 +624,15 @@ namespace DTAClient.DXGUI.Generic
             for (int i = 0; i < gameCount; i++)
             {
                 MatchStatistics ms = sm.GetMatchByIndex(i);
-                if (!gameModes.Contains(ms.GameMode))
-                    gameModes.Add(ms.GameMode);
+                string modeName = GameModeNames.Canonical(ms.GameMode);
+                if (!gameModes.Contains(modeName))
+                    gameModes.Add(modeName);
             }
 
             gameModes.Sort();
 
             foreach (string gm in gameModes)
-                cmbGameModeFilter.AddItem(new XNADropDownItem { Text = gm.L10N($"INI:GameModes:{gm}:UIName"), Tag = gm });
+                cmbGameModeFilter.AddItem(new XNADropDownItem { Text = GameModeNames.Translate(gm, gm), Tag = gm });
 
             cmbGameModeFilter.SelectedIndex = 0;
         }
@@ -680,7 +681,8 @@ namespace DTAClient.DXGUI.Generic
                 info.Add(mapLoader.TranslatedMapNames.ContainsKey(ms.MapName)
                     ? mapLoader.TranslatedMapNames[ms.MapName]
                     : ms.MapName);
-                info.Add(ms.GameMode.L10N($"INI:GameModes:{ms.GameMode}:UIName"));
+                string modeName = GameModeNames.Canonical(ms.GameMode);
+                info.Add(GameModeNames.Translate(modeName, modeName));
                 if (ms.AverageFPS == 0)
                     info.Add("-");
                 else
@@ -841,7 +843,7 @@ namespace DTAClient.DXGUI.Generic
                 // "All" doesn't have a tag but that doesn't matter since 0 is not checked
                 var gameMode = (string)cmbGameModeFilter.Items[cmbGameModeFilter.SelectedIndex].Tag;
 
-                if (ms.GameMode != gameMode)
+                if (GameModeNames.Canonical(ms.GameMode) != gameMode)
                     return;
             }
 
