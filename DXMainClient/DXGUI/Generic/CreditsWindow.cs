@@ -49,8 +49,10 @@ internal sealed class CreditsWindow(WindowManager windowManager, Action returnTo
         detailsLabel = AddCaption("lblCreditsDetails", Label("贡献内容", "Contributions"), MutedColor);
         linkHost = AddCaption("lblCreditsLinkHost", string.Empty, MutedColor);
         rankingNote = AddCaption("lblCreditsNote", Label("排名不分先后", "Listed in no particular order"), MutedColor);
-        contributors = AddList("lbCreditsContributors");
-        items = AddList("lbCreditsItems");
+        contributors = new ContributorListBox(WindowManager);
+        AddList(contributors, "lbCreditsContributors", 24);
+        items = new XNAListBox(WindowManager);
+        AddList(items, "lbCreditsItems", 27);
         contributors.SelectedIndexChanged += (_, _) => ShowContributor();
         items.SelectedIndexChanged += (_, _) => UpdateLink();
 
@@ -133,19 +135,15 @@ internal sealed class CreditsWindow(WindowManager windowManager, Action returnTo
         return caption;
     }
 
-    private XNAListBox AddList(string name)
+    private void AddList(XNAListBox list, string name, int lineHeight)
     {
-        var list = new XNAListBox(WindowManager)
-        {
-            Name = name,
-            LineHeight = 27,
-            AllowMultiLineItems = true,
-            TextBorderDistance = 10,
-            BackgroundTexture = AssetLoader.CreateTexture(new Color(12, 28, 42), 1, 1),
-            PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED,
-        };
+        list.Name = name;
+        list.LineHeight = lineHeight;
+        list.AllowMultiLineItems = true;
+        list.TextBorderDistance = 10;
+        list.BackgroundTexture = AssetLoader.CreateTexture(new Color(12, 28, 42), 1, 1);
+        list.PanelBackgroundDrawMode = PanelBackgroundImageDrawMode.STRETCHED;
         AddChild(list);
-        return list;
     }
 
     private XNAClientDropDown AddFilter(string name, string firstItem)
@@ -179,8 +177,8 @@ internal sealed class CreditsWindow(WindowManager windowManager, Action returnTo
             if (entry == previous)
                 selected = contributors.Items.Count;
             string name = LocalText(entry.Name, entry.NameEn);
-            string text = category.SelectedIndex <= 0 ? name + "\n" + GroupLabel(entry.Group) : name;
-            contributors.AddItem(new XNAListBoxItem(text, NeutralColor) { Tag = entry });
+            string? group = category.SelectedIndex <= 0 ? GroupLabel(entry.Group) : null;
+            contributors.AddItem(new ContributorRow(name, group) { Tag = entry });
         }
         contributors.SelectedIndex = contributors.Items.Count == 0 ? -1 : selected;
         ShowContributor();
@@ -267,4 +265,55 @@ internal sealed class CreditsWindow(WindowManager windowManager, Action returnTo
         CreditKind.Private => PrivateColor,
         _ => NeutralColor
     };
+
+    private sealed class ContributorRow(string name, string? group) : XNAListBoxItem(name)
+    {
+        public string? Group { get; } = group;
+    }
+
+    private sealed class ContributorListBox : XNAListBox
+    {
+        private const int GroupFont = 0;
+        private static readonly Color NameColor = new(234, 245, 253);
+        private static readonly Color SelectionColor = new(29, 63, 85);
+        private static readonly Color SeparatorColor = new(25, 49, 66);
+
+        public ContributorListBox(WindowManager windowManager) : base(windowManager)
+        {
+            FontIndex = 2;
+        }
+
+        protected override int GetListBoxItemLineCount(XNAListBoxItem item) =>
+            base.GetListBoxItemLineCount(item) + (item is ContributorRow { Group: not null } ? 1 : 0);
+
+        protected override void DrawListBoxItem(int index, int y)
+        {
+            var row = (ContributorRow)Items[index];
+            int rowHeight = GetListBoxItemLineCount(row) * LineHeight;
+            int rowWidth = Width - 2 - (EnableScrollbar && ScrollBar.IsDrawn() ? ScrollBar.Width : 0);
+            if (index == SelectedIndex)
+            {
+                FillRectangle(new Rectangle(1, y, rowWidth, rowHeight), SelectionColor);
+                FillRectangle(new Rectangle(1, y, 2, rowHeight), PublicColor);
+            }
+            else
+            {
+                FillRectangle(new Rectangle(TextBorderDistance, y + rowHeight - 1,
+                    rowWidth - TextBorderDistance * 2, 1), SeparatorColor);
+            }
+
+            int namePadding = Renderer.GetSingleLineTextYPadding(FontIndex, LineHeight);
+            foreach (string line in row.TextLines)
+            {
+                DrawStringWithShadow(line, FontIndex, new Vector2(TextBorderDistance, y + namePadding), NameColor);
+                y += LineHeight;
+            }
+
+            if (row.Group is string group)
+            {
+                int groupPadding = Renderer.GetSingleLineTextYPadding(GroupFont, LineHeight);
+                DrawStringWithShadow(group, GroupFont, new Vector2(TextBorderDistance, y + groupPadding - 2), MutedColor);
+            }
+        }
+    }
 }
