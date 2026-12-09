@@ -16,13 +16,14 @@ namespace DTAClient.DXGUI.Generic;
 /// <summary>The War of Dawn main menu's background and instrument displays.</summary>
 internal sealed class CommandRoomScene : IDisposable
 {
-    private const int ArtWidth = 1920;
-    private const int ArtHeight = 1080;
+    private const int ArtWidth = CommandRoomCamera.ArtWidth;
+    private const int ArtHeight = CommandRoomCamera.ArtHeight;
     private static readonly Rectangle Windows = new(450, 90, 1360, 330);
     private static readonly Rectangle CampaignScreen = new(114, 151, 307, 148);
     private static readonly Rectangle CampaignTitle = new(123, 154, 292, 52);
     private static readonly Rectangle VersionReadout = new(1739, 416, 70, 34);
     private static readonly Rectangle PlayersReadout = new(800, 413, 266, 38);
+    private static readonly Rectangle ExitDoor = new(1808, 353, 112, 237);
     private static readonly Color Aqua = new(85, 233, 243);
     private static readonly Color ScreenWhite = new(195, 252, 255);
     private static readonly Color Amber = new(255, 162, 91);
@@ -46,24 +47,30 @@ internal sealed class CommandRoomScene : IDisposable
     private readonly Texture2D moon;
     private readonly Texture2D logo;
     private readonly Texture2D campaignTitle;
-    private readonly CommandRoomTable table;
+    private readonly Texture2D exitDoor;
+    private readonly GraphicsDevice device;
+    private readonly CommandRoomCamera camera;
+    private RenderTarget2D roomPlate;
+    private bool overheadCaptured;
     public CommandRoomMenuArt MenuArt { get; }
     private float scale;
     private Vector2 origin;
 
     public CommandRoomScene(GraphicsDevice graphicsDevice)
     {
+        device = graphicsDevice;
         try
         {
             room = ReadTexture("CommandRoomAssets.room.png");
             windows = ReadTexture("CommandRoomAssets.windows.jpg");
             logo = ReadTexture("StartupAssets.war-of-dawn-logo.png", holographic: true);
             campaignTitle = ReadTexture("CommandRoomAssets.campaign-title.png");
+            exitDoor = ReadTexture("CommandRoomAssets.exit-door.png");
             halo = CreateCelestialTexture(graphicsDevice, (x, y, radius) => Color.White * (float)Math.Pow(Math.Max(0, 1f - radius), 2.4));
             sun = CreateCelestialTexture(graphicsDevice, (x, y, radius) => new Color(255, 245, 208)
                 * MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((1f - radius) * 6f, 0f, 1f)));
             moon = CreateCelestialTexture(graphicsDevice, PaintMoon);
-            table = new CommandRoomTable(graphicsDevice, room);
+            camera = new CommandRoomCamera(graphicsDevice);
             MenuArt = new CommandRoomMenuArt(graphicsDevice, halo);
         }
         catch
@@ -136,6 +143,9 @@ internal sealed class CommandRoomScene : IDisposable
     public static Rectangle GetCampaignScreenBounds(Rectangle viewport, float pitch) => ProjectCockpit(CampaignScreen, viewport, pitch);
     public static Rectangle GetVersionReadoutBounds(Rectangle viewport, float pitch) => ProjectCockpit(VersionReadout, viewport, pitch);
     public static Rectangle GetPlayersReadoutBounds(Rectangle viewport, float pitch) => ProjectCockpit(PlayersReadout, viewport, pitch);
+    public static Rectangle GetExitDoorBounds(Rectangle viewport, float pitch) => ProjectCockpit(ExitDoor, viewport, pitch);
+
+    public static float CockpitVisibility(float pitch) => 1f - MathHelper.SmoothStep(0f, 1f, Math.Min(1f, pitch / 0.28f));
 
     public static Rectangle Project(Rectangle art, Rectangle viewport)
     {
@@ -145,14 +155,10 @@ internal sealed class CommandRoomScene : IDisposable
 
     public static Rectangle ProjectCockpit(Rectangle art, Rectangle viewport, float pitch)
     {
-        (Vector2 position, float factor) = FitCockpit(viewport, pitch);
-        return Project(art, position, factor);
-    }
+        if (pitch <= 0f)
+            return Project(art, viewport);
 
-    private static (Vector2 Position, float Scale) FitCockpit(Rectangle viewport, float pitch)
-    {
-        (Vector2 position, float factor) = Fit(viewport);
-        return (position - new Vector2(960f * 0.27f, 268f) * (pitch * factor), factor * (1f + 0.27f * pitch));
+        return CommandRoomCamera.ProjectArt(art, Project(new Rectangle(0, 0, ArtWidth, ArtHeight), viewport), pitch);
     }
 
     private static (Vector2 Position, float Scale) Fit(Rectangle viewport)
@@ -167,49 +173,55 @@ internal sealed class CommandRoomScene : IDisposable
 
     public void DrawTableView(Rectangle viewport, DateTime localTime, double elapsedSeconds, float pitch)
     {
-        (origin, scale) = FitCockpit(viewport, pitch);
         var background = new Color(6, 11, 18);
         Renderer.FillRectangle(viewport, background);
-        if (pitch < 1f)
+        if (pitch <= 0f)
         {
-            DrawRoom(localTime, elapsedSeconds);
-            if (pitch > 0f)
-                Renderer.FillRectangle(viewport, background * MathHelper.SmoothStep(0f, 1f, Math.Min(1f, pitch * 1.45f)));
+            overheadCaptured = false;
+            (origin, scale) = Fit(viewport);
+            DrawRoom(localTime, elapsedSeconds, 1f);
+            return;
         }
 
-        if (pitch > 0f)
+        if (roomPlate == null || roomPlate.IsDisposed)
         {
-            Rectangle overhead = Project(CommandRoomTable.OverheadBounds, viewport);
-            table.Draw(origin, scale, overhead, pitch);
-            float detail = MathHelper.SmoothStep(0f, 1f, Math.Max(0f, (pitch - 0.72f) / 0.28f));
-            if (detail > 0f)
-                DrawTableGuides(overhead, detail);
+            roomPlate = new RenderTarget2D(device, ArtWidth, ArtHeight, false, SurfaceFormat.Color,
+                DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            overheadCaptured = false;
         }
+
+        if (pitch < 1f || !overheadCaptured)
+        {
+            Renderer.PushRenderTarget(roomPlate);
+            try
+            {
+                device.Clear(background);
+                origin = Vector2.Zero;
+                scale = 1f;
+                DrawRoom(localTime, elapsedSeconds, CockpitVisibility(pitch));
+            }
+            finally
+            {
+                Renderer.PopRenderTarget();
+            }
+
+            overheadCaptured = pitch >= 1f;
+        }
+
+        camera.Draw(roomPlate, Project(new Rectangle(0, 0, ArtWidth, ArtHeight), viewport), pitch);
     }
 
-    private void DrawRoom(DateTime localTime, double elapsedSeconds)
+    private void DrawRoom(DateTime localTime, double elapsedSeconds, float readoutOpacity)
     {
         DrawSky(localTime, elapsedSeconds);
         Renderer.DrawTexture(room, Rect(new Rectangle(0, 0, ArtWidth, ArtHeight)), Color.White);
         DrawProjection(elapsedSeconds);
+        Renderer.DrawTexture(exitDoor, Rect(ExitDoor), Color.White);
         DrawRadar(elapsedSeconds);
         Renderer.DrawTexture(campaignTitle, Rect(CampaignTitle), Color.White);
-        DrawTitle(elapsedSeconds);
-        DrawReadout(PlayersReadout, bottomRule: true);
+        DrawTitle(elapsedSeconds, readoutOpacity);
+        DrawReadout(PlayersReadout, bottomRule: true, readoutOpacity);
         DrawClock(localTime);
-    }
-
-    private static void DrawTableGuides(Rectangle bounds, float opacity)
-    {
-        Renderer.DrawRectangle(bounds, Aqua * (opacity * 0.27f));
-        int length = Math.Max(2, bounds.Width / 32);
-        var top = new Vector2(bounds.Left, bounds.Top);
-        var bottom = new Vector2(bounds.Right, bounds.Bottom);
-        Color edge = Aqua * (opacity * 0.65f);
-        Renderer.DrawLine(top, top + new Vector2(length, 0), edge, 2);
-        Renderer.DrawLine(top, top + new Vector2(0, length), edge, 2);
-        Renderer.DrawLine(bottom, bottom - new Vector2(length, 0), edge, 2);
-        Renderer.DrawLine(bottom, bottom - new Vector2(0, length), edge, 2);
     }
 
     private void DrawSky(DateTime localTime, double elapsed)
@@ -327,7 +339,7 @@ internal sealed class CommandRoomScene : IDisposable
         }
     }
 
-    private void DrawTitle(double elapsed)
+    private void DrawTitle(double elapsed, float readoutOpacity)
     {
         var logoArea = new Rectangle(1597, 372, 152, 50);
         Glow(new Vector2(1673, 404), 96f, Aqua * 0.23f);
@@ -336,17 +348,21 @@ internal sealed class CommandRoomScene : IDisposable
         Line(new Vector2(logoArea.Left, scanY), new Vector2(logoArea.Right, scanY), Aqua * 0.39f);
         CenterText("曙光之战", new Vector2(1673, 435), 3, 27f, 145f, ScreenWhite);
         CenterText("War Of Dawn", new Vector2(1673, 457), 1, 13f, 142f, Aqua);
-        DrawReadout(VersionReadout, bottomRule: false);
+        DrawReadout(VersionReadout, bottomRule: false, readoutOpacity);
     }
 
-    private void DrawReadout(Rectangle bounds, bool bottomRule)
+    private void DrawReadout(Rectangle bounds, bool bottomRule, float opacity)
     {
-        Renderer.FillRectangle(Rect(bounds), new Color(5, 22, 30) * 0.83f);
-        Renderer.DrawRectangle(Rect(bounds), Aqua * 0.32f);
+        if (opacity <= 0f)
+            return;
+
+        Renderer.FillRectangle(Rect(bounds), new Color(5, 22, 30) * (0.83f * opacity));
+        Renderer.DrawRectangle(Rect(bounds), Aqua * (0.32f * opacity));
         if (bottomRule)
         {
-            Line(new Vector2(bounds.Left, bounds.Bottom), new Vector2(bounds.Left + 23, bounds.Bottom), Aqua * 0.76f);
-            Line(new Vector2(bounds.Right - 23, bounds.Bottom), new Vector2(bounds.Right, bounds.Bottom), Aqua * 0.76f);
+            var edge = Aqua * (0.76f * opacity);
+            Line(new Vector2(bounds.Left, bounds.Bottom), new Vector2(bounds.Left + 23, bounds.Bottom), edge);
+            Line(new Vector2(bounds.Right - 23, bounds.Bottom), new Vector2(bounds.Right, bounds.Bottom), edge);
         }
     }
 
@@ -382,7 +398,8 @@ internal sealed class CommandRoomScene : IDisposable
     public void Dispose()
     {
         MenuArt?.Dispose();
-        table?.Dispose();
+        camera?.Dispose();
+        roomPlate?.Dispose();
         room?.Dispose();
         windows?.Dispose();
         halo?.Dispose();
@@ -390,5 +407,6 @@ internal sealed class CommandRoomScene : IDisposable
         moon?.Dispose();
         logo?.Dispose();
         campaignTitle?.Dispose();
+        exitDoor?.Dispose();
     }
 }

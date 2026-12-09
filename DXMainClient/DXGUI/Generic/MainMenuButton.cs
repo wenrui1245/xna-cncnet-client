@@ -30,12 +30,19 @@ internal sealed class MainMenuButton(WindowManager windowManager) : XNAClientBut
     private CommandRoomMenuArt roomArt;
     private string hologramTitle;
     private string hologramSubtitle;
+    private bool isExitDoor;
 
     public void UseCommandRoomArt(CommandRoomMenuArt art, string title = null, string subtitle = null)
     {
         roomArt = art;
         hologramTitle = title;
         hologramSubtitle = subtitle;
+    }
+
+    public void UseCommandRoomDoorArt(CommandRoomMenuArt art)
+    {
+        roomArt = art;
+        isExitDoor = true;
     }
 
     public void ApplyTerminalStyle(bool primary)
@@ -107,7 +114,9 @@ internal sealed class MainMenuButton(WindowManager windowManager) : XNAClientBut
         if (roomArt != null)
         {
             float opacity = Enabled && AllowClick ? Alpha : Alpha * 0.55f;
-            if (hologramTitle != null)
+            if (isExitDoor)
+                roomArt.DrawExitDoorLight(RenderRectangle(), glow * opacity);
+            else if (hologramTitle != null)
                 roomArt.DrawButton(RenderRectangle(), hologramTitle, hologramSubtitle, glow, phase, opacity);
             else
                 roomArt.DrawTrophy(RenderRectangle(), glow, opacity);

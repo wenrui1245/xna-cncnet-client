@@ -149,7 +149,8 @@ internal sealed class CommandRoomMenuArt : IDisposable
         int width = Math.Max(1, (int)Math.Round(trophy.Width * scale));
         int height = Math.Max(1, (int)Math.Round(trophy.Height * scale));
         var cup = new Rectangle(bounds.Center.X - width / 2, bounds.Bottom - height, width, height);
-        var foot = new Rectangle(cup.Center.X - width / 2, cup.Bottom - height / 6, width, height / 4);
+        int footWidth = Math.Max(1, (int)(width * 0.74f));
+        var foot = new Rectangle(cup.Center.X - footWidth / 2, cup.Bottom - height / 10, footWidth, height / 7);
         Renderer.DrawTexture(halo, foot, Color.Black * (opacity * 0.78f));
         Renderer.DrawTexture(trophy, cup, Color.Lerp(new Color(205, 199, 185), Color.White, hover) * opacity);
 
@@ -160,6 +161,15 @@ internal sealed class CommandRoomMenuArt : IDisposable
             var rim = new Rectangle(cup.X + (int)(width * 0.25f), cup.Y - height / 11, width / 6, height / 4);
             Renderer.DrawTexture(halo, rim, new Color(255, 225, 170) * (hover * opacity * 0.91f));
         }
+    }
+
+    public void DrawExitDoorLight(Rectangle bounds, float brightness)
+    {
+        if (brightness <= 0f)
+            return;
+
+        var signLight = new Rectangle(bounds.X, bounds.Y + bounds.Height / 6, bounds.Width, bounds.Height / 3);
+        Renderer.DrawTexture(halo, signLight, new Color(255, 214, 145) * (brightness * 0.42f));
     }
 
     public void Dispose()

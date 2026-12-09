@@ -35,9 +35,9 @@ namespace DTAClient.DXGUI.Generic
         private const float MEDIA_PLAYER_VOLUME_FADE_STEP = 0.01f;
         private const float MEDIA_PLAYER_VOLUME_EXIT_FADE_STEP = 0.025f;
         private const double UPDATE_RE_CHECK_THRESHOLD = 30.0;
-        private const float TableTravelSeconds = 0.95f;
+        private const float TableTravelSeconds = 1.15f;
         private static readonly Rectangle EnterTableBounds = new(661, 548, 598, 186);
-        private static readonly Rectangle TrophyBounds = new(74, 522, 211, 176);
+        private static readonly Rectangle TrophyBounds = new(12, 446, 209, 175);
         private static readonly Rectangle BackFromTableBounds = new(1503, 864, 277, 98);
         private static readonly Color RoomVersionColor = new(161, 232, 241);
         private static readonly Color RoomPlayersLabelColor = new(169, 217, 228);
@@ -49,6 +49,7 @@ namespace DTAClient.DXGUI.Generic
         private MainMenuButton enterTable;
         private MainMenuButton exitTable;
         private MainMenuButton roomTrophy;
+        private MainMenuButton btnExit;
         private MainMenuButton[] tableButtons = Array.Empty<MainMenuButton>();
         private double commandRoomTime;
         private float tableTravel;
@@ -273,7 +274,7 @@ namespace DTAClient.DXGUI.Generic
             btnExtras.HoverSoundEffect = new EnhancedSoundEffect("MainMenu/button.wav");
             btnExtras.LeftClick += BtnExtras_LeftClick;
 
-            var btnExit = new MainMenuButton(WindowManager);
+            btnExit = new MainMenuButton(WindowManager);
             btnExit.Name = nameof(btnExit);
             btnExit.IdleTexture = AssetLoader.LoadTexture("MainMenu/exitgame.png");
             btnExit.HoverTexture = AssetLoader.LoadTexture("MainMenu/exitgame_c.png");
@@ -409,7 +410,8 @@ namespace DTAClient.DXGUI.Generic
                 Children.FirstOrDefault(control => control.Name == "imgOriginalLogo")?.Disable();
                 Children.FirstOrDefault(control => control.Name == "lblVersionLabel")?.Disable();
                 btnNewCampaign.Disable();
-                tableButtons = Children.OfType<MainMenuButton>().Where(button => button.Visible).OrderBy(button => button.Y).ToArray();
+                btnExit.UseCommandRoomDoorArt(commandRoom.MenuArt);
+                tableButtons = Children.OfType<MainMenuButton>().Where(button => button.Visible && button != btnExit).OrderBy(button => button.Y).ToArray();
                 foreach (var button in tableButtons)
                 {
                     (string chinese, string english) = button.Name switch
@@ -423,7 +425,6 @@ namespace DTAClient.DXGUI.Generic
                         nameof(btnOptions) => ("设置", "OPTIONS"),
                         nameof(btnMapEditor) => ("地图编辑器", "MAP EDITOR"),
                         nameof(btnStatistics) => ("统计", "STATISTICS"),
-                        "btnExit" => ("退出游戏", "EXIT GAME"),
                         _ => (button.Text, string.Empty)
                     };
                     button.UseCommandRoomArt(commandRoom.MenuArt, chinese, english);
@@ -525,12 +526,14 @@ namespace DTAClient.DXGUI.Generic
         {
             Rectangle viewport = CommandRoomViewport;
             float pitch = TablePitch;
-            float cockpit = 1f - MathHelper.SmoothStep(0f, 1f, Math.Min(1f, tableTravel / 0.35f));
+            float cockpit = CommandRoomScene.CockpitVisibility(pitch);
             float overhead = MathHelper.SmoothStep(0f, 1f, Math.Max(0f, (tableTravel - 0.72f) / 0.28f));
             PlaceRoomControl(enterTable, CommandRoomScene.ProjectCockpit(EnterTableBounds, viewport, pitch));
             PlaceRoomControl(commandRoomCampaign, CommandRoomScene.GetCampaignScreenBounds(viewport, pitch));
+            PlaceRoomControl(btnExit, CommandRoomScene.GetExitDoorBounds(viewport, pitch));
 
             SetRoomButtonOpacity(enterTable, cockpit);
+            SetRoomButtonOpacity(btnExit, cockpit);
             commandRoomCampaign.Visible = cockpit > 0f;
             commandRoomCampaign.Enabled = tableTravel == 0f;
             if (roomTrophy != null)
