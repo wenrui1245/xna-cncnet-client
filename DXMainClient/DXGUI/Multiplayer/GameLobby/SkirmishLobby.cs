@@ -6,6 +6,7 @@ using System.Linq;
 
 using ClientCore;
 using ClientCore.Extensions;
+using ClientCore.I18N;
 using ClientCore.Statistics;
 
 using ClientGUI;
@@ -46,7 +47,10 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             base.Initialize();
 
             if (string.Equals(ClientConfiguration.Instance.LocalGame, "WOD", StringComparison.OrdinalIgnoreCase))
+            {
                 ReflowGameOptions();
+                RegisterChallengePresets();
+            }
 
             MapPreviewBox.EnablePreviewZoom();
 
@@ -84,6 +88,154 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             ddPlayerSides[0].SelectedIndexChanged += PlayerSideChanged;
 
             PlayerExtraOptionsPanel?.SetIsHost(true);
+        }
+
+        private void RegisterChallengePresets()
+        {
+            if (loadOrSaveGameOptionPresetWindow == null)
+                return;
+
+            foreach (var challenge in SkirmishChallengePreset.All)
+            {
+                string name = challenge.EnglishName.L10N($"INI:Achievements:{challenge.AchievementId}:Name");
+                string description = Translation.Instance.LookUp($"INI:Achievements:{challenge.AchievementId}:Description", string.Empty);
+                loadOrSaveGameOptionPresetWindow.AddBuiltInPreset(name, description, () => LoadChallengePreset(challenge, name));
+            }
+        }
+
+        private void LoadChallengePreset(SkirmishChallengePreset challenge, string name)
+        {
+            GameOptionPreset options = BuildChallengeOptions(challenge);
+            int[] opponentSides = challenge.Countries?.Select(country =>
+                ddPlayerSides[0].Items.FindIndex(item => string.Equals(item.Tag as string, country, StringComparison.OrdinalIgnoreCase)))
+                .ToArray() ?? new int[challenge.OpponentCount];
+
+            if (options == null || opponentSides.Any(side => side < 0))
+            {
+                AddNotice("This challenge is unavailable because a required game option or country is missing.".L10N("Client:Main:ChallengePresetUnavailable"));
+                return;
+            }
+
+            var candidateMaps = GameModeMaps.Where(map => map.Map.Official)
+                .OrderByDescending(map => map.GameMode.Name == GameModeNames.Canonical("Standard"))
+                .ThenBy(map => map.MaxPlayers)
+                .ThenBy(map => map.Map.BaseFilePath, StringComparer.Ordinal);
+            var candidates = candidateMaps.Prepend(GameModeMap).Distinct();
+            int preferredSide = IsPlayerSpectator(Players[0]) ? 0 : Players[0].SideId;
+            var checkBoxes = options.GetCheckBoxValues();
+            var dropDowns = options.GetDropDownValues();
+            var selection = candidates
+                .Where(map => IsChallengeMapCompatible(map, challenge, opponentSides, checkBoxes, dropDowns))
+                .Select(map => (Map: map, PlayerSide: GetChallengePlayerSide(map, preferredSide, opponentSides)))
+                .FirstOrDefault(choice => choice.PlayerSide >= 0);
+
+            if (selection.Map == null)
+            {
+                AddNotice(string.Format("No skirmish map supports the required settings and {0} players for this challenge."
+                    .L10N("Client:Main:ChallengePresetNoMap"), challenge.OpponentCount + 1));
+                return;
+            }
+
+            bool mapChanged = selection.Map != GameModeMap;
+            if (mapChanged)
+            {
+                GameModeMap = selection.Map;
+                RefreshMapSelectionUI();
+            }
+
+            if (PlayerExtraOptionsPanel != null)
+            {
+                PlayerExtraOptionsPanel.UseTeamStartMappings = false;
+                if (challenge.UnitedSeven)
+                    PlayerExtraOptionsPanel.ForcedNoTeams = false;
+                if (challenge.Countries != null)
+                    PlayerExtraOptionsPanel.ForcedRandomSides = false;
+            }
+
+            Players[0].TeamId = 0;
+            Players[0].SideId = selection.PlayerSide;
+            AIPlayers.Clear();
+            foreach (int side in opponentSides)
+            {
+                AIPlayers.Add(new PlayerInfo(AILevelToName(PlayerInfo.HardAILevel), side, 0, 0, challenge.UnitedSeven ? 1 : 0)
+                {
+                    IsAI = true,
+                    AILevel = PlayerInfo.HardAILevel
+                });
+            }
+
+            CopyPlayerDataToUI();
+            ApplyGameOptionPreset(options);
+            foreach (var dropDown in DropDowns)
+            {
+                if (dropDown.AllowDropDown && dropDowns.TryGetValue(dropDown.Name, out int index))
+                    dropDown.UserSelectedIndex = index;
+            }
+
+            string message = mapChanged
+                ? "Loaded {0}. The map was changed to {1}.".L10N("Client:Main:ChallengePresetLoadedWithMap")
+                : "Loaded {0}.".L10N("Client:Main:ChallengePresetLoaded");
+            AddNotice(string.Format(message, name, selection.Map.Map.Name));
+        }
+
+        private GameOptionPreset BuildChallengeOptions(SkirmishChallengePreset challenge)
+        {
+            var options = new GameOptionPreset(challenge.AchievementId);
+            foreach (var entry in challenge.GetCheckBoxValues())
+            {
+                if (!CheckBoxes.Any(option => option.Name == entry.Key))
+                    return null;
+                options.AddCheckBoxValue(entry.Key, entry.Value);
+            }
+
+            if (challenge.UnitedSeven)
+            {
+                foreach (var entry in SkirmishChallengePreset.UnitedSevenDropDowns)
+                {
+                    var dropDown = DropDowns.Find(option => option.Name == entry.Key);
+                    int index = dropDown?.Items.FindIndex(item => string.Equals(
+                        (item.Tag as string)?.Replace('\\', '/'), entry.Value, StringComparison.OrdinalIgnoreCase)) ?? -1;
+                    if (index < 0)
+                        return null;
+                    options.AddDropDownValue(entry.Key, index);
+                }
+            }
+
+            return options;
+        }
+
+        private bool IsChallengeMapCompatible(GameModeMap map, SkirmishChallengePreset challenge, int[] opponentSides,
+            Dictionary<string, bool> checkBoxes, Dictionary<string, int> dropDowns)
+        {
+            int playerCount = challenge.OpponentCount + 1;
+            if (map == null || map.IsCoop || map.CoopInfo != null || map.HumanPlayersOnly || map.MultiplayerOnly ||
+                map.MaxPlayers < playerCount || (map.EnforceMinPlayers && map.MinPlayers > playerCount) ||
+                (challenge.UnitedSeven && map.ForceNoTeams))
+                return false;
+
+            var bannedCountries = map.GameMode.DisallowedPlayerSides.Concat(map.GameMode.DisallowedComputerPlayerSides).ToHashSet();
+            if (opponentSides.Any(side => side >= RandomSelectorCount && bannedCountries.Contains(side - RandomSelectorCount)) ||
+                (challenge.UnitedSeven && SideCount - bannedCountries.Count < 2))
+                return false;
+
+            return MatchForcedOptions(checkBoxes, map.GameMode.ForcedCheckBoxValues.Concat(map.Map.ForcedCheckBoxValues)) &&
+                MatchForcedOptions(dropDowns, map.GameMode.ForcedDropDownValues.Concat(map.Map.ForcedDropDownValues));
+        }
+
+        private static bool MatchForcedOptions<T>(Dictionary<string, T> values, IEnumerable<KeyValuePair<string, T>> forced)
+            => forced.GroupBy(option => option.Key).All(group => !values.TryGetValue(group.Key, out T value) ||
+                EqualityComparer<T>.Default.Equals(value, group.Last().Value));
+
+        private int GetChallengePlayerSide(GameModeMap map, int preferredSide, int[] opponentSides)
+        {
+            var bannedCountries = map.GameMode.DisallowedPlayerSides.Concat(map.GameMode.DisallowedHumanPlayerSides).ToHashSet();
+            if (opponentSides[0] == 0)
+                return bannedCountries.Contains(preferredSide - RandomSelectorCount) ? 0 : preferredSide;
+
+            // Speedrunning the Superpowers requires a country outside the opponent roster.
+            var eligibleSides = Enumerable.Range(RandomSelectorCount, SideCount)
+                .Where(side => !opponentSides.Contains(side) && !bannedCountries.Contains(side - RandomSelectorCount));
+            return eligibleSides.Contains(preferredSide) ? preferredSide : eligibleSides.DefaultIfEmpty(-1).First();
         }
 
         private void ReflowGameOptions()

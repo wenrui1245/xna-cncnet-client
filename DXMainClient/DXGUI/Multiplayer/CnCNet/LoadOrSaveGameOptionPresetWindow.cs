@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using ClientGUI;
 using DTAClient.Domain.Multiplayer;
@@ -12,6 +13,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 {
     public class LoadOrSaveGameOptionPresetWindow : XNAWindow
     {
+        private sealed record BuiltInPreset(string Name, string Description, Action Load);
+
+        private readonly List<BuiltInPreset> builtInPresets = new();
         private bool _isLoad;
 
         private readonly XNALabel lblHeader;
@@ -24,7 +28,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private readonly XNAClientButton btnDelete;
 
+        private readonly XNAClientButton btnCancel;
+
         private readonly XNAClientDropDown ddPresetSelect;
+
+        private readonly XNALabel lblPresetDescription;
 
         private readonly XNALabel lblNewPresetName;
 
@@ -108,7 +116,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 UIDesignConstants.BUTTON_HEIGHT
             );
 
-            var btnCancel = new XNAClientButton(WindowManager);
+            btnCancel = new XNAClientButton(WindowManager);
             btnCancel.Text = "Cancel".L10N("Client:Main:ButtonCancel");
             btnCancel.ClientRectangle = new Rectangle(
                 btnDelete.Right + margin,
@@ -118,8 +126,17 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             );
             btnCancel.LeftClick += (sender, args) => Disable();
 
+            lblPresetDescription = new XNALabel(WindowManager)
+            {
+                X = margin,
+                Y = ddPresetSelect.Bottom + margin,
+                TextColor = new Color(180, 205, 215)
+            };
+            lblPresetDescription.Disable();
+
             AddChild(lblHeader);
             AddChild(lblPresetName);
+            AddChild(lblPresetDescription);
             AddChild(ddPresetSelect);
             AddChild(lblNewPresetName);
             AddChild(tbNewPresetName);
@@ -129,6 +146,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             Disable();
         }
+
+        internal void AddBuiltInPreset(string name, string description, Action load) =>
+            builtInPresets.Add(new BuiltInPreset(name, description, load));
 
         public override void Initialize()
         {
@@ -146,6 +166,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public void Show(bool isLoad)
         {
             _isLoad = isLoad;
+            bool hasBuiltInPresets = _isLoad && builtInPresets.Count > 0;
+            Width = hasBuiltInPresets ? 430 : 325;
+            Height = hasBuiltInPresets ? 215 : 185;
+            ddPresetSelect.Width = hasBuiltInPresets ? Width - 20 : 150;
+            btnLoadSave.Y = btnDelete.Y = btnCancel.Y = Height - UIDesignConstants.BUTTON_HEIGHT - 10;
             lblHeader.Text = _isLoad ? "Load Preset".L10N("Client:Main:LoadPreset") : "Save Preset".L10N("Client:Main:SavePreset");
             btnLoadSave.Text = _isLoad ? "Load".L10N("Client:Main:ButtonLoad") : "Save".L10N("Client:Main:ButtonSave");
 
@@ -154,7 +179,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             else
                 ShowSave();
 
-            RefreshButtons();
+            RefreshSelection();
             CenterOnParent();
             Enable();
         }
@@ -167,7 +192,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             if (!_isLoad)
                 DropDownPresetSelect_SelectedIndexChanged_IsSave();
 
-            RefreshButtons();
+            RefreshSelection();
         }
 
         /// <summary>
@@ -199,7 +224,22 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             else
                 btnLoadSave.Enabled = !IsCreatePresetSelected || !IsNewPresetNameFieldEmpty;
 
-            btnDelete.Enabled = !IsCreatePresetSelected && !IsSelectPresetSelected;
+            btnDelete.Enabled = !IsCreatePresetSelected && !IsSelectPresetSelected &&
+                ddPresetSelect.SelectedItem?.Tag is not BuiltInPreset;
+        }
+
+        private void RefreshSelection()
+        {
+            RefreshButtons();
+            if (ddPresetSelect.SelectedItem?.Tag is BuiltInPreset preset)
+            {
+                lblPresetDescription.Text = Renderer.FixText(preset.Description, lblPresetDescription.FontIndex, Width - 20).Text;
+                lblPresetDescription.Enable();
+            }
+            else
+            {
+                lblPresetDescription.Disable();
+            }
         }
 
         private bool IsCreatePresetSelected => ddPresetSelect.SelectedItem == ddiCreatePresetItem;
@@ -214,6 +254,16 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             ddPresetSelect.Items.Clear();
             ddPresetSelect.Items.Add(_isLoad ? ddiSelectPresetItem : ddiCreatePresetItem);
             ddPresetSelect.SelectedIndex = 0;
+
+            if (_isLoad)
+            {
+                string builtInLabel = "Built-in · {0}".L10N("Client:Main:BuiltInGameOptionPreset");
+                ddPresetSelect.Items.AddRange(builtInPresets.Select(preset => new XNADropDownItem
+                {
+                    Text = string.Format(builtInLabel, preset.Name),
+                    Tag = preset
+                }));
+            }
 
             ddPresetSelect.Items.AddRange(GameOptionPresets.Instance
                 .GetPresetNames()
@@ -254,6 +304,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             var selectedItem = ddPresetSelect.Items[ddPresetSelect.SelectedIndex];
             if (_isLoad)
             {
+                if (selectedItem.Tag is BuiltInPreset preset)
+                {
+                    Disable();
+                    preset.Load();
+                    return;
+                }
+
                 PresetLoaded?.Invoke(this, new GameOptionPresetEventArgs(selectedItem.Text));
             }
             else
@@ -268,6 +325,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private void BtnDelete_LeftClick(object sender, EventArgs e)
         {
             var selectedItem = ddPresetSelect.Items[ddPresetSelect.SelectedIndex];
+            if (selectedItem.Tag is BuiltInPreset)
+                return;
+
             var messageBox = XNAMessageBox.ShowYesNoDialog(WindowManager,
                 "Confirm Preset Delete".L10N("Client:Main:ConfirmPresetDeleteTitle"),
                 "Are you sure you want to delete this preset?".L10N("Client:Main:ConfirmPresetDeleteText") + "\n\n" + selectedItem.Text);

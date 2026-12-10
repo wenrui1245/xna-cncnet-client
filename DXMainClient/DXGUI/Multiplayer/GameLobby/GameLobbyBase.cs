@@ -249,7 +249,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
         private XNAContextMenu loadSaveGameOptionsMenu { get; set; }
 
-        private LoadOrSaveGameOptionPresetWindow loadOrSaveGameOptionPresetWindow;
+        protected LoadOrSaveGameOptionPresetWindow loadOrSaveGameOptionPresetWindow;
 
         /// <summary>Whether the game option preset window is open over the lobby.</summary>
         public bool HasDialogOpen => loadOrSaveGameOptionPresetWindow?.Enabled == true;
@@ -2112,7 +2112,7 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
                 mapIni.GetBooleanValue("General", "FogOfWar", false) && !(CheckBoxes.FirstOrDefault(option => option.Name == "chkCrates")?.Checked ?? true);
             mapIni.SetIntValue("AchievementContext", "ChallengeSettings", challengeSettings ? 1 : 0);
             mapIni.SetIntValue("AchievementContext", "AllRandomAI", AIPlayers.Count == 7 && Players.Count == 1 &&
-                AIPlayers.All(player => player.SideId == 0 && player.AILevel == 0) ? 1 : 0);
+                AIPlayers.All(player => player.SideId == 0 && player.AILevel == PlayerInfo.HardAILevel) ? 1 : 0);
 
             return mapIni;
         }
@@ -3094,6 +3094,12 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
             if (preset == null)
                 return false;
 
+            ApplyGameOptionPreset(preset);
+            return true;
+        }
+
+        protected void ApplyGameOptionPreset(GameOptionPreset preset)
+        {
             disableGameOptionUpdateBroadcast = true;
 
             var checkBoxValues = preset.GetCheckBoxValues();
@@ -3120,7 +3126,6 @@ namespace DTAClient.DXGUI.Multiplayer.GameLobby
 
             disableGameOptionUpdateBroadcast = false;
             OnGameOptionChanged();
-            return true;
         }
 
         /// <summary>

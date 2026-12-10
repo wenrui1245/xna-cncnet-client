@@ -9,6 +9,7 @@ namespace DTAClient.Domain.Multiplayer
     /// </summary>
     public class PlayerInfo
     {
+        internal const int HardAILevel = 2;
         public PlayerInfo() { }
 
         public PlayerInfo(string name)
@@ -60,7 +61,7 @@ namespace DTAClient.Domain.Multiplayer
         /// </summary>
         public int HouseHandicapAILevel
         {
-            get { return Math.Abs(AILevel - 2); }
+            get { return Math.Abs(AILevel - HardAILevel); }
         }
 
         public override string ToString()
