@@ -977,22 +977,17 @@ namespace DTAClient.Domain.Multiplayer
 
         public CacheLease<Image> GetCachedPreviewImageFromMap(Map map, bool syncLoadOnCacheMiss = false)
         {
-            if (map?.IsImmediatePreviewImageAvailable() ?? false)
-            {
-                Image image = map.GetImmediatePreviewImage();
+            Image image = map?.TryLoadImmediatePreviewImage();
+            if (image != null)
                 return CacheLease<Image>.CreateOwned(image, image.Dispose);
-            }
-            else if (map?.IsNonImmediatePreviewImageAvailable() ?? false)
+
+            if ((map?.IsNonImmediatePreviewImageAvailable() ?? false) &&
+                mapPreviewCacheManager.Request(map, out CacheLease<Image> lease, syncComputeOnCacheMiss: syncLoadOnCacheMiss, addToQueue: true))
             {
-                if (mapPreviewCacheManager.Request(map, out CacheLease<Image> lease, syncComputeOnCacheMiss: syncLoadOnCacheMiss, addToQueue: true))
-                    return lease;
-                else
-                    return null;
+                return lease;
             }
-            else
-            {
-                return null;
-            }
+
+            return null;
         }
 
         public Map FindMapByHash(string mapHash) => GameModeMaps?.FindMapByHash(mapHash);
