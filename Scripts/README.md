@@ -7,6 +7,33 @@
 
 Double-click the following script file: `Build.bat`.
 
+## Publish signed War of Dawn updates
+
+Create a signed full release from the distribution folder with:
+
+```powershell
+.\Scripts\Publish-WoDUpdates.ps1 -ModPath "E:\CnC：War of Dawn vR1.0.3" -OutputPath "E:\WoD发布\new-release" -FullRelease -IncludeMusic -UpdaterVersion "WoD-R1.0.3"
+```
+
+Use a new output directory each time. The script excludes player settings, saves,
+logs, replay data, and debug symbols. Music remains an optional component.
+It generates SHA-256 file hashes and RSA signatures using the publisher's
+DPAPI-protected key.
+
+The R1.0.3 distribution uses `https://1.13.193.56/releases/R1.0.3/`.
+Later patches for this installation generation must retain updater generation
+`WoD-R1.0.3` and use the same channel. On the server, publish the staged archive
+with `publish_updates.py ARCHIVE --channel releases/R1.0.3`.
+The publisher verifies signatures and all file hashes before activating the
+candidate directory atomically.
+
+The original server root serves a signed manual-install notice generated with
+`-ManualOnly -UpdaterVersion "WoD-R1.0.3"`. Its file list is empty, and the
+updater generation differs from older installations. Older clients are directed
+to the full download URL instead of applying the new baseline automatically.
+The signed `version`, `version.sig`, and update scripts should also be copied
+back into the distribution folder before distributing that folder.
+
 ## Update the common assembly list
 
 You should do this if you have introduced any new NuGet dependencies.

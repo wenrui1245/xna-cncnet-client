@@ -2,7 +2,11 @@ param(
     [Parameter(Mandatory = $true)][string]$ModPath,
     [Parameter(Mandatory = $true)][string]$OutputPath,
     [string]$SigningKey = "$env:USERPROFILE\.codex\keys\wod-update-signing.dpapi",
-    [switch]$IncludeMusic
+    [switch]$IncludeMusic,
+    [switch]$FullRelease,
+    [switch]$ManualOnly,
+    [string]$UpdaterVersion = 'N/A',
+    [string[]]$DeleteAfterUpdate = @()
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -32,7 +36,27 @@ function Sign-File([string]$FilePath) {
 }
 
 try {
+    if ($ManualOnly -and ($FullRelease -or $IncludeMusic)) {
+        throw 'A manual-install notice cannot include update files or music.'
+    }
+    if ($ManualOnly -and ($UpdaterVersion -eq 'N/A' -or [string]::IsNullOrWhiteSpace($UpdaterVersion))) {
+        throw 'A manual-install notice requires a distinct updater generation.'
+    }
     $files = New-Object 'Collections.Generic.List[IO.FileInfo]'
+    if ($FullRelease) {
+        $excludedFolders = @('Client', 'debug', 'Saved Games', 'Screenshots', 'Replays', 'VersionWriter_CopiedFiles')
+        $excludedNames = @('version', 'version.sig', 'VersionConfig.ini', 'VersionWriter.exe', 'RA2MD.ini',
+            'RBPolish.ini', 'ReShade.ini', 'ddraw.ini', 'KeyboardMD.ini', 'spawn.ini', 'spawnmap.ini',
+            'preupdateexec', 'preupdateexec.sig', 'updateexec', 'updateexec.sig', 'thememd.mix')
+        foreach ($file in Get-ChildItem -LiteralPath $modRoot -File -Recurse) {
+            $relative = $file.FullName.Substring($modRoot.Length + 1)
+            $parts = $relative.Split('\')
+            if ($parts[0] -in $excludedFolders -or $parts[0].StartsWith('.') -or
+                $file.Extension -in @('.log', '.pdb', '.mapdb', '.dmp') -or $file.Name -like '*.bak*' -or
+                ($parts.Length -eq 1 -and $file.Name -in $excludedNames)) { continue }
+            $files.Add($file)
+        }
+    } elseif (-not $ManualOnly) {
     foreach ($dir in @('Resources\Binaries', 'Resources\BinariesNET8', 'Resources\Updater', 'Resources\Translations')) {
         $sourceDir = Join-Path $modRoot $dir
         if (Test-Path -LiteralPath $sourceDir) {
@@ -49,11 +73,26 @@ try {
     }
     $files.Add((Get-Item -LiteralPath (Join-Path $modRoot 'Patches\Kaleidoscope.dll')))
     $files.Add((Get-Item -LiteralPath (Join-Path $modRoot 'Patches\Phobos.dll')))
+    }
     $versionLine = Get-Content -LiteralPath (Join-Path $modRoot 'version') | Where-Object { $_ -match '^Version=' } | Select-Object -First 1
     if (-not $versionLine) { throw 'The local version file has no game version.' }
     $now = [DateTimeOffset]::UtcNow
     $manifest = New-Object Text.StringBuilder
-    [void]$manifest.AppendLine('[DTA]').AppendLine($versionLine).AppendLine('UpdaterVersion=N/A').AppendLine()
+    if ($UpdaterVersion -match '[\r\n]') { throw 'Invalid updater generation.' }
+    [void]$manifest.AppendLine('[DTA]').AppendLine($versionLine).AppendLine('UpdaterVersion=' + $UpdaterVersion).AppendLine()
+    $manualUrl = Get-Content -LiteralPath (Join-Path $modRoot 'version') |
+        Where-Object { $_ -match '^ManualDownloadURL=' } | Select-Object -First 1
+    if ($manualUrl) {
+        # VersionWriter's old output can truncate URLs at an embedded equals sign.
+        $config = Join-Path $modRoot 'VersionConfig.ini'
+        if (Test-Path -LiteralPath $config) {
+            $configText = [IO.File]::ReadAllText($config)
+            $urlMatch = [regex]::Match($configText, '(?m)^\[ManualDownloadURL\]\s*\r?\n([^;\r\n]+)')
+            if ($urlMatch.Success) { $manualUrl = 'ManualDownloadURL=' + $urlMatch.Groups[1].Value.Trim() }
+        }
+        # Insert this into DTA, ahead of the next section.
+        [void]$manifest.AppendLine($manualUrl).AppendLine()
+    }
     [void]$manifest.AppendLine('[Security]').AppendLine('HashAlgorithm=SHA256')
     [void]$manifest.AppendLine('Sequence=' + $now.ToUnixTimeSeconds()).AppendLine('ValidUntil=' + $now.AddDays(180).ToUnixTimeSeconds()).AppendLine()
     [void]$manifest.AppendLine('[FileVersions]')
@@ -78,7 +117,21 @@ try {
     Sign-File $versionPath
     foreach ($script in @('preupdateexec', 'updateexec')) {
         $scriptPath = Join-Path $outputRoot $script
-        [IO.File]::WriteAllText($scriptPath, "[Delete]`n[Rename]`n[RenameFolder]`n[DeleteFolder]`n", $utf8)
+        $scriptText = New-Object Text.StringBuilder
+        [void]$scriptText.AppendLine('[Delete]')
+        if ($script -eq 'updateexec') {
+            foreach ($relative in $DeleteAfterUpdate | Sort-Object -Unique) {
+                $target = [IO.Path]::GetFullPath((Join-Path $modRoot $relative))
+                if ([IO.Path]::IsPathRooted($relative) -or $relative.Contains(':') -or
+                    -not $target.StartsWith($modRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                    throw ('Invalid obsolete update file: ' + $relative)
+                }
+                if (Test-Path -LiteralPath $target) { throw ('Cannot delete a file present in the release: ' + $relative) }
+                [void]$scriptText.AppendLine($relative.Replace('\', '/') + '=')
+            }
+        }
+        [void]$scriptText.AppendLine('[Rename]').AppendLine('[RenameFolder]').AppendLine('[DeleteFolder]')
+        [IO.File]::WriteAllText($scriptPath, $scriptText.ToString(), $utf8)
         Sign-File $scriptPath
     }
     Write-Output ('Signed publication ready: ' + $outputRoot)
