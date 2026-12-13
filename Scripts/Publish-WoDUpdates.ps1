@@ -45,7 +45,7 @@ try {
     $files = New-Object 'Collections.Generic.List[IO.FileInfo]'
     if ($FullRelease) {
         $excludedFolders = @('Client', 'debug', 'Saved Games', 'Screenshots', 'Replays', 'VersionWriter_CopiedFiles')
-        $excludedNames = @('version', 'version.sig', 'VersionConfig.ini', 'VersionWriter.exe', 'RA2MD.ini',
+        $excludedNames = @('version', 'version.sig', 'version_u', 'version_u.sig', 'VersionConfig.ini', 'VersionWriter.exe', 'RA2MD.ini',
             'RBPolish.ini', 'ReShade.ini', 'ddraw.ini', 'KeyboardMD.ini', 'spawn.ini', 'spawnmap.ini',
             'preupdateexec', 'preupdateexec.sig', 'updateexec', 'updateexec.sig', 'thememd.mix')
         foreach ($file in Get-ChildItem -LiteralPath $modRoot -File -Recurse) {
