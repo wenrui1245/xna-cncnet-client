@@ -242,15 +242,34 @@ class AccountsSecurityTests(unittest.TestCase):
             bot.send("OPER wodservice SECRET_OPER")
         self.assertEqual(output.getvalue(), "")
 
+    def test_registration_password_boundaries(self):
+        for size, accepted in [(5, False), (6, True), (12, True), (13, False)]:
+            with self.subTest(size=size):
+                if accepted:
+                    self.assertEqual(api.new_password({"password": "x"*size}, minimum=6, maximum=12), "x"*size)
+                else:
+                    with self.assertRaises(api.ApiError):
+                        api.new_password({"password": "x"*size}, minimum=6, maximum=12)
+
+    def test_registration_expired_code_is_explicit(self):
+        body = {"username": "NewUser", "email": "new@example.invalid", "password": "New-pass-123", "hwid": "b"*64}
+        with patch.object(api, "check_captcha"):
+            self.assertEqual(self.post("/register/init", body)[0], 200)
+        confirmation = {"username": "NewUser", "code": self.mail[-1][1], "hwid": "b"*64}
+        self.clock += 601
+        status, result = self.post("/register/confirm", confirmation)
+        self.assertEqual(status, 400)
+        self.assertTrue(result["code_expired"])
+
     def test_registration_mail_limit_is_not_based_on_pending_rows(self):
-        body = {"username": "NewUser", "email": "new@example.invalid", "password": self.password, "hwid": "b" * 64}
+        body = {"username": "NewUser", "email": "new@example.invalid", "password": "New-pass-123", "hwid": "b" * 64}
         for expected in (200, 200, 429):
             with patch.object(api, "check_captcha"):
                 self.assertEqual(self.post("/register/init", body)[0], expected)
             self.clock += 61
 
     def test_registration_confirmation_uses_email_code_and_prevents_duplicate_emails(self):
-        body = {"username": "NewUser", "email": "new@example.invalid", "password": self.password, "hwid": "b" * 64}
+        body = {"username": "NewUser", "email": "new@example.invalid", "password": "New-pass-123", "hwid": "b" * 64}
         with patch.object(api, "check_captcha"):
             self.assertEqual(self.post("/register/init", body)[0], 200)
         confirmation = {"username": "NewUser", "code": self.mail[-1][1], "hwid": "b" * 64}

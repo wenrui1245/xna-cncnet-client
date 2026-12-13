@@ -109,10 +109,10 @@ def verify_hash(stored, password):
         return False
 
 
-def new_password(body, key="password"):
+def new_password(body, key="password", minimum=12, maximum=128):
     value = text(body, key, 128)
-    if len(value) < 12:
-        raise ApiError(400, "新密码需为 12–128 个字符")
+    if not minimum <= len(value) <= maximum:
+        raise ApiError(400, f"密码需为 {minimum}–{maximum} 个字符")
     return value
 
 
@@ -239,7 +239,9 @@ def api_captcha_new(conn, body, ip):
 def check_captcha(conn, body, ip):
     cid = text(body, "captchaId", 64)
     row = conn.execute("SELECT * FROM captchas WHERE cid=?", (cid,)).fetchone()
-    if not row or row["ip"] != ip or row["created_at"] + 300 <= now() or row["attempts"] >= 4:
+    if not row or row["ip"] != ip or row["created_at"] + 300 <= now():
+        raise ApiError(400, "图形验证码已过期，请刷新后重试", captcha=True, code_expired=True)
+    if row["attempts"] >= 4:
         raise ApiError(400, "图形验证码错误或已过期", captcha=True)
     answer = text(body, "captchaCode", 16).strip().upper()
     if not hmac.compare_digest(row["code"], code_hash(cid, "captcha", answer)):
@@ -251,7 +253,7 @@ def check_captcha(conn, body, ip):
 def api_register_init(conn, body, ip):
     name = text(body, "username", 16).strip()
     email = text(body, "email", 254).strip().lower()
-    password = new_password(body)
+    password = new_password(body, minimum=6, maximum=12)
     device = hwid(body)
     validate_name(name)
     if not EMAIL_RE.fullmatch(email):
@@ -275,7 +277,9 @@ def api_register_confirm(conn, body, ip):
     name = text(body, "username", 16).strip()
     device = hwid(body)
     row = conn.execute("SELECT * FROM pending_regs WHERE username=?", (name,)).fetchone()
-    if not row or row["expires_at"] <= now() or row["attempts"] >= 5 or row["hwid"] != device:
+    if not row or (row["hwid"] == device and row["expires_at"] <= now()):
+        raise ApiError(400, "邮箱验证码已过期，请重新获取", code_expired=True)
+    if row["attempts"] >= 5 or row["hwid"] != device:
         raise ApiError(400, AUTH_ERROR)
     if not hmac.compare_digest(row["code"], code_hash(row["email"], "register", text(body, "code", 16).strip())):
         conn.execute("UPDATE pending_regs SET attempts=attempts+1 WHERE username=?", (name,)); conn.commit()

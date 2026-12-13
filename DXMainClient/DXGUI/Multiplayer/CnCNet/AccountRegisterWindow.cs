@@ -66,6 +66,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private string captchaId;
         private bool busy;
         private bool awaitingMailCode;
+        private DateTime mailCodeExpiresAt;
+        private string captchaNotice;
 
         // 60-second cooldown for requesting a new verification e-mail.
         private XNATimerControl cooldownTimer;
@@ -118,13 +120,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             lblPass = new XNALabel(WindowManager);
             lblPass.Name = "lblPass";
             lblPass.ClientRectangle = new Rectangle(12, y, 0, 0);
-            lblPass.Text = "Password (min. 12 characters):".L10N("Client:Main:WoDRegPass");
+            lblPass.Text = "Password (6-12 characters):".L10N("Client:Main:WoDRegPass");
             AddChild(lblPass);
 
             tbPass = new XNAPasswordBox(WindowManager);
             tbPass.Name = "tbPass";
             tbPass.ClientRectangle = new Rectangle(12, lblPass.Bottom + 2, 200, 19);
-            tbPass.MaximumTextLength = 128;
+            tbPass.MaximumTextLength = 12;
             AddChild(tbPass);
 
             y = tbPass.Bottom + 8;
@@ -138,7 +140,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             tbPass2 = new XNAPasswordBox(WindowManager);
             tbPass2.Name = "tbPass2";
             tbPass2.ClientRectangle = new Rectangle(12, lblPass2.Bottom + 2, 200, 19);
-            tbPass2.MaximumTextLength = 128;
+            tbPass2.MaximumTextLength = 12;
             AddChild(tbPass2);
 
             y = tbPass2.Bottom + 8;
@@ -313,7 +315,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void CooldownTimer_Tick(object sender, EventArgs e)
         {
-            sendCodeCooldownSecondsLeft--;
+            if (!busy && awaitingMailCode && DateTime.UtcNow >= mailCodeExpiresAt)
+            {
+                ResetExpiredMailCode();
+                return;
+            }
+
+            sendCodeCooldownSecondsLeft = Math.Max(0, sendCodeCooldownSecondsLeft - 1);
 
             if (sendCodeCooldownSecondsLeft > 0)
             {
@@ -321,17 +329,20 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
             else
             {
-                cooldownTimer.Pause();
+                if (!awaitingMailCode)
+                    cooldownTimer.Pause();
                 btnSendCode.Text = SEND_CODE_TEXT;
                 btnSendCode.Enabled = !busy;
             }
         }
 
-        private void RefreshCaptcha()
+        private void RefreshCaptcha(string notice = null)
         {
             if (busy)
                 return;
 
+            captchaNotice = notice;
+            tbCaptcha.Text = string.Empty;
             SetBusy(true);
             SetStatus("Loading captcha...".L10N("Client:Main:WoDRegLoadingCaptcha"), false);
 
@@ -370,7 +381,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 var imageSharp = SixLabors.ImageSharp.Image.Load(stream);
                 var texture = AssetLoader.TextureFromImage(imageSharp);
                 captchaBox.SetTexture(texture ?? AssetLoader.CreateTexture(Color.White, 240, 80));
-                SetStatus(string.Empty, false);
+                SetStatus(captchaNotice ?? string.Empty, captchaNotice != null);
+                captchaNotice = null;
             }
             catch (Exception ex)
             {
@@ -407,9 +419,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
-            if (pass.Length < 12)
+            if (pass.Length < 6 || pass.Length > 12)
             {
-                SetStatus("Use a password of at least 12 characters and enter it twice.".L10N("Client:Main:WoDSecurityPasswordHint"), true);
+                SetStatus("Use a password of 6-12 characters.".L10N("Client:Main:WoDRegPasswordHint"), true);
                 return;
             }
 
@@ -437,8 +449,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             {
                 if (result.GetBool("captcha"))
                 {
-                    SetStatus(result.Error, true);
-                    RefreshCaptcha();
+                    RefreshCaptcha(result.Error);
                 }
                 else
                 {
@@ -449,6 +460,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
 
             awaitingMailCode = true;
+            mailCodeExpiresAt = DateTime.UtcNow.AddMinutes(10);
+            cooldownTimer.Start();
             lblMailCode.Visible = true;
             tbMailCode.Visible = true;
             btnSendCode.Visible = false;
@@ -462,6 +475,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             if (busy || !awaitingMailCode)
                 return;
+
+            if (DateTime.UtcNow >= mailCodeExpiresAt)
+            {
+                ResetExpiredMailCode();
+                return;
+            }
 
             string nick = tbNick.Text.Trim();
             string code = tbMailCode.Text.Trim();
@@ -485,16 +504,33 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             { IsBackground = true, Name = "WoDRegConfirm" }.Start();
         }
 
+        private void ResetExpiredMailCode()
+        {
+            awaitingMailCode = false;
+            tbMailCode.Text = string.Empty;
+            lblMailCode.Visible = tbMailCode.Visible = btnConfirm.Visible = false;
+            btnSendCode.Visible = chkAgree.Visible = lblViewAgreement.Visible = true;
+            sendCodeCooldownSecondsLeft = 0;
+            cooldownTimer.Pause();
+            btnSendCode.Text = SEND_CODE_TEXT;
+            SetBusy(false);
+            RefreshCaptcha("Verification code expired. Please request a new code.".L10N("Client:Main:WoDRegCodeExpired"));
+        }
+
         private void OnConfirmDone(ApiResult result)
         {
             SetBusy(false);
 
             if (!result.Ok)
             {
-                SetStatus(result.Error ?? "Registration failed.", true);
+                if (result.GetBool("code_expired"))
+                    ResetExpiredMailCode();
+                else
+                    SetStatus(result.Error ?? "Registration failed.", true);
                 return;
             }
 
+            cooldownTimer.Pause();
             string token = result.GetString("token");
             string nickname = result.GetString("nickname");
             string maskedEmail = result.GetString("email_masked");

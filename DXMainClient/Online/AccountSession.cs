@@ -1,4 +1,5 @@
 using ClientCore;
+using ClientCore.Accounts;
 using ClientCore.Extensions;
 
 using Rampastring.Tools;
@@ -48,8 +49,12 @@ namespace DTAClient.Online
         public static bool IsRemembered { get; private set; }
 
         private static long expiresAt;
+        private static RememberedAccountSession rememberedSession;
+        private static long lastCacheSave;
+        public static bool CanUseOfflineSession => IsRemembered && Kind == AccountKind.User &&
+            rememberedSession != null && rememberedSession.IsUsable(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         public static bool HasExpired { get; private set; }
-        public static bool NeedsExpiryRefresh => HasSession && Kind == AccountKind.User && expiresAt == 0;
+        public static bool NeedsExpiryRefresh => HasSession && Kind == AccountKind.User && (expiresAt == 0 || IsRemembered && !CanUseOfflineSession);
 
         /// <summary>The masked e-mail address of the current account (e.g. 3***6@qq.com).</summary>
         public static string MaskedEmail { get; private set; } = string.Empty;
@@ -73,13 +78,40 @@ namespace DTAClient.Online
         public static void LoadFromSettings()
         {
             Token = DecryptStoredToken(UserINISettings.Instance.AccountToken.Value ?? string.Empty);
+            rememberedSession = null;
+            AccountId = 0;
+            Kind = string.IsNullOrEmpty(Token) ? AccountKind.None : AccountKind.User;
             Nickname = UserINISettings.Instance.AccountNickname.Value ?? string.Empty;
-            Kind = ParseKind(UserINISettings.Instance.AccountKind.Value);
             MaskedEmail = UserINISettings.Instance.AccountMaskedEmail.Value ?? string.Empty;
             IsAdmin = false; // refreshed from the server via /session/info after auto-login
+            ProgramConstants.IsAdmin = false;
             IsRemembered = !string.IsNullOrEmpty(Token);
             long.TryParse(UserINISettings.Instance.AccountExpiresAt.Value, NumberStyles.None,
                 CultureInfo.InvariantCulture, out expiresAt);
+            if (Token.StartsWith("{", StringComparison.Ordinal))
+            {
+                try
+                {
+                    rememberedSession = JsonSerializer.Deserialize<RememberedAccountSession>(Token);
+                    if (rememberedSession == null || !rememberedSession.IsUsable(DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+                    {
+                        ClearSession(expired: true);
+                        return;
+                    }
+                    Token = rememberedSession.Token;
+                    Nickname = rememberedSession.Nickname;
+                    MaskedEmail = rememberedSession.MaskedEmail;
+                    AccountId = rememberedSession.AccountId;
+                    expiresAt = rememberedSession.ExpiresAt;
+                    Kind = AccountKind.User;
+                    SaveRememberedSession();
+                }
+                catch (JsonException)
+                {
+                    ClearSession();
+                    return;
+                }
+            }
             ExpireIfNeeded();
         }
 
@@ -89,7 +121,11 @@ namespace DTAClient.Online
         public static void SetSession(string token, string nickname, AccountKind kind, bool isAdmin,
             string maskedEmail = null, bool remember = true, int accountId = 0, long expiration = 0)
         {
-            expiresAt = kind == AccountKind.User ? expiration : 0;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            bool sameSession = kind == AccountKind.User && token == Token && rememberedSession != null;
+            if (sameSession && expiration > 0)
+                expiration = Math.Min(expiration, rememberedSession.ExpiresAt);
+            expiresAt = kind == AccountKind.User ? Math.Min(expiration, now + RememberedAccountSession.MaximumLifetimeSeconds) : 0;
             if (kind != AccountKind.None)
                 HasExpired = false;
             AccountId = kind == AccountKind.User ? accountId : 0;
@@ -100,7 +136,18 @@ namespace DTAClient.Online
             MaskedEmail = maskedEmail ?? string.Empty;
             IsRemembered = remember && kind == AccountKind.User;
 
-            UserINISettings.Instance.AccountToken.Value = IsRemembered ? EncryptStoredToken(Token) : string.Empty;
+            rememberedSession = IsRemembered && AccountId > 0 && expiresAt > now
+                ? new RememberedAccountSession
+                {
+                    Token = Token, Nickname = Nickname, MaskedEmail = MaskedEmail, AccountId = AccountId,
+                    VerifiedAt = sameSession ? rememberedSession.VerifiedAt : now,
+                    ExpiresAt = expiresAt, LastSeenAt = now
+                }
+                : null;
+            lastCacheSave = now;
+            UserINISettings.Instance.AccountToken.Value = IsRemembered
+                ? EncryptStoredToken(rememberedSession != null ? JsonSerializer.Serialize(rememberedSession) : Token)
+                : string.Empty;
             UserINISettings.Instance.AccountExpiresAt.Value = IsRemembered && expiresAt > 0
                 ? expiresAt.ToString(CultureInfo.InvariantCulture)
                 : string.Empty;
@@ -120,9 +167,9 @@ namespace DTAClient.Online
 
         /// <summary>
         /// Encrypts the session token for local storage with DPAPI (current
-        /// Windows user + machine), so a copied settings file can't be used to
-        /// resurrect the session on another machine. Legacy plaintext values
-        /// are returned unchanged and migrate to encrypted form on next save.
+        /// Windows user + machine). The protected payload includes the token, account
+        /// ID and fixed expiry so editing the visible INI fields cannot extend offline access.
+        /// Legacy encrypted tokens require an online verification to populate this payload.
         /// </summary>
         private static string EncryptStoredToken(string token)
         {
@@ -169,6 +216,11 @@ namespace DTAClient.Online
         public static void UpdateNickname(string nickname)
         {
             Nickname = nickname ?? string.Empty;
+            if (rememberedSession != null)
+            {
+                rememberedSession.Nickname = Nickname;
+                SaveRememberedSession();
+            }
             UserINISettings.Instance.AccountNickname.Value = Nickname;
             UserINISettings.Instance.SaveSettings();
             SessionChanged?.Invoke(null, EventArgs.Empty);
@@ -184,14 +236,31 @@ namespace DTAClient.Online
         /// <summary>Clears expired user credentials on the client UI thread.</summary>
         public static bool ExpireIfNeeded()
         {
-            if (!HasSession || Kind != AccountKind.User || expiresAt <= 0 ||
-                DateTimeOffset.UtcNow.ToUnixTimeSeconds() < expiresAt)
-            {
+            if (!HasSession || Kind != AccountKind.User)
                 return false;
+
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if ((expiresAt > 0 && now >= expiresAt) ||
+                (rememberedSession != null && !rememberedSession.IsUsable(now)))
+            {
+                ClearSession(expired: true);
+                return true;
             }
 
-            ClearSession(expired: true);
-            return true;
+            if (rememberedSession != null && now - lastCacheSave >= 60)
+                SaveRememberedSession();
+            return false;
+        }
+
+        private static void SaveRememberedSession()
+        {
+            if (rememberedSession == null)
+                return;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            rememberedSession.Observe(now);
+            UserINISettings.Instance.AccountToken.Value = EncryptStoredToken(JsonSerializer.Serialize(rememberedSession));
+            UserINISettings.Instance.SaveSettings();
+            lastCacheSave = now;
         }
 
         private static AccountKind ParseKind(string value)

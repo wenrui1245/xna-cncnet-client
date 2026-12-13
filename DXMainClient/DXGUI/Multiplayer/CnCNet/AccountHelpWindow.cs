@@ -159,9 +159,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string translated = "ACCOUNT HELP_PLACEHOLDER".L10N("Client:Main:WoDHelpText");
             // L10N returns the default value when no translation exists; use a
             // sentinel so we can distinguish "translated" from "untranslated".
-            if (translated != null && translated != "ACCOUNT HELP_PLACEHOLDER")
-                return translated;
-            return DEFAULT_HELP_TEXT;
+            string offline = "Remembered login: after signing in online, you can play offline until the fixed 14-day expiry. Reopening the client does not extend this period. Online games require an Internet connection and server validation. Guest trials require an Internet connection.".L10N("Client:Main:WoDOfflineLoginHelp");
+            return offline + "\n\n" + (translated != null && translated != "ACCOUNT HELP_PLACEHOLDER" ? translated : DEFAULT_HELP_TEXT);
         }
 
         private int GetRequiredTextHeight()

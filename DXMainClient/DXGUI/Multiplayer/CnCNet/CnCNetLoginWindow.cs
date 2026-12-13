@@ -101,7 +101,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             chkRememberMe = new XNAClientCheckBox(WindowManager);
             chkRememberMe.Name = "chkRememberMe";
             chkRememberMe.ClientRectangle = new Rectangle(12, tbPassword.Bottom + 8, 0, 0);
-            chkRememberMe.Text = "Remember me (automatic login)".L10N("Client:Main:WoDRememberMe");
+            chkRememberMe.Text = "Remember me (14 days)".L10N("Client:Main:WoDRememberMe");
             chkRememberMe.TextPadding = 7;
             chkRememberMe.Checked = true;
             AddChild(chkRememberMe);
