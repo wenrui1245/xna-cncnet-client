@@ -2,7 +2,7 @@
 
 `world.png` is the 4096 × 2048 equirectangular texture converted from the mod author's custom
 `世界地图.png` export, created with [Historical MapChart](https://historicalmapchart.net/world-cold-war.html).
-`countries.png` assigns the same coordinates to 173 areas for pointer picking and border
+`countries.png` assigns the same coordinates to 174 areas for pointer picking and border
 highlighting. The political boundaries use 31 December 1989 as a baseline. In the War of Dawn
 setting, East and West Germany are merged into Germany with Berlin as its capital.
 
@@ -50,3 +50,9 @@ encoded as JPEG from the 2019 LROC TIFF. [CGI Moon Kit](https://svs.gsfc.nasa.go
 The campaign speed dropdown reads and saves Phobos's
 `[Phobos] CampaignDefaultGameSpeed` in `RA2MD.ini`. It converts the
 GS0–GS6 setting to the spawner's delay index when launching a mission.
+
+Antarctica uses the public-domain Natural Earth 1:50m coastline stored in
+[WoDCampaignAntarctica.geojson](../../Scripts/WoDCampaignAntarctica.geojson).
+After rebuilding the original map, run Scripts/Add-WoDCampaignAntarctica.py
+with Pillow installed. Antarctica has no capital star or territorial claim divisions.
+[Source dataset](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson).

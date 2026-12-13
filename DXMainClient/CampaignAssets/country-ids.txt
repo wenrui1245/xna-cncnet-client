@@ -171,3 +171,4 @@ Nauru
 Samoa
 Tonga
 Tuvalu
+Antarctica

@@ -641,6 +641,9 @@ internal sealed class CampaignGlobe : XNAControl
 
         foreach (CampaignCountry country in geography.Countries)
         {
+            if (string.IsNullOrWhiteSpace(country.Capital))
+                continue;
+
             if (Project(country.Latitude, country.Longitude, out Vector2 position) &&
                 viewport.Contains((int)position.X, (int)position.Y))
             {
