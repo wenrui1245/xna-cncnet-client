@@ -13,7 +13,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 {
     /// <summary>
     /// War of Dawn account login window.
-    /// Supports regular account login, guest trial login, account registration
+    /// Supports regular account login, account registration
     /// and machine unbinding. On success, triggers the Connect event which
     /// starts the IRC connection (with SASL authentication using the session token).
     /// </summary>
@@ -31,7 +31,6 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         XNAPasswordBox tbPassword;
         XNAClientCheckBox chkRememberMe;
         XNAClientButton btnLogin;
-        XNAClientButton btnGuest;
         XNAClientButton btnRegister;
         XNAClientButton btnCancel;
 
@@ -50,6 +49,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         /// <summary>Whether the window is currently waiting for an API response.</summary>
         private bool busy;
+        private bool loginDismissed;
+        private int loginGeneration;
 
         public override void Initialize()
         {
@@ -116,16 +117,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnLogin.LeftClick += BtnLogin_LeftClick;
             AddChild(btnLogin);
 
-            btnGuest = new XNAClientButton(WindowManager);
-            btnGuest.Name = "btnGuest";
-            btnGuest.ClientRectangle = new Rectangle(buttonX, btnLogin.Bottom + 8, 160, 23);
-            btnGuest.Text = "PLAY AS GUEST (2-HOUR TRIAL)".L10N("Client:Main:WoDGuestLogin");
-            btnGuest.LeftClick += BtnGuest_LeftClick;
-            AddChild(btnGuest);
-
             btnRegister = new XNAClientButton(WindowManager);
             btnRegister.Name = "btnRegister";
-            btnRegister.ClientRectangle = new Rectangle(buttonX, btnGuest.Bottom + 8, 160, 23);
+            btnRegister.ClientRectangle = new Rectangle(buttonX, btnLogin.Bottom + 8, 160, 23);
             btnRegister.Text = "CREATE ACCOUNT".L10N("Client:Main:WoDRegister");
             btnRegister.LeftClick += BtnRegister_LeftClick;
             AddChild(btnRegister);
@@ -173,10 +167,10 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void BtnCancel_LeftClick(object sender, EventArgs e)
         {
-            // War of Dawn: without an account session the client has nothing
-            // else to offer, so cancelling the login exits the client
-            // (same behaviour as the guest trial ended window's Exit button).
-            Environment.Exit(0);
+            loginDismissed = true;
+            loginGeneration++;
+            tbPassword.Password = string.Empty;
+            Cancelled?.Invoke(this, EventArgs.Empty);
         }
 
         private void BtnRegister_LeftClick(object sender, EventArgs e)
@@ -194,7 +188,6 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         {
             busy = value;
             btnLogin.Enabled = !value;
-            btnGuest.Enabled = !value;
             btnRegister.Enabled = !value;
             btnUnbind.Enabled = !value;
             btnReset.Enabled = !value;
@@ -221,11 +214,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             string hwid = HwidUtil.GetHwid();
             bool remember = chkRememberMe.Checked;
+            int generation = loginGeneration;
 
             new Thread(() =>
             {
                 var result = AccountsApi.Login(account, password, hwid);
-                WindowManager.AddCallback(new Action<ApiResult>(r => OnLoginDone(r, remember)), result);
+                WindowManager.AddCallback(new Action<ApiResult>(r => { if (generation == loginGeneration) OnLoginDone(r, remember); }), result);
             })
             { IsBackground = true, Name = "WoDLogin" }.Start();
         }
@@ -249,44 +243,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 result.GetInt("account_id"), result.GetTimestamp("expires_at"));
         }
 
-        private void BtnGuest_LeftClick(object sender, EventArgs e)
-        {
-            if (busy)
-                return;
-
-            SetBusy(true);
-            SetStatus("Starting guest session...".L10N("Client:Main:WoDStartingGuest"), false);
-
-            string hwid = HwidUtil.GetHwid();
-
-            new Thread(() =>
-            {
-                var result = AccountsApi.GuestStart(hwid);
-                WindowManager.AddCallback(new Action<ApiResult>(OnGuestDone), result);
-            })
-            { IsBackground = true, Name = "WoDGuest" }.Start();
-        }
-
-        private void OnGuestDone(ApiResult result)
-        {
-            SetBusy(false);
-
-            if (!result.Ok)
-            {
-                SetStatus(result.Error ?? "Could not start a guest session.", true);
-                return;
-            }
-
-            string token = result.GetString("token");
-            string nickname = result.GetString("nickname");
-            AccountSession.GuestRemainingSeconds = result.GetInt("remaining");
-
-            CompleteLogin(token, nickname, AccountKind.Guest, false, false, null);
-        }
-
         private void CompleteLogin(string token, string nickname, AccountKind kind, bool isAdmin, bool remember,
             string maskedEmail, int accountId = 0, long expiration = 0)
         {
+            if (loginDismissed)
+                return;
+
             if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(nickname))
             {
                 SetStatus("Server returned an invalid session.", true);
@@ -314,6 +276,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         /// </summary>
         public void LoadSettings()
         {
+            loginDismissed = false;
+            loginGeneration++;
+            SetBusy(false);
             // A remembered session takes priority over showing the login UI,
             // but it must be validated with the server before connecting.
             if (AccountSession.HasSession)
@@ -345,19 +310,20 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
 
             string token = AccountSession.Token;
+            int generation = loginGeneration;
             string hwid = HwidUtil.GetHwid();
 
             new Thread(() =>
             {
                 var result = AccountsApi.SessionInfo(token, hwid);
-                WindowManager.AddCallback(new Action<ApiResult>(r => OnSessionInfoReceived(token, r)), result);
+                WindowManager.AddCallback(new Action<ApiResult>(r => { if (generation == loginGeneration) OnSessionInfoReceived(token, r); }), result);
             })
             { IsBackground = true, Name = "WoDSessionInfo" }.Start();
         }
 
         private void OnSessionInfoReceived(string requestedToken, ApiResult result)
         {
-            if (requestedToken != AccountSession.Token || AccountSession.ExpireIfNeeded())
+            if (loginDismissed || requestedToken != AccountSession.Token || AccountSession.ExpireIfNeeded())
                 return;
 
             SetBusy(false);

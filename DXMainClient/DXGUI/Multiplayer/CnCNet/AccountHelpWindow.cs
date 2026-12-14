@@ -19,72 +19,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         }
 
         private const string DEFAULT_HELP_TEXT =
-            "HOW THE WAR OF DAWN ACCOUNT SYSTEM WORKS\n\n" +
-
-            "1. Why do I need an account?\n" +
-            "The account system helps the mod author protect the mod against " +
-            "copyright violations and enables features such as achievements and " +
-            "leaderboards. It also stops people from impersonating other players, " +
-            "lets us deal with cheaters and troublemakers, and protects the mod " +
-            "from being resold or stolen by others. Creating an account is " +
-            "completely free - it only requires an e-mail address for verification.\n\n" +
-
-            "2. One machine, one account\n" +
-            "Each computer can register one account. This is how we prevent people " +
-            "from mass-creating accounts. If you want to switch to another computer, " +
-            "open the User Center and use \"CHANGE COMPUTER (UNBIND ACCOUNT)\": " +
-            "enter your password, request a verification code sent to your e-mail, " +
-            "and enter the code. After unbinding succeeds, the next login will bind " +
-            "your account to the new computer.\n\n" +
-
-            "3. Nicknames\n" +
-            "Your nickname is your identity in the lobby and chat, so nobody else " +
-            "can register or use it while your account exists. You can change your " +
-            "nickname at most twice per calendar month, and offensive nicknames are " +
-            "not allowed.\n\n" +
-
-            "4. Guest trial\n" +
-            "You can try the mod without an account by clicking \"PLAY AS GUEST\". " +
-            "A guest session lasts up to 2 hours per computer and network. The " +
-            "trial time is counted on the official server, so reinstalling the game " +
-            "or deleting files will not reset it. When the trial is used up, " +
-            "register an account to keep playing.\n\n" +
-
-            "5. Your privacy\n" +
-            "We only store what is needed to run the online service: your nickname, " +
-            "your e-mail address, a pseudonymous hardware fingerprint of your computer " +
-            "(used only to enforce the one-account-per-machine rule) and your IP " +
-            "address (used only for the guest trial time and anti-abuse). Nothing " +
-            "is shared with third parties or used for any other purpose.\n\n" +
-
-            "6. Violations and bans\n" +
-            "1. Distributing the game itself without permission or using this mod " +
-            "for profit: permanent ban of the account, IP address and device.\n" +
-            "2. Using cheat tools or modifying the game's INI files: a ban of the " +
-            "account, IP address and device of at least 14 days depending on " +
-            "severity, up to a permanent ban; playing is not possible during the ban.\n" +
-            "3. Insulting or repeatedly harassing other players in chat channels or " +
-            "game rooms: once verified after a report, a ban of the account, IP " +
-            "address and device of at least 7 days; playing is not possible during " +
-            "the ban.\n" +
-            "4. Griefing in PvP matches (not participating seriously or deliberately " +
-            "harming teammates): once verified after a report, a ban of the account, " +
-            "IP address and device of at least 14 days; online play is not possible " +
-            "during the ban.\n" +
-            "* The final right of interpretation of the above rules belongs to the " +
-            "server administrators and the mod author. Anyone banned more than " +
-            "three times within one month will be banned permanently.\n\n" +
-
-            "7. Good to know\n" +
-            "- Security checks use a generic error. Check your password and code, " +
-            "or request a fresh code after the cooldown.\n" +
-            "- If someone misbehaves in chat, contact the administrator (SoarCloud). " +
-            "Rule-breaking accounts can be banned from the online service.\n" +
-            "- Nobody from the team will ever ask for your password. Use a password " +
-            "you don't use anywhere else.\n" +
-            "- Change your password and review sessions in the User Center. " +
-            "Forgotten passwords and device unbinding are available before login. " +
-            "Password changes and unbinding revoke your existing sessions.";
+            "Campaign, skirmish, LAN games and replays are available without an account.\n\n" +
+            "A registered account is required for online play and uploading achievement progress. " +
+            "Achievements earned while signed out are stored locally and merged into the next account you log in to.\n\n" +
+            "Registration is free. Use your nickname or email address and password to log in. " +
+            "Password recovery and changing computers are available from the login screen. " +
+            "Remembered accounts expire after 14 days without extending the deadline on use.";
 
         private XNATextBlock textBlock;
         private HelpScrollPanel scrollPanel;
@@ -156,11 +96,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         /// </summary>
         private string GetHelpText()
         {
-            string translated = "ACCOUNT HELP_PLACEHOLDER".L10N("Client:Main:WoDHelpText");
-            // L10N returns the default value when no translation exists; use a
-            // sentinel so we can distinguish "translated" from "untranslated".
-            string offline = "Remembered login: after signing in online, you can play offline until the fixed 14-day expiry. Reopening the client does not extend this period. Online games require an Internet connection and server validation. Guest trials require an Internet connection.".L10N("Client:Main:WoDOfflineLoginHelp");
-            return offline + "\n\n" + (translated != null && translated != "ACCOUNT HELP_PLACEHOLDER" ? translated : DEFAULT_HELP_TEXT);
+            return DEFAULT_HELP_TEXT.L10N("Client:Main:WoDOptionalAccountHelp");
         }
 
         private int GetRequiredTextHeight()

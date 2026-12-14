@@ -922,7 +922,6 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             AccountSession.ClearSession();
             AccountSession.GuestRemainingSeconds = 0;
 
-            GuestTrialEndedWindow.KillGameProcess();
 
             if (connectionManager.IsConnected)
                 connectionManager.Disconnect();
@@ -1981,7 +1980,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 connectionManager.Disconnect();
 
             topBar.SwitchToPrimary();
-            ShowLoginWindow();
+            loginWindow.Disable();
+            registerWindow.Disable();
+            guestTrialEndedWindow.Disable();
         }
 
         public void SwitchOn()
@@ -2031,38 +2032,6 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         public void ShowLoginWindow()
         {
             AttachTopLevelAccountWindows();
-
-            // Remembered sessions are verified, and expired ones return directly to the login form.
-            if (AccountSession.HasSession || AccountSession.HasExpired)
-            {
-                loginWindow.Enable();
-                loginWindow.LoadSettings();
-                return;
-            }
-
-            // No session: ask the server whether the guest trial is exhausted
-            // for this machine / network (the trial state is stored server-side,
-            // so deleting local files cannot bypass it).
-            string hwid = HwidUtil.GetHwid();
-
-            new Thread(() =>
-            {
-                var result = AccountsApi.GuestStatus(hwid);
-                WindowManager.AddCallback(new Action<ApiResult>(OnGuestStatusChecked), result);
-            })
-            { IsBackground = true, Name = "WoDGuestStatus" }.Start();
-        }
-
-        private void OnGuestStatusChecked(ApiResult result)
-        {
-            if (AccountSession.HasSession || AccountSession.HasExpired)
-                return;
-
-            if (result.Ok && result.GetBool("ever_used") && result.GetInt("remaining") <= 0)
-            {
-                ShowGuestTrialEndedWindow();
-                return;
-            }
 
             loginWindow.Enable();
             loginWindow.LoadSettings();

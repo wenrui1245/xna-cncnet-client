@@ -59,8 +59,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             var btnExit = new XNAClientButton(WindowManager);
             btnExit.Name = "btnExit";
             btnExit.ClientRectangle = new Rectangle(16, buttonY, 133, 23);
-            btnExit.Text = "Exit".L10N("Client:Main:WoDTrialExit");
-            btnExit.LeftClick += (s, e) => Environment.Exit(0);
+            btnExit.Text = "Back".L10N("Client:Main:ButtonBack");
+            btnExit.LeftClick += (s, e) => Disable();
             AddChild(btnExit);
 
             var btnLogin = new XNAClientButton(WindowManager);
@@ -81,34 +81,5 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             CenterOnParent();
         }
 
-        /// <summary>
-        /// Kills the game process if it is running (the trial must not be
-        /// bypassed by staying in-game while the trial window is open).
-        /// </summary>
-        public static void KillGameProcess()
-        {
-            try
-            {
-                foreach (string name in new[] { "gamemd", "Syringe" })
-                {
-                    foreach (var process in Process.GetProcessesByName(name))
-                    {
-                        try
-                        {
-                            process.Kill();
-                            Logger.Log("GuestTrialEndedWindow: killed process " + name);
-                        }
-                        catch (Exception ex)
-                        {
-                            Logger.Log("GuestTrialEndedWindow: failed to kill " + name + ": " + ex.Message);
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Log("GuestTrialEndedWindow: KillGameProcess failed: " + ex.Message);
-            }
-        }
     }
 }

@@ -35,10 +35,47 @@ namespace DTAClient.Online
 
         public static string Profile => AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0
             ? "account-" + AccountSession.AccountId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : "signed-out";
+            : "local";
 
-        public static AchievementManager CreateManager(AchievementCatalog catalog) =>
-            new AchievementManager(ProgramConstants.GamePath, catalog.CloudSync ? catalog.WithProfile(Profile) : catalog);
+        public static AchievementManager CreateManager(AchievementCatalog catalog)
+        {
+            var manager = new AchievementManager(ProgramConstants.GamePath, catalog.CloudSync ? catalog.WithProfile(Profile) : catalog);
+            manager.Refresh();
+            if (catalog.CloudSync && AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0)
+                MergeLocalImports(manager, catalog, AccountSession.AccountId);
+            return manager;
+        }
+
+        private static IReadOnlyList<Dictionary<string, string>> MergeLocalImports(AchievementManager manager, AchievementCatalog catalog, int accountId)
+        {
+            lock (sync)
+            {
+                var matches = new List<Dictionary<string, string>>();
+                try
+                {
+                    string profile = "account-" + accountId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    bool claim = AccountSession.AccountId == accountId && !GameSessionManager.IsGameRunning;
+                    var states = manager.Snapshot.States.ToList();
+                    foreach (string imported in LocalAchievementImports.Claim(ProgramConstants.GamePath, catalog, profile, claim))
+                    {
+                        var source = new AchievementManager(ProgramConstants.GamePath, catalog.WithProfile(imported));
+                        source.Refresh();
+                        states.AddRange(source.Snapshot.States);
+                        matches.AddRange(source.ReadMatches());
+                    }
+                    var dates = states.Where(state => state.Unlocked && state.CompletedAt.HasValue)
+                        .GroupBy(state => state.Definition.Id).ToDictionary(group => group.Key, group => group.Min(state => state.CompletedAt!.Value));
+                    var progress = states.GroupBy(state => state.Definition.ProgressKey)
+                        .ToDictionary(group => group.Key, group => group.Max(state => state.Progress));
+                    manager.MergeCloudState(dates, progress);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Logger.Log("Local achievement import deferred: " + ex.Message);
+                }
+                return matches;
+            }
+        }
 
         public static void ConfigureMap(IniFile map, bool hellAI = false, bool smartAI = false, string mapId = "")
         {
@@ -104,7 +141,7 @@ namespace DTAClient.Online
                 }
             }
 
-            bool enabled = !replay && AccountSession.Kind == AccountKind.User && AccountSession.AccountId > 0;
+            bool enabled = !replay;
             spawn.SetStringValue("AccountAchievements", "Profile", replay ? "replay" : Profile);
             spawn.SetBooleanValue("AccountAchievements", "Enabled", enabled);
             spawn.WriteIniFile();
@@ -148,7 +185,8 @@ namespace DTAClient.Online
                         }
                     }
 
-                    var pending = manager.ReadMatches().Where(fields => fields.ContainsKey("ID") && fields.ContainsKey("House") &&
+                    var imported = MergeLocalImports(manager, LoadCatalog(), accountId);
+                    var pending = manager.ReadMatches().Concat(imported).Where(fields => fields.ContainsKey("ID") && fields.ContainsKey("House")).GroupBy(MatchReceipt).Select(group => group.First()).Where(fields =>
                         !acknowledged.Contains(MatchReceipt(fields))).ToList();
                     // Read capability before sending new fields/events to an older production server.
                     // Unsupported receipts remain on disk for upload after the formal server release.
