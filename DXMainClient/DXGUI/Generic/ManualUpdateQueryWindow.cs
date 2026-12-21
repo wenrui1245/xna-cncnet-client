@@ -18,7 +18,11 @@ namespace DTAClient.DXGUI.Generic
 
         public ManualUpdateQueryWindow(WindowManager windowManager) : base(windowManager) { }
 
+        private const int Padding = 14;
         private XNALabel lblDescription;
+        private XNAClientButton btnDownload;
+        private XNAClientButton btnClose;
+        private int minimumHeight;
 
         private string downloadUrl;
         private string descriptionText;
@@ -26,23 +30,23 @@ namespace DTAClient.DXGUI.Generic
         public override void Initialize()
         {
             Name = "ManualUpdateQueryWindow";
-            ClientRectangle = new Rectangle(0, 0, 251, 140);
+            ClientRectangle = new Rectangle(0, 0, 320, 154);
             BackgroundTexture = AssetLoader.LoadTexture("updatequerybg.png");
 
             lblDescription = new XNALabel(WindowManager);
             lblDescription.Name = nameof(lblDescription);
-            lblDescription.ClientRectangle = new Rectangle(12, 9, 0, 0);
+            lblDescription.ClientRectangle = new Rectangle(Padding, Padding, 0, 0);
             lblDescription.Text = ("Version {0} is available.\n\nManual download and installation is\nrequired.").L10N("Client:Main:ManualDownloadAvailable");
 
-            var btnDownload = new XNAClientButton(WindowManager);
+            btnDownload = new XNAClientButton(WindowManager);
             btnDownload.Name = nameof(btnDownload);
-            btnDownload.ClientRectangle = new Rectangle(12, 110, 110, 23);
+            btnDownload.ClientRectangle = new Rectangle(0, 0, 110, 23);
             btnDownload.Text = "View Downloads".L10N("Client:Main:ButtonViewDownloads");
             btnDownload.LeftClick += BtnDownload_LeftClick;
 
-            var btnClose = new XNAClientButton(WindowManager);
+            btnClose = new XNAClientButton(WindowManager);
             btnClose.Name = nameof(btnClose);
-            btnClose.ClientRectangle = new Rectangle(147, 110, 92, 23);
+            btnClose.ClientRectangle = new Rectangle(0, 0, 92, 23);
             btnClose.Text = "Close".L10N("Client:Main:ButtonClose");
             btnClose.LeftClick += BtnClose_LeftClick;
 
@@ -54,6 +58,20 @@ namespace DTAClient.DXGUI.Generic
 
             // loaded from INI
             descriptionText = lblDescription.Text;
+            minimumHeight = Height;
+            Width = Math.Max(Width, btnDownload.Width + btnClose.Width + 3 * Padding);
+            LayoutPrompt();
+        }
+
+        private void LayoutPrompt()
+        {
+            // Older themes position Close outside the window. Anchor after applying the theme.
+            int buttonHeight = Math.Max(btnDownload.Height, btnClose.Height);
+            Height = Math.Max(minimumHeight, lblDescription.Bottom + 2 * Padding + buttonHeight);
+            btnDownload.X = Padding;
+            btnClose.X = Width - Padding - btnClose.Width;
+            btnDownload.Y = Height - Padding - btnDownload.Height;
+            btnClose.Y = Height - Padding - btnClose.Height;
 
             CenterOnParent();
         }
@@ -67,7 +85,9 @@ namespace DTAClient.DXGUI.Generic
         public void SetInfo(string version, string downloadUrl)
         {
             this.downloadUrl = downloadUrl;
-            lblDescription.Text = string.Format(descriptionText, version);
+            string message = string.Format(descriptionText, version);
+            lblDescription.Text = Renderer.FixText(message, lblDescription.FontIndex, Width - lblDescription.X - Padding).Text;
+            LayoutPrompt();
         }
     }
 }
