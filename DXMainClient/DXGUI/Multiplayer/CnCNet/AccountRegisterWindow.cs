@@ -1,4 +1,5 @@
 using ClientCore;
+using ClientCore.Accounts;
 using ClientCore.Extensions;
 
 using ClientGUI;
@@ -67,6 +68,8 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         private bool busy;
         private bool awaitingMailCode;
         private DateTime mailCodeExpiresAt;
+        private string deliveryId;
+        private DateTime nextDeliveryCheck;
         private string captchaNotice;
 
         // 60-second cooldown for requesting a new verification e-mail.
@@ -153,7 +156,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             tbEmail = new XNATextBox(WindowManager);
             tbEmail.Name = "tbEmail";
-            tbEmail.ClientRectangle = new Rectangle(12, lblEmail.Bottom + 2, 280, 19);
+            tbEmail.ClientRectangle = new Rectangle(12, lblEmail.Bottom + 2, Width - 24, 19);
             tbEmail.MaximumTextLength = 128;
             AddChild(tbEmail);
 
@@ -174,7 +177,13 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnRefreshCaptcha.Name = "btnRefreshCaptcha";
             btnRefreshCaptcha.ClientRectangle = new Rectangle(captchaBox.Right + 8, captchaBox.Y, 92, 23);
             btnRefreshCaptcha.Text = "Refresh".L10N("Client:Main:WoDRegRefreshCaptcha");
-            btnRefreshCaptcha.LeftClick += (s, e) => RefreshCaptcha();
+            btnRefreshCaptcha.LeftClick += (s, e) =>
+            {
+                if (awaitingMailCode)
+                    ReturnToEmail(null);
+                else
+                    RefreshCaptcha();
+            };
             AddChild(btnRefreshCaptcha);
 
             tbCaptcha = new XNATextBox(WindowManager);
@@ -241,7 +250,12 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             btnBack.Name = "btnBack";
             btnBack.ClientRectangle = new Rectangle(buttonX, Height - 34, 160, 23);
             btnBack.Text = "Back".L10N("Client:Main:ButtonBack");
-            btnBack.LeftClick += (s, e) => Cancelled?.Invoke(this, EventArgs.Empty);
+            btnBack.LeftClick += (s, e) =>
+            {
+                deliveryId = null;
+                cooldownTimer.Pause();
+                Cancelled?.Invoke(this, EventArgs.Empty);
+            };
             AddChild(btnBack);
 
             agreementWindow = new UserAgreementWindow(WindowManager);
@@ -262,13 +276,19 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void SetStatus(string text, bool isError)
         {
-            lblStatus.Text = text;
+            lblStatus.Text = Renderer.FixText(text, lblStatus.FontIndex, Width - 24).Text;
             lblStatus.TextColor = isError ? Color.Red : Color.White;
         }
 
         private void SetBusy(bool value)
         {
             busy = value;
+            tbNick.Enabled = tbEmail.Enabled = tbPass.Enabled = tbPass2.Enabled = tbCaptcha.Enabled =
+                chkAgree.Enabled = !value && !awaitingMailCode;
+            tbMailCode.Enabled = !value && awaitingMailCode;
+            btnRefreshCaptcha.Text = awaitingMailCode
+                ? "Edit e-mail".L10N("Client:Main:WoDRegEditEmail")
+                : "Refresh".L10N("Client:Main:WoDRegRefreshCaptcha");
             btnSendCode.Enabled = !value && sendCodeCooldownSecondsLeft <= 0;
             btnConfirm.Enabled = !value;
             btnRefreshCaptcha.Enabled = !value;
@@ -280,6 +300,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         /// </summary>
         public void Open()
         {
+            deliveryId = null;
             tbNick.Text = string.Empty;
             tbPass.Password = string.Empty;
             tbPass2.Password = string.Empty;
@@ -321,6 +342,9 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
                 return;
             }
 
+            if (!busy && awaitingMailCode && !string.IsNullOrEmpty(deliveryId) && DateTime.UtcNow >= nextDeliveryCheck)
+                CheckDelivery(deliveryId);
+
             sendCodeCooldownSecondsLeft = Math.Max(0, sendCodeCooldownSecondsLeft - 1);
 
             if (sendCodeCooldownSecondsLeft > 0)
@@ -336,6 +360,37 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
         }
 
+        private void CheckDelivery(string ticket)
+        {
+            nextDeliveryCheck = DateTime.MaxValue;
+            new Thread(() =>
+            {
+                var result = AccountsApi.RegisterDelivery(ticket);
+                WindowManager.AddCallback(new Action(() =>
+                {
+                    if (ticket != deliveryId || !awaitingMailCode)
+                        return;
+
+                    nextDeliveryCheck = DateTime.UtcNow.AddSeconds(sendCodeCooldownSecondsLeft > 0 ? 12 : 30);
+                    string error = DeliveryError(result);
+
+                    if (!busy && error != null)
+                        ReturnToEmail(error);
+                    else if (result.GetString("deliveryStatus") == "unavailable")
+                        deliveryId = null;
+                }));
+            })
+            { IsBackground = true, Name = "WoDRegDelivery" }.Start();
+        }
+
+        private static string DeliveryError(ApiResult result) => result.GetString("deliveryError") switch
+        {
+            "user_unknown" => "Mailbox not found. Check the spelling of the mailbox name.".L10N("Client:Main:WoDRegNoMailbox"),
+            "domain_invalid" => "This domain cannot receive mail. Check the e-mail domain.".L10N("Client:Main:WoDRegBadDomain"),
+            "mailbox_full" => "Mailbox full. Free up space or use another address.".L10N("Client:Main:WoDRegMailboxFull"),
+            _ => null
+        };
+
         private void RefreshCaptcha(string notice = null)
         {
             if (busy)
@@ -344,7 +399,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             captchaNotice = notice;
             tbCaptcha.Text = string.Empty;
             SetBusy(true);
-            SetStatus("Loading captcha...".L10N("Client:Main:WoDRegLoadingCaptcha"), false);
+            SetStatus(notice ?? "Loading captcha...".L10N("Client:Main:WoDRegLoadingCaptcha"), notice != null);
 
             new Thread(() =>
             {
@@ -360,7 +415,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
             if (!result.Ok)
             {
-                SetStatus(result.Error ?? "Failed to load captcha.", true);
+                SetStatus(captchaNotice ?? result.Error ?? "Failed to load captcha.", true);
                 return;
             }
 
@@ -398,10 +453,17 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             string nick = tbNick.Text.Trim();
             string pass = tbPass.Password;
             string pass2 = tbPass2.Password;
-            string email = tbEmail.Text.Trim();
             string captcha = tbCaptcha.Text.Trim();
 
-            if (nick.Length == 0 || pass.Length == 0 || email.Length == 0 || captcha.Length == 0)
+            if (!RegistrationEmail.TryParse(tbEmail.Text, out string email, out string suggestion))
+            {
+                SetStatus(suggestion == null
+                    ? "Enter a valid e-mail address.".L10N("Client:Main:WoDRegInvalidEmail")
+                    : string.Format("Check the domain. Did you mean {0}?".L10N("Client:Main:WoDRegEmailTypo"), suggestion), true);
+                return;
+            }
+
+            if (nick.Length == 0 || pass.Length == 0 || captcha.Length == 0)
             {
                 SetStatus("All fields are required.".L10N("Client:Main:WoDRegAllFields"), true);
                 return;
@@ -426,11 +488,34 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
 
             SetBusy(true);
+            SetStatus(string.Empty, false);
+            string prompt = "Check both parts of the address. Send the code here?".L10N("Client:Main:WoDRegEmailPrompt");
+            var dialog = XNAMessageBox.ShowYesNoDialog(WindowManager,
+                "Confirm e-mail".L10N("Client:Main:WoDRegEmailTitle"), prompt + "\n\n" + WrapAddress(email));
+            dialog.NoClickedAction += _ => SetBusy(false);
+            dialog.YesClickedAction += _ => SendCode(nick, pass, email, captcha);
+        }
+
+        private static string WrapAddress(string email)
+        {
+            // The ordinary word wrapper cannot break a long ASCII address.
+            int start = 0;
+
+            for (int i = 1; i < email.Length; i++)
+            {
+                if (Renderer.GetTextDimensions(email.Substring(start, i - start + 1), 0).X <= 480)
+                    continue;
+
+                email = email.Insert(i, "\n");
+                start = ++i;
+            }
+
+            return email;
+        }
+
+        private void SendCode(string nick, string pass, string email, string captcha)
+        {
             SetStatus("Sending verification e-mail...".L10N("Client:Main:WoDRegSending"), false);
-
-            // Only one verification e-mail request per 60 seconds.
-            StartSendCodeCooldown();
-
             string hwid = HwidUtil.GetHwid();
 
             new Thread(() =>
@@ -443,25 +528,29 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
 
         private void OnInitDone(ApiResult result)
         {
-            SetBusy(false);
-
             if (!result.Ok)
             {
+                SetBusy(false);
+                string error = DeliveryError(result) ?? result.Error ?? "Registration failed.";
+
                 if (result.GetBool("captcha"))
                 {
-                    RefreshCaptcha(result.Error);
+                    RefreshCaptcha(error);
                 }
                 else
                 {
-                    SetStatus(result.Error ?? "Registration failed.", true);
+                    SetStatus(error, true);
                 }
 
                 return;
             }
 
             awaitingMailCode = true;
+            deliveryId = result.GetString("deliveryId");
+            nextDeliveryCheck = DateTime.UtcNow.AddSeconds(5);
             mailCodeExpiresAt = DateTime.UtcNow.AddMinutes(10);
-            cooldownTimer.Start();
+            SetBusy(false);
+            StartSendCodeCooldown();
             lblMailCode.Visible = true;
             tbMailCode.Visible = true;
             btnSendCode.Visible = false;
@@ -505,7 +594,11 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
         }
 
         private void ResetExpiredMailCode()
+            => ReturnToEmail("Verification code expired. Please request a new code.".L10N("Client:Main:WoDRegCodeExpired"));
+
+        private void ReturnToEmail(string notice)
         {
+            deliveryId = null;
             awaitingMailCode = false;
             tbMailCode.Text = string.Empty;
             lblMailCode.Visible = tbMailCode.Visible = btnConfirm.Visible = false;
@@ -514,7 +607,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             cooldownTimer.Pause();
             btnSendCode.Text = SEND_CODE_TEXT;
             SetBusy(false);
-            RefreshCaptcha("Verification code expired. Please request a new code.".L10N("Client:Main:WoDRegCodeExpired"));
+            RefreshCaptcha(notice);
         }
 
         private void OnConfirmDone(ApiResult result)
@@ -531,6 +624,7 @@ namespace DTAClient.DXGUI.Multiplayer.CnCNet
             }
 
             cooldownTimer.Pause();
+            deliveryId = null;
             string token = result.GetString("token");
             string nickname = result.GetString("nickname");
             string maskedEmail = result.GetString("email_masked");

@@ -111,7 +111,7 @@ def main():
         shutil.copyfile(source, database)
     database.chmod(0o600)
     os.chown(database, user.pw_uid, user.pw_gid)
-    for filename in ("accounts_api.py", "captcha.py", "irc_bridge.py", "schema.sql", "irc-auth.py"):
+    for filename in ("accounts_api.py", "registration_mail.py", "captcha.py", "irc_bridge.py", "schema.sql", "irc-auth.py"):
         install(bundle / filename, Path("/opt/wod-api") / filename)
     # Remove exposed copies of old credentials while preserving restricted rollback copies.
     for old in Path("/opt/wod-api").glob("*"):

@@ -206,6 +206,9 @@ namespace DTAClient.Online
                 ["captchaCode"] = captchaCode,
             });
 
+        public static ApiResult RegisterDelivery(string deliveryId)
+            => Post("/register/delivery", new Dictionary<string, string> { ["deliveryId"] = deliveryId });
+
         public static ApiResult RegisterConfirm(string username, string code, string hwid)
             => Post("/register/confirm", new Dictionary<string, string>
             {

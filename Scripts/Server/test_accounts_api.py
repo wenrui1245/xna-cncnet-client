@@ -23,6 +23,9 @@ class FakeBridge:
 
 class AccountsSecurityTests(unittest.TestCase):
     def setUp(self):
+        dns = patch.object(api.registration_mail, "accepts_mail", return_value=True)
+        self.accepts_mail = dns.start()
+        self.addCleanup(dns.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.saved = (api.DB, api.SECRETS, api.now, api.send_code_mail, api.bridge)
         api.DB = str(Path(self.temp.name) / "accounts.db")
@@ -260,6 +263,23 @@ class AccountsSecurityTests(unittest.TestCase):
         status, result = self.post("/register/confirm", confirmation)
         self.assertEqual(status, 400)
         self.assertTrue(result["code_expired"])
+
+    def test_invalid_domain_does_not_consume_captcha_or_mail_limit(self):
+        body = {"username": "NewUser", "email": "user@example.invalid", "password": "New-pass-123",
+                "hwid": "b" * 64, "captchaId": "sample", "captchaCode": "ABCDE"}
+        with api.db() as conn:
+            conn.execute("INSERT INTO captchas VALUES(?,?,?,0,?)", ("sample", api.code_hash("sample", "captcha", "ABCDE"),
+                                                                    self.clock, "192.0.2.1"))
+        self.accepts_mail.return_value = False
+        status, response = self.post("/register/init", body)
+        self.assertEqual((status, response["deliveryError"]), (400, "domain_invalid"))
+        self.assertFalse(self.mail)
+        with api.db() as conn:
+            self.assertFalse(conn.execute("SELECT 1 FROM mail_events").fetchone())
+        self.accepts_mail.return_value = True
+        self.assertEqual(self.post("/register/init", body)[0], 200)
+        self.assertEqual(len(self.mail), 1)
+        self.assertEqual(self.post("/register/init", body)[0], 400)
 
     def test_registration_mail_limit_is_not_based_on_pending_rows(self):
         body = {"username": "NewUser", "email": "new@example.invalid", "password": "New-pass-123", "hwid": "b" * 64}

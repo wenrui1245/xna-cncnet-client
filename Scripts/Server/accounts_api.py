@@ -12,6 +12,7 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import ssl
 import threading
 import time
 from email.message import EmailMessage
@@ -20,10 +21,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from captcha import CAPTCHA_CHARS, render_captcha
 from irc_bridge import IrcBridge
 import achievement_cloud
+import registration_mail
 
 DB = os.environ.get("WOD_DATABASE", "/var/lib/wod-api/accounts.db")
 secret_path = Path(os.environ.get("CREDENTIALS_DIRECTORY", "/etc/wod-api")) / "secrets.json"
 SECRETS = json.loads(secret_path.read_text()) if secret_path.exists() else {}
+delivery = registration_mail.DeliveryMonitor(SECRETS)
+DELIVERY_ERRORS = {
+    "user_unknown": "未找到此邮箱用户，请核对邮箱地址",
+    "domain_invalid": "邮箱域名不存在或不接收邮件，请核对域名",
+    "mailbox_full": "收件邮箱已满，请清理空间或更换邮箱",
+}
 GUEST_TOTAL = 7200
 USER_TOKEN_TTL = 14 * 24 * 60 * 60
 LOGIN_MAX_FAIL = 5
@@ -212,21 +220,29 @@ def reserve_mail(conn, email, purpose, ip):
     conn.execute("INSERT INTO mail_events(email,purpose,ip,created_at) VALUES(?,?,?,?)", (email, purpose, ip, now()))
 
 
-def send_code_mail(to, code, subject, intro):
+def send_code_mail(to, code, subject, intro, marker=None):
     if not SECRETS.get("SMTP_PASS"):
-        raise ApiError(503, "邮件服务暂不可用，请稍后重试")
+        raise ApiError(503, "邮件服务暂不可用，请稍后重试", captcha=bool(marker))
     msg = EmailMessage()
     msg["From"] = SECRETS["SMTP_USER"]
     msg["To"] = to
-    msg["Subject"] = subject
+    msg["Subject"] = subject + (f" [{marker}]" if marker else "")
     msg.set_content(f"{intro}：{code}\n10 分钟内有效。如非本人操作，请忽略，勿向他人提供验证码。")
     try:
-        with smtplib.SMTP_SSL(SECRETS.get("SMTP_HOST", "smtp.qq.com"), SECRETS.get("SMTP_PORT", 465), timeout=15) as smtp:
+        with smtplib.SMTP_SSL(SECRETS.get("SMTP_HOST", "smtp.qq.com"), SECRETS.get("SMTP_PORT", 465),
+                              timeout=15, context=ssl.create_default_context()) as smtp:
             smtp.login(SECRETS["SMTP_USER"], SECRETS["SMTP_PASS"])
             smtp.send_message(msg)
+    except smtplib.SMTPRecipientsRefused as error:
+        status, detail = error.recipients.get(to, (0, b""))
+        if marker and 500 <= status < 600:
+            reason = registration_mail.failure_reason(detail.decode(errors="replace").lower().replace(to, ""))
+            if reason:
+                raise ApiError(400, DELIVERY_ERRORS[reason], deliveryError=reason, captcha=True) from None
+        raise ApiError(503, "邮件发送失败，请核对地址或稍后重试", captcha=bool(marker)) from None
     except (smtplib.SMTPException, OSError):
         logging.warning("Verification email delivery failed")
-        raise ApiError(503, "邮件发送失败，请稍后重试") from None
+        raise ApiError(503, "邮件发送失败，请稍后重试", captcha=bool(marker)) from None
 
 
 def api_captcha_new(conn, body, ip):
@@ -256,8 +272,17 @@ def api_register_init(conn, body, ip):
     password = new_password(body, minimum=6, maximum=12)
     device = hwid(body)
     validate_name(name)
-    if not EMAIL_RE.fullmatch(email):
+    local, _, domain = email.partition("@")
+    if (not EMAIL_RE.fullmatch(email) or len(local) > 64 or local.startswith(".") or local.endswith(".")
+            or ".." in local or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+", local)):
         raise ApiError(400, "邮箱格式不正确")
+    check_captcha(conn, body, ip)
+    # No network I/O while holding SQLite's writer lock. Recheck the captcha
+    # after resolving, so a rejected domain doesn't consume it or a mail quota.
+    conn.rollback()
+    if not registration_mail.accepts_mail(domain):
+        raise ApiError(400, DELIVERY_ERRORS["domain_invalid"], deliveryError="domain_invalid")
+    conn.execute("BEGIN IMMEDIATE")
     check_captcha(conn, body, ip)
     if account(conn, name) or account(conn, email):
         raise ApiError(409, "昵称或邮箱已被使用")
@@ -269,8 +294,24 @@ def api_register_init(conn, body, ip):
     conn.execute("INSERT INTO pending_regs(username,email,pass_hash,reg_ip,code,created_at,expires_at,attempts,hwid) VALUES(?,?,?,?,?,?,?,0,?)",
                  (name, email, make_hash(password), ip, code_hash(email, "register", code), now(), now() + 600, device))
     conn.commit()
-    send_code_mail(email, code, "War of Dawn 注册验证码", "你的注册验证码")
-    return 200, {"ok": True, "message": "验证码已发送，10 分钟内有效"}
+    marker = "WOD" + secrets.token_hex(10)
+    try:
+        send_code_mail(email, code, "War of Dawn 注册验证码", "你的注册验证码", marker)
+    except ApiError:
+        conn.execute("DELETE FROM pending_regs WHERE username=? AND code=?", (name, code_hash(email, "register", code)))
+        conn.commit()
+        raise
+    result = {"ok": True, "message": "验证码已发送，10 分钟内有效"}
+    if SECRETS.get("SMTP_HOST", "smtp.qq.com") == "smtp.qq.com" and SECRETS.get("SMTP_PASS"):
+        result["deliveryId"] = delivery.track(marker, email)
+    return 200, result
+
+
+def api_register_delivery(conn, body, ip):
+    reason = delivery.status(text(body, "deliveryId", 64))
+    if reason in DELIVERY_ERRORS:
+        return 200, {"ok": True, "deliveryError": reason}
+    return 200, {"ok": True, "deliveryStatus": reason}
 
 
 def api_register_confirm(conn, body, ip):
@@ -505,6 +546,7 @@ def irc_verify(conn, body):
 ROUTES = {
     "/achievements/sync": api_achievements_sync,
     "/captcha/new": api_captcha_new, "/register/init": api_register_init,
+    "/register/delivery": api_register_delivery,
     "/register/confirm": api_register_confirm, "/login": api_login,
     "/session/info": api_session_info, "/session/list": api_sessions,
     "/logout": api_logout, "/session/revoke-all": api_revoke_all,
@@ -668,6 +710,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     os.umask(0o077)
     init_db()
+    threading.Thread(target=delivery.run, daemon=True).start()
     threading.Thread(target=bridge.run, daemon=True).start()
     threading.Thread(target=sweep_loop, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", 8090), Handler).serve_forever()
