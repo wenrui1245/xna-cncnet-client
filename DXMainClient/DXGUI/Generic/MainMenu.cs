@@ -1028,7 +1028,7 @@ namespace DTAClient.DXGUI.Generic
             };
 
 #if ISWINDOWS
-            if (!directDrawWrapperManager.SelectedRenderer.IsDummy)
+            if (directDrawWrapperManager.SelectedRenderer is { IsDummy: false })
                 DirectDrawCompatibilityChecker.CheckAndPromptFix(WindowManager);
 #endif
         }

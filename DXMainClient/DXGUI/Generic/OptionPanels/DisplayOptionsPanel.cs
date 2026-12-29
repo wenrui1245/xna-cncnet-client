@@ -40,7 +40,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         private XNAClientDropDown ddIngameResolution;
         private XNAClientDropDown ddDetailLevel;
         private XNAClientDropDown ddRenderer;
-        private XNAClientPreferredItemDropDown ddMaxSimdLevel;
+        private XNAClientDropDown ddColorPrecision;
         private XNAClientCheckBox chkWindowedMode;
         private XNAClientCheckBox chkBorderlessWindowedMode;
         private XNAClientCheckBox chkBackBufferInVRAM;
@@ -68,7 +68,8 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
             Name = "DisplayOptionsPanel";
 
-            bool spacious = YrSimdSettings.IsAvailable && Width >= 720;
+            bool nativeRendering = directDrawWrapperManager.UsesNativeRenderer;
+            bool spacious = nativeRendering && Width >= 720;
             int leftColumnX = spacious ? 28 : 12;
             int rightColumnX = spacious ? Width / 2 + 24 : 285;
             int topRowY = spacious ? 53 : 14;
@@ -134,7 +135,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             lblRenderer.Name = nameof(lblRenderer);
             lblRenderer.ClientRectangle = new Rectangle(lblDetailLevel.X,
                 ddDetailLevel.Bottom + rowGap, 0, 0);
-            lblRenderer.Text = "Renderer:".L10N("Client:DTAConfig:Renderer");
+            lblRenderer.Text = nativeRendering
+                ? "Render mode".L10N("Client:DTAConfig:RenderMode")
+                : "Renderer:".L10N("Client:DTAConfig:Renderer");
 
             ddRenderer = new XNAClientDropDown(WindowManager);
             ddRenderer.Name = nameof(ddRenderer);
@@ -144,46 +147,40 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 ddDetailLevel.Width,
                 ddDetailLevel.Height);
 
-            foreach (var renderer in directDrawWrapperManager.GetRenderers(ClientConfiguration.Instance.GetOperatingSystemVersion()))
-            {
-                ddRenderer.AddItem(new XNADropDownItem()
-                {
-                    Text = renderer.UIName,
-                    Tag = renderer
-                });
-            }
-
             int rowBelowRenderer = ddRenderer.Bottom + rowGap;
             int windowedModeY = rowBelowRenderer;
-            XNALabel lblMaxSimdLevel = null;
-            if (YrSimdSettings.IsAvailable)
+            XNALabel lblColorPrecision = null;
+            if (nativeRendering)
             {
-                lblMaxSimdLevel = new XNALabel(WindowManager)
+                string automatic = "Auto".L10N("Client:DTAConfig:GraphicsAuto");
+
+                ddRenderer.AddItem(new XNADropDownItem { Text = automatic, Tag = YrRenderMode.Auto });
+                ddRenderer.AddItem(new XNADropDownItem { Text = "CPU", Tag = YrRenderMode.CPU });
+                ddRenderer.AddItem(new XNADropDownItem { Text = "GPU", Tag = YrRenderMode.GPU });
+
+                lblColorPrecision = new XNALabel(WindowManager)
                 {
-                    Name = nameof(lblMaxSimdLevel),
+                    Name = nameof(lblColorPrecision),
                     ClientRectangle = new Rectangle(lblRenderer.X, rowBelowRenderer, 0, 0),
-                    Text = "SIMD limit:".L10N("Client:DTAConfig:MaxSimdLevel")
+                    Text = "Color precision".L10N("Client:DTAConfig:ColorPrecision")
                 };
 
-                ddMaxSimdLevel = new XNAClientPreferredItemDropDown(WindowManager)
+                ddColorPrecision = new XNAClientDropDown(WindowManager)
                 {
-                    Name = nameof(ddMaxSimdLevel),
-                    ClientRectangle = new Rectangle(ddRenderer.X, lblMaxSimdLevel.Y - 2, ddRenderer.Width, ddRenderer.Height),
-                    PreferredItemLabel = "(recommended)".L10N("Client:DTAConfig:Recommended"),
-                    ToolTipText = ("AVX2 is recommended for most PCs. The game uses a lower setting when needed. " +
-                        "Changes apply the next time you start a match.")
-                        .L10N("Client:DTAConfig:MaxSimdLevelTooltip")
+                    Name = nameof(ddColorPrecision),
+                    ClientRectangle = new Rectangle(ddRenderer.X, lblColorPrecision.Y - 2, ddRenderer.Width, ddRenderer.Height)
                 };
 
-                foreach (string level in YrSimdSettings.Levels)
-                {
-                    if (level == YrSimdSettings.DefaultLevel)
-                        ddMaxSimdLevel.PreferredItemIndexes.Add(ddMaxSimdLevel.Items.Count);
+                ddColorPrecision.AddItem(new XNADropDownItem { Text = automatic, Tag = YrColorPrecision.Auto });
+                ddColorPrecision.AddItem(new XNADropDownItem { Text = "RGB565", Tag = YrColorPrecision.RGB565 });
+                ddColorPrecision.AddItem(new XNADropDownItem { Text = "RGB888", Tag = YrColorPrecision.RGB888 });
 
-                    ddMaxSimdLevel.AddItem(new XNADropDownItem { Text = level, Tag = level });
-                }
-
-                windowedModeY = ddMaxSimdLevel.Bottom + rowGap;
+                windowedModeY = ddColorPrecision.Bottom + rowGap;
+            }
+            else
+            {
+                foreach (var renderer in directDrawWrapperManager.GetRenderers(ClientConfiguration.Instance.GetOperatingSystemVersion()))
+                    ddRenderer.AddItem(new XNADropDownItem { Text = renderer.UIName, Tag = renderer });
             }
 
             chkWindowedMode = new XNAClientCheckBox(WindowManager);
@@ -354,11 +351,11 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             AddChild(ddDetailLevel);
             AddChild(lblIngameResolution);
             AddChild(ddIngameResolution);
-            if (ddMaxSimdLevel != null)
+            if (nativeRendering)
             {
-                AddChild(lblMaxSimdLevel);
-                AddChild(ddMaxSimdLevel);
-                InitializeGraphicsGuides(lblRenderer, lblMaxSimdLevel, spacious);
+                AddChild(lblColorPrecision);
+                AddChild(ddColorPrecision);
+                InitializeGraphicsGuides(leftColumnX, spacious);
             }
         }
 
@@ -580,16 +577,22 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         /// </summary>
         private void LoadRenderer()
         {
-            int index = ddRenderer.Items.FindIndex(
-                           r => ((DirectDrawWrapper)r.Tag).InternalName == directDrawWrapperManager.SelectedRenderer.InternalName);
-
-            if (index < 0 && directDrawWrapperManager.SelectedRenderer.Hidden)
+            if (directDrawWrapperManager.UsesNativeRenderer)
             {
-                ddRenderer.AddItem(new XNADropDownItem()
-                {
-                    Text = directDrawWrapperManager.SelectedRenderer.UIName,
-                    Tag = directDrawWrapperManager.SelectedRenderer
-                });
+                YrRenderMode mode = YrGraphicsSettings.ReadRenderMode(IniSettings.SettingsIni);
+                YrColorPrecision precision = YrGraphicsSettings.ReadColorPrecision(IniSettings.SettingsIni);
+
+                ddRenderer.SelectedIndex = ddRenderer.Items.FindIndex(item => (YrRenderMode)item.Tag == mode);
+                ddColorPrecision.SelectedIndex = ddColorPrecision.Items.FindIndex(item => (YrColorPrecision)item.Tag == precision);
+
+                return;
+            }
+
+            var selected = directDrawWrapperManager.SelectedRenderer;
+            int index = ddRenderer.Items.FindIndex(item => (DirectDrawWrapper)item.Tag == selected);
+            if (index < 0 && selected.Hidden)
+            {
+                ddRenderer.AddItem(new XNADropDownItem { Text = selected.UIName, Tag = selected });
                 index = ddRenderer.Items.Count - 1;
             }
 
@@ -602,11 +605,6 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             base.Load();
 
             LoadRenderer();
-            if (ddMaxSimdLevel != null)
-            {
-                string level = YrSimdSettings.Read(IniSettings);
-                ddMaxSimdLevel.SelectedIndex = ddMaxSimdLevel.Items.FindIndex(item => (string)item.Tag == level);
-            }
 
             ddDetailLevel.SelectedIndex = UserINISettings.Instance.DetailLevel;
 
@@ -623,9 +621,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             // disabled anyway
             IniSettings.Win8CompatMode.Value = "No";
 
-            var renderer = (DirectDrawWrapper)ddRenderer.SelectedItem.Tag;
+            var renderer = ddRenderer.SelectedItem.Tag as DirectDrawWrapper;
 
-            if (renderer.UsesCustomWindowedOption())
+            if (renderer?.UsesCustomWindowedOption() == true)
             {
                 // For renderers that have their own windowed mode implementation
                 // enabled through their own config INI file
@@ -693,8 +691,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         {
             bool restartRequired = base.Save();
 
-            if (ddMaxSimdLevel?.SelectedItem?.Tag is string maxSimdLevel)
-                YrSimdSettings.Write(IniSettings, maxSimdLevel);
+            if (directDrawWrapperManager.UsesNativeRenderer)
+                YrGraphicsSettings.Save(IniSettings.SettingsIni, (YrRenderMode)ddRenderer.SelectedItem.Tag,
+                    (YrColorPrecision)ddColorPrecision.SelectedItem.Tag);
 
             IniSettings.DetailLevel.Value = ddDetailLevel.SelectedIndex;
 
@@ -709,14 +708,14 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
                 : ingameRes.Width / ORIGINAL_RESOLUTION_WIDTH * DRAG_DISTANCE_DEFAULT;
             IniSettings.DragDistance.Value = dragDistance;
 
-            var newSelectedRenderer = (DirectDrawWrapper)ddRenderer.SelectedItem.Tag;
+            var newSelectedRenderer = ddRenderer.SelectedItem.Tag as DirectDrawWrapper;
             bool isChangingRenderer = newSelectedRenderer != directDrawWrapperManager.SelectedRenderer;
 
             IniSettings.WindowedMode.Value = chkWindowedMode.Checked &&
-                !newSelectedRenderer.UsesCustomWindowedOption();
+                newSelectedRenderer?.UsesCustomWindowedOption() != true;
 
             IniSettings.BorderlessWindowedMode.Value = chkBorderlessWindowedMode.Checked &&
-                string.IsNullOrEmpty(newSelectedRenderer.BorderlessWindowedModeKey);
+                string.IsNullOrEmpty(newSelectedRenderer?.BorderlessWindowedModeKey);
 
             ScreenResolution clientRes = (string)ddClientResolution.SelectedItem.Tag;
 
@@ -758,23 +757,24 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             else
                 IniSettings.BackBufferInVRAM.Value = chkBackBufferInVRAM.Checked;
 
-            directDrawWrapperManager.Save(newSelectedRenderer);
+            if (newSelectedRenderer != null)
+                directDrawWrapperManager.Save(newSelectedRenderer);
 
-            if (directDrawWrapperManager.SelectedRenderer.UsesCustomWindowedOption())
+            if (newSelectedRenderer?.UsesCustomWindowedOption() == true)
             {
-                IniFile rendererSettingsIni = new IniFile(SafePath.CombineFilePath(ProgramConstants.GamePath, directDrawWrapperManager.SelectedRenderer.ConfigFileName));
+                IniFile rendererSettingsIni = new IniFile(SafePath.CombineFilePath(ProgramConstants.GamePath, newSelectedRenderer.ConfigFileName));
 
-                rendererSettingsIni.SetBooleanValue(directDrawWrapperManager.SelectedRenderer.WindowedModeSection,
-                    directDrawWrapperManager.SelectedRenderer.WindowedModeKey, chkWindowedMode.Checked);
+                rendererSettingsIni.SetBooleanValue(newSelectedRenderer.WindowedModeSection,
+                    newSelectedRenderer.WindowedModeKey, chkWindowedMode.Checked);
 
-                if (!string.IsNullOrEmpty(directDrawWrapperManager.SelectedRenderer.BorderlessWindowedModeKey))
+                if (!string.IsNullOrEmpty(newSelectedRenderer.BorderlessWindowedModeKey))
                 {
                     bool borderlessModeIniValue = chkBorderlessWindowedMode.Checked;
-                    if (directDrawWrapperManager.SelectedRenderer.IsBorderlessWindowedModeKeyReversed)
+                    if (newSelectedRenderer.IsBorderlessWindowedModeKeyReversed)
                         borderlessModeIniValue = !borderlessModeIniValue;
 
-                    rendererSettingsIni.SetBooleanValue(directDrawWrapperManager.SelectedRenderer.WindowedModeSection,
-                        directDrawWrapperManager.SelectedRenderer.BorderlessWindowedModeKey, borderlessModeIniValue);
+                    rendererSettingsIni.SetBooleanValue(newSelectedRenderer.WindowedModeSection,
+                        newSelectedRenderer.BorderlessWindowedModeKey, borderlessModeIniValue);
                 }
 
                 rendererSettingsIni.WriteIniFile();
@@ -804,7 +804,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
 #if ISWINDOWS
             // Since `CheckAndPromptFix` method might restart the client if the admin rights are required, we do this at the end of the Save() method
-            if (isChangingRenderer && !directDrawWrapperManager.SelectedRenderer.IsDummy)
+            if (isChangingRenderer && newSelectedRenderer is { IsDummy: false })
                 DirectDrawCompatibilityChecker.CheckAndPromptFix(WindowManager);
 #endif
 

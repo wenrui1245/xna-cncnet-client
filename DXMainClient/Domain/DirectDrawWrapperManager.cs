@@ -14,26 +14,21 @@ namespace DTAClient.Domain
     public class DirectDrawWrapperManager
     {
         private const string RENDERERS_INI = "Renderers.ini";
-        private List<DirectDrawWrapper> renderers;
+        private readonly List<DirectDrawWrapper> renderers = new();
 
-        private string defaultRenderer;
-        private DirectDrawWrapper selectedRenderer;
-        public DirectDrawWrapper SelectedRenderer => selectedRenderer;
+        public DirectDrawWrapper? SelectedRenderer { get; private set; }
+        public bool UsesNativeRenderer => SelectedRenderer is null;
 
-#pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor
         public DirectDrawWrapperManager()
         {
-            // This method sets up `renderers`, `defaultRenderer`, and `selectedRenderer`
-            RefreshRenderers();
-        }
-#pragma warning restore CS8618
+            if (YrGraphicsSettings.IsNativeEngine(ClientConfiguration.Instance.GetGameExecutableName()))
+            {
+                // The x64 engine owns rendering and window management. Skip legacy launch overrides.
+                GameProcessHost.UseQres = false;
+                GameProcessHost.SingleCoreAffinity = false;
 
-        public IEnumerable<DirectDrawWrapper> GetRenderers(OSVersion localOS)
-            => renderers.Where(r => r.IsCompatibleWithOS(localOS) && !r.Hidden);
-
-        private void RefreshRenderers()
-        {
-            renderers = new List<DirectDrawWrapper>();
+                return;
+            }
 
             var renderersIni = new IniFile(SafePath.CombineFilePath(ProgramConstants.GetBaseResourcePath(), RENDERERS_INI));
 
@@ -51,25 +46,31 @@ namespace DTAClient.Domain
 
             OSVersion osVersion = ClientConfiguration.Instance.GetOperatingSystemVersion();
 
-            defaultRenderer = renderersIni.GetStringValue("DefaultRenderer", osVersion.ToString(), string.Empty);
+            string defaultRenderer = renderersIni.GetStringValue("DefaultRenderer", osVersion.ToString(), string.Empty);
 
             if (string.IsNullOrEmpty(defaultRenderer))
                 throw new ClientConfigurationException("Invalid or missing default renderer for operating system: " + osVersion);
 
             string renderer = UserINISettings.Instance.Renderer;
 
-            selectedRenderer = renderers.Find(r => r.InternalName == renderer)
+            SelectedRenderer = renderers.Find(r => r.InternalName == renderer)
                 ?? renderers.Find(r => r.InternalName == defaultRenderer)
                 ?? throw new ClientConfigurationException("Missing renderer: " + renderer);
 
-            GameProcessHost.UseQres = selectedRenderer.UseQres;
-            GameProcessHost.SingleCoreAffinity = selectedRenderer.SingleCoreAffinity;
+            GameProcessHost.UseQres = SelectedRenderer.UseQres;
+            GameProcessHost.SingleCoreAffinity = SelectedRenderer.SingleCoreAffinity;
         }
+
+        public IEnumerable<DirectDrawWrapper> GetRenderers(OSVersion localOS)
+            => renderers.Where(r => r.IsCompatibleWithOS(localOS) && !r.Hidden);
 
         public void Save(DirectDrawWrapper? newSelectedRenderer)
         {
-            var originalRenderer = selectedRenderer;
-            selectedRenderer = newSelectedRenderer ?? originalRenderer;
+            var originalRenderer = SelectedRenderer;
+            if (originalRenderer is null)
+                return;
+
+            var selectedRenderer = newSelectedRenderer ?? originalRenderer;
 
             if (selectedRenderer != originalRenderer ||
                 !SafePath.GetFile(ProgramConstants.GamePath, selectedRenderer.ConfigFileName).Exists)
@@ -81,12 +82,12 @@ namespace DTAClient.Domain
             }
 
             selectedRenderer.Apply();
+            SelectedRenderer = selectedRenderer;
 
             GameProcessHost.UseQres = selectedRenderer.UseQres;
             GameProcessHost.SingleCoreAffinity = selectedRenderer.SingleCoreAffinity;
 
             UserINISettings.Instance.Renderer.Value = selectedRenderer.InternalName;
         }
-
     }
 }

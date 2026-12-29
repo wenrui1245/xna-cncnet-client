@@ -131,7 +131,6 @@ namespace DTAClient
             Logger.Log("Loading settings.");
 
             UserINISettings.Initialize(ClientConfiguration.Instance.SettingsIniName);
-            YrSimdSettings.EnsureDefault(UserINISettings.Instance);
 
             if (UserINISettings.Instance.ThemeFolderPath == null)
             {

@@ -16,25 +16,26 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         private GraphicsGuidePanel graphicsGuide;
         private XNAClientDropDown graphicsGuideSource;
 
-        private void InitializeGraphicsGuides(XNALabel rendererLabel, XNALabel simdLabel, bool spacious)
+        private static string RenderModeGuideTitle => "Choosing a render mode".L10N("Client:DTAConfig:RenderModeGuideTitle");
+        private static string ColorPrecisionGuideTitle => "Choosing color precision".L10N("Client:DTAConfig:ColorPrecisionGuideTitle");
+
+        private void InitializeGraphicsGuides(int leftColumnX, bool spacious)
         {
             if (spacious)
             {
-                AddGraphicsSectionLabel("Game graphics".L10N("Client:DTAConfig:GameGraphicsHeading"), rendererLabel.X);
+                AddGraphicsSectionLabel("Game graphics".L10N("Client:DTAConfig:GameGraphicsHeading"), leftColumnX);
                 AddGraphicsSectionLabel("Client interface".L10N("Client:DTAConfig:ClientInterfaceHeading"), Width / 2 + 24);
             }
 
-            AddGraphicsHelpButton("btnRendererGuide", rendererLabel, ddRenderer,
-                "How to choose a renderer".L10N("Client:DTAConfig:RendererGuideTitle"));
-            AddGraphicsHelpButton("btnSimdGuide", simdLabel, ddMaxSimdLevel,
-                "How to choose a SIMD level".L10N("Client:DTAConfig:SimdGuideTitle"));
+            AddGraphicsHelpButton("btnRendererGuide", ddRenderer, RenderModeGuideTitle);
+            AddGraphicsHelpButton("btnColorPrecisionGuide", ddColorPrecision, ColorPrecisionGuideTitle);
 
             graphicsGuide = new GraphicsGuidePanel(WindowManager);
             AddChild(graphicsGuide);
             graphicsGuide.Disable();
 
             ddRenderer.SelectedIndexChanged += GraphicsSelectionChanged;
-            ddMaxSimdLevel.SelectedIndexChanged += GraphicsSelectionChanged;
+            ddColorPrecision.SelectedIndexChanged += GraphicsSelectionChanged;
         }
 
         private void AddGraphicsSectionLabel(string text, int x)
@@ -48,12 +49,12 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             });
         }
 
-        private void AddGraphicsHelpButton(string name, XNALabel label, XNAClientDropDown source, string title)
+        private void AddGraphicsHelpButton(string name, XNAClientDropDown source, string title)
         {
             var button = new XNAClientButton(WindowManager)
             {
                 Name = name,
-                ClientRectangle = new Rectangle(Math.Min(label.Right + 5, source.X - 22), label.Y - 2, 18, 18),
+                ClientRectangle = new Rectangle(source.X - 30, source.Y, 18, 18),
                 IdleTexture = AssetLoader.LoadTexture("questionMark.png"),
                 HoverTexture = AssetLoader.LoadTexture("questionMark_c.png"),
                 ToolTipText = title
@@ -80,17 +81,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
 
         private void ShowGraphicsGuide()
         {
-            bool renderer = graphicsGuideSource == ddRenderer;
-            string title = renderer
-                ? "How to choose a renderer".L10N("Client:DTAConfig:RendererGuideTitle")
-                : "How to choose a SIMD level".L10N("Client:DTAConfig:SimdGuideTitle");
-
+            string title = graphicsGuideSource == ddRenderer ? RenderModeGuideTitle : ColorPrecisionGuideTitle;
             var entries = graphicsGuideSource.Items.Select((item, index) =>
-            {
-                string name = renderer ? ((DirectDrawWrapper)item.Tag).UIName : (string)item.Tag;
-                string advice = renderer ? RendererAdvice((DirectDrawWrapper)item.Tag) : SimdAdvice(name);
-                return (name, advice, index == graphicsGuideSource.SelectedIndex);
-            });
+                (item.Text, GraphicsAdvice(item.Tag), index == graphicsGuideSource.SelectedIndex));
 
             int width = Math.Min(416, Width - 48);
             graphicsGuide.SetEntries(title, entries, width);
@@ -100,32 +93,20 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
             graphicsGuide.Enable();
         }
 
-        private static string RendererAdvice(DirectDrawWrapper renderer) => renderer.InternalName switch
+        private static string GraphicsAdvice(object option) => option switch
         {
-            "Default" => "Keep the original renderer if the game already runs smoothly on your older PC."
-                .L10N("Client:DTAConfig:RendererGuideDefault"),
-            "CNC_DDRAW" => "Start here on Windows 10 or 11. It also works for windowed and borderless play."
-                .L10N("Client:DTAConfig:RendererGuideCnc"),
-            "TS_DDRAW" => "Try this if CnC-DDraw gives you a black screen or stutters on your PC."
-                .L10N("Client:DTAConfig:RendererGuideTs"),
-            "ReShade" => "Choose this for visual filters if your graphics card has performance to spare."
-                .L10N("Client:DTAConfig:RendererGuideReShade"),
-            _ => "Keep this option if it runs smoothly on your PC."
-                .L10N("Client:DTAConfig:RendererGuideCustom")
-        };
-
-        private static string SimdAdvice(string level) => level switch
-        {
-            "Vanilla" => "Choose this if you prefer the original visuals or the other levels look wrong."
-                .L10N("Client:DTAConfig:SimdGuideVanilla"),
-            "Scalar" => "Try this if the game still looks wrong at SSE2. It may run more slowly."
-                .L10N("Client:DTAConfig:SimdGuideScalar"),
-            "SSE2" => "A conservative choice for an older PC if the game is unstable at the recommended setting."
-                .L10N("Client:DTAConfig:SimdGuideSse2"),
-            "AVX2" => "Recommended for most PCs. The game chooses a lower level when your processor needs it."
-                .L10N("Client:DTAConfig:SimdGuideAvx2"),
-            "AVX512" => "Try this if your processor supports AVX-512. Keep it if the game feels smoother."
-                .L10N("Client:DTAConfig:SimdGuideAvx512"),
+            YrRenderMode.Auto => "Recommended. The game chooses a renderer based on hardware support and performance."
+                .L10N("Client:DTAConfig:RenderModeGuideAuto"),
+            YrRenderMode.CPU => "Use the processor to draw the battlefield. Try this if GPU rendering causes visual glitches."
+                .L10N("Client:DTAConfig:RenderModeGuideCPU"),
+            YrRenderMode.GPU => "Use the graphics card to draw the battlefield. Falls back to CPU if unavailable."
+                .L10N("Client:DTAConfig:RenderModeGuideGPU"),
+            YrColorPrecision.Auto => "Follow the mod's preferred color format. The game checks device support automatically."
+                .L10N("Client:DTAConfig:ColorPrecisionGuideAuto"),
+            YrColorPrecision.RGB565 => "Use 16-bit color for compatibility. Gradients may show visible bands."
+                .L10N("Client:DTAConfig:ColorPrecisionGuide565"),
+            YrColorPrecision.RGB888 => "Use 24-bit color for smoother gradients. Falls back to RGB565 if unavailable."
+                .L10N("Client:DTAConfig:ColorPrecisionGuide888"),
             _ => string.Empty
         };
 
