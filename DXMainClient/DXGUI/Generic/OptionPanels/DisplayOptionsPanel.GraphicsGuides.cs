@@ -97,7 +97,7 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         {
             YrRenderMode.Auto => "Recommended. The game chooses a renderer based on hardware support and performance."
                 .L10N("Client:DTAConfig:RenderModeGuideAuto"),
-            YrRenderMode.CPU => "Draw on the CPU. Use DX9 for display, or GDI if DX9 is unavailable. No DX11 required."
+            YrRenderMode.CPU => "CPU rendering disables extra effects. Uses DX9 or GDI for display. No DX11 required."
                 .L10N("Client:DTAConfig:RenderModeGuideCPU"),
             YrRenderMode.GPU => "Use DX11 hardware acceleration. If the GPU lacks feature level 11_0, the CPU draws the battlefield instead."
                 .L10N("Client:DTAConfig:RenderModeGuideGPU"),
