@@ -97,9 +97,9 @@ namespace DTAClient.DXGUI.Generic.OptionPanels
         {
             YrRenderMode.Auto => "Recommended. The game chooses a renderer based on hardware support and performance."
                 .L10N("Client:DTAConfig:RenderModeGuideAuto"),
-            YrRenderMode.CPU => "Use the processor to draw the battlefield. Try this if GPU rendering causes visual glitches."
+            YrRenderMode.CPU => "Draw the battlefield on the CPU. The display still uses the DX11 runtime."
                 .L10N("Client:DTAConfig:RenderModeGuideCPU"),
-            YrRenderMode.GPU => "Use the graphics card to draw the battlefield. Falls back to CPU if unavailable."
+            YrRenderMode.GPU => "Use DX11 hardware acceleration. If the GPU lacks feature level 11_0, the CPU draws the battlefield instead."
                 .L10N("Client:DTAConfig:RenderModeGuideGPU"),
             YrColorPrecision.Auto => "Follow the mod's preferred color format. The game checks device support automatically."
                 .L10N("Client:DTAConfig:ColorPrecisionGuideAuto"),
